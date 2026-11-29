@@ -246,10 +246,13 @@ class TestTables:
             "Date.Year", "Date.Month", "Date.Day", "Date.QuarterOfYear", "Date.DayOfWeek", "Date.WeekOfYear",
             "Date.StartOfWeek", "Date.EndOfWeek", "Date.ToText", "Duration.TotalDays", "List.Dates", "Text.From",
             "Text.PadStart", "Int8.Type", "Day.Sunday", "Day.Monday", "Day.Tuesday", "Day.Wednesday", "Day.Thursday",
-            "Day.Friday", "Day.Saturday"}
+            "Day.Friday", "Day.Saturday",
+            # #105's third batch (pbix_mcp.m.lists)
+            "List.Sum", "List.Numbers", "Text.ToBinary", "Precision.Double", "Precision.Decimal"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
-                "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore"} <= tier(2)
+                "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",
+                "Table.FromColumns", "GroupKind.Local", "GroupKind.Global"} <= tier(2)
         assert {"File.Contents", "Csv.Document", "Excel.Workbook", "Parquet.Document"} <= tier(3)
         assert LIBRARY_NAMES == set(TIERS)
         # The enumerations' values, from Microsoft's reference pages.

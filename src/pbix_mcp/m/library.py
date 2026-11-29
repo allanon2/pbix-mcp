@@ -574,6 +574,7 @@ LIBRARY: dict[str, Any] = {
 # Tier 1 above; tier 2, the table functions a query's steps use; tier 3, local files; tier 5, Python scripts
 # (pivot-studio ADR-0020; 4 is the web, not built).
 from .dates import DATES  # noqa: E402  (tier 1 too: dates, durations, List.Dates, Text.From, Text.PadStart)
+from .lists import LISTS  # noqa: E402  (tier 1 too: List.Sum, List.Numbers, Text.ToBinary)
 from .python import PYTHON  # noqa: E402
 from .sources import SOURCES  # noqa: E402  (they import this module's conversions lazily)
 from .tables import TABLES  # noqa: E402
@@ -582,6 +583,7 @@ from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buf
 TABLES = {**TABLES, **TABLE_OPS}
 
 LIBRARY.update(DATES)
+LIBRARY.update(LISTS)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)
