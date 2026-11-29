@@ -117,7 +117,6 @@ class TestGroupArguments:
         assert call_err(f'Table.Group({T}, "k", {{{{1, each 1}}}})').message == cast("1", "Text")
         assert call_err(f'Table.Group({T}, "k", {{{{"n", 1}}}})').message == cast("1", "Function")
         assert call_err(f'Table.Group({T}, "k", {{1}})').message == cast("1", "List")
-        assert call_err(f'Table.Group({T}, "k", {{{{"n", each 1, 5}}}})').message == cast("5", "Type")
 
     def test_g3_type_only_from_three_items(self):
         assert evaluate(f'Table.Group({T}, "k", {{"n", each 1, type text}})').types[1].kind == "text"
@@ -170,16 +169,33 @@ class TestGroupRows:
         bad = f'Table.AddColumn({t}, "e", each error "bad")'
         assert err(f'Table.Group({bad}, {{"e"}}, {{}})').message == "bad"
 
-    def test_g10_local_reads_keys_as_comparisons_reach_them(self):
+    def test_g10_every_groups_key_cells_are_read(self):
+        # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
+        # pq_group_local_one_error_key, pq_group_local_short_circuit: the step fails, a lone row or not.
         bad = 'Table.AddColumn(#table({"a"}, {{1}}), "e", each error "bad")'
-        got = cells(f'Table.Group({bad}, {{"e"}}, {{}}, GroupKind.Local)')     # one row: never compared
-        assert isinstance(got[0][0], CellError) and got[0][0].error.message == "bad"
-        two = 'Table.AddColumn(#table({"a"}, {{1}, {2}}), "e", each error "bad")'
-        got = cells(f'Table.Group({two}, {{"a", "e"}}, {{}}, GroupKind.Local)')   # a differs: e never read
-        assert [r[0] for r in got] == [1, 2] and all(isinstance(r[1], CellError) for r in got)
-        assert err(f'Table.Group({two}, {{"e", "a"}}, {{}}, GroupKind.Local)').message == "bad"
+        with pytest.raises(MError, match="bad"):
+            evaluate(f'Table.Group({bad}, {{"e"}}, {{}}, GroupKind.Local)').rows
+        two = 'Table.AddColumn(#table({"a", "b"}, {{1, 1}, {2, 1}}), "e", each error "bad")'
+        with pytest.raises(MError, match="bad"):
+            evaluate(f'Table.Group({two}, {{"a", "e"}}, {{}}, GroupKind.Local)').rows
+        assert evaluate(f'Table.ColumnNames(Table.Group({two}, {{"a", "e"}}, {{}}, GroupKind.Local))') == ["a", "e"]
         with pytest.raises(MError, match="bad"):                                       # a single key is read
             evaluate(f'Table.Group({bad}, "e", {{}}, GroupKind.Local)').rows
+
+    def test_g6_given_type_read_lazily(self):
+        # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
+        assert evaluate(f'Table.RowCount(Table.Group({T}, "k", {{{{"n", each 1, 5}}}}))') == 3   # pq_group_args
+        t = evaluate(f'Table.Group({T}, "k", {{{{"n", each 1, 5}}}})')
+        assert t.columns == ["k", "n"]
+        with pytest.raises(MError, match="We cannot convert the value 5 to type Type."):
+            t.types
+        with pytest.raises(MError, match="We cannot convert the value null to type Type."):
+            evaluate(f'Table.Group({T}, "k", {{"n", each 1, null}})').types
+
+    def test_g6_the_functions_return_type(self):
+        assert evaluate(f'Table.Group({T}, "k", {{"n", (t) as number => 1}})').types[1].kind == "number"
+        assert evaluate(f'Table.Group({T}, "k", {{"n", Table.RowCount, type number}})').types[1].kind == "number"
+        assert "isn't supported" in call_err(f'Table.Group({T}, "k", {{"n", Table.RowCount}})').message
 
     def test_g11_the_group_table_and_errors_per_cell(self):
         got = cells(f'Table.Group({T}, "k", {{{{"cols", each Table.ColumnNames(_)}}, '
@@ -282,7 +298,6 @@ class TestListSum:
         assert call_err("List.Sum({1}, 2)").message == ("The value for a 'Precision.Type' enumeration was not one of "
                                                         "the allowed values: 'Precision.Double, Precision.Decimal'.")
         assert evaluate("List.Sum({1, 2}, Precision.Double)") == 3
-        assert "isn't supported" in call_err("List.Sum({1}, Precision.Decimal)").message
         assert "Precision.Type" in call_err("List.Sum({}, 2)").message           # checked before reading
 
     def test_a3_nulls(self):
@@ -318,8 +333,33 @@ class TestListSum:
         assert call_err("List.Sum({{1}})").message == "We cannot apply operator - to types List and List."
         assert call_err("List.Sum({true})").message == "We cannot apply operator - to types Logical and Logical."
 
-    def test_a7_time_refused(self):
-        assert "isn't supported" in call_err("List.Sum({#time(1, 0, 0)})").message
+    def test_a7_times(self):
+        # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
+        assert evaluate("List.Sum({#time(23, 0, 0)})") == dt.time(23)                       # pq_list_sum time
+        assert call_err("List.Sum({#time(23, 0, 0), #time(2, 0, 0)})").message == \
+            "We cannot apply operator + to types Time and Time."                            # pq_list_sum times
+        assert evaluate("List.Sum({#time(23, 0, 0), #duration(0, 2, 0, 0)})") == dt.time(1)  # wraps past midnight
+
+    def test_a8_precision_decimal(self):
+        # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
+        assert evaluate("List.Sum({0.1, 0.2}, Precision.Decimal)") == 0.3                  # pq_list_sum decimal
+        assert call_err("List.Sum({#nan}, Precision.Decimal)").message == "The number is out of range of a decimal value."
+        assert call_err("List.Sum({1, #duration(1, 0, 0, 0)}, Precision.Decimal)").message == \
+            "We cannot apply operator + to types Number and Duration."
+        assert evaluate("List.Sum({7e28, 7e28}, Precision.Decimal)") == math.inf           # overflow: the doubles' sign
+        assert evaluate("List.Sum({1e16, 1, -1e16}, Precision.Decimal)") == 1              # exact, unlike doubles
+        # a whole double within a long converts exactly (not to 15 digits); the decimal result as the nearest double
+        assert evaluate("List.Sum({1234567890123456768, 1}, Precision.Decimal)") == float(1234567890123456769)
+
+    def test_a6_overflow(self):
+        date = "The Date operation failed because the resulting value falls outside the range of allowed values."
+        assert call_err("List.Sum({#date(9999, 12, 31), #duration(1, 0, 0, 0)})").message == date
+        assert call_err("#date(9999, 12, 31) + #duration(1, 0, 0, 0)").message == date
+        assert call_err("#duration(10675199, 0, 0, 0) + #duration(1, 0, 0, 0)").message == (
+            "The Duration operation failed because the resulting duration falls outside the range of allowed values.")
+        assert evaluate("#duration(1, 0, 0, 0) + #date(2020, 1, 1)") == dt.date(2020, 1, 2)
+        assert evaluate("#time(23, 0, 0) + #duration(0, 2, 0, 0)") == dt.time(1)
+        assert evaluate("#time(1, 0, 0) + #duration(9000000, 0, 0, 0)") == dt.time(1)     # ticks modulo a day
 
     def test_a8_an_error_item(self):
         assert call_err('List.Sum({1, error "e", "x"})').message == "e"
@@ -338,7 +378,7 @@ class TestListNumbers:
     def test_l2_count(self):
         e = call_err("List.Numbers(1, -1)")
         assert e.message == "The 'count' argument is out of range." and e.detail == -1
-        assert evaluate("List.Numbers(1, #nan)") == []
+        assert call_err("List.Numbers(1, #nan)").message == "The 'count' argument is out of range."   # measured
         assert evaluate("List.Numbers(1, 0)") == []
 
     def test_l3_start_plus_increment_times_i(self):
@@ -393,7 +433,11 @@ class TestTextToBinary:
         assert evaluate('Text.ToBinary("a#(D800)b")') == b"a\xef\xbf\xbdb"
         assert evaluate('Text.ToBinary("#(D800)", 1200)') == b"\xfd\xff"
         assert evaluate('Text.ToBinary("#(D83D)#(DE00)")') == b"\xf0\x9f\x98\x80"
-        assert evaluate('Text.ToBinary("é#(0001F600)", 20127)') == b"??"
+        # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
+        assert evaluate('Text.ToBinary("é#(0001F600)", 20127)') == b"???"     # a "?" per UTF-16 unit (pq_to_binary)
+        assert evaluate('Text.ToBinary("x", 0)') == b"x"                      # the machine's ANSI page
+        assert evaluate('Text.ToBinary("é", 28591)') == b"\xe9"
+        assert "isn't supported" in call_err('Text.ToBinary("#(0101)", 28591)').message
 
     def test_x7_1252_outside_refused(self):
         assert "isn't supported" in call_err('Text.ToBinary("#(0101)", 1252)').message
@@ -408,3 +452,57 @@ def test_the_samples_steps_shape():
     t = evaluate(q)
     assert t.columns == ["Region", "Total"] and t.types[1].kind == "number"
     assert force_table(t, errors_as_null=False) == [["North", 5], ["South", 7]]
+
+
+# --- the review's cases ------------------------------------------------------------------------------------------
+
+SUM = '{{"n", each List.Sum([v])}}'
+
+
+class TestRewrites:
+    def test_a_global_group_drops_nested_sorts(self):
+        t = '#table({"k", "v"}, {{"b", 2}, {"a", 1}, {"c", 3}})'
+        got = rows(f'Table.Group(Table.Sort(Table.Sort({t}, "v"), "k"), "k", {{"n", each 1}})')
+        assert [r[0] for r in got] == ["b", "a", "c"]
+
+    def test_a_computed_sort_key_stops_both_rewrites(self):
+        t = '#table({"k", "v"}, {{2, 1}, {1, 2}, {2, 3}})'
+        got = rows(f'Table.Group(Table.Sort({t}, {{{{each -[k], Order.Descending}}}}), {{"k"}}, {SUM})')
+        assert got == [[1, 2], [2, 4]]                 # the sort kept: 1 first (the unsorted order puts 2 first)
+        full = [r[1] for r in rows(f'Table.Sort({T17}, each -[k])')]
+        got = [r[1] for r in rows(f'Table.SelectRows(Table.Sort({T17}, each -[k]), each [v] <> 16)')]
+        assert got == [v for v in full if v != 16]     # filtered after the full sort
+        assert got != sorted(range(16), key=lambda i: -(i % 2))    # not the 16-row (stable) sort
+        got = [r[1] for r in rows(f'Table.SelectRows(Table.Sort({T17}, each [k]), each [v] <> 16)')]
+        assert got == sorted(range(16), key=lambda i: i % 2)       # a column read: filtered first
+        u = '#table({"k", "v"}, {{"b", 1}, {"a", 2}, {"b", 3}})'
+        assert [r[1] for r in rows(f'Table.Distinct(Table.Sort({u}, each -[v]), "k")')] == [3, 2]   # after the sort
+        assert [r[1] for r in rows(f'Table.Distinct(Table.Sort({u}, {{{{"v", Order.Descending}}}}), "k")')] == [2, 1]
+
+    def test_column_names_without_reading_rows(self):
+        assert evaluate(f'Table.ColumnNames(Table.SelectRows({T}, each error "boom"))') == ["k", "v"]
+        bad = 'Table.AddColumn(#table({"a"}, {{1}}), "e", each error "bad")'
+        assert evaluate(f'Table.ColumnNames(Table.Group({bad}, {{"e"}}, {{}}))') == ["e"]
+        assert evaluate("Table.ColumnNames(Table.FromColumns({1}, type table [a = number]))") == ["a"]
+        assert evaluate(f'Table.ColumnNames(Table.Sort(Table.SelectRows({T}, each error "boom"), "k"))') == ["k", "v"]
+        assert evaluate(f'Table.ColumnNames(Table.Distinct(Table.SelectRows({T}, each error "boom")))') == ["k", "v"]
+
+    def test_a_comparer_group_over_more_than_16_tied_keys(self):
+        # keys 0..19 in the order 0, 10, 1, 11, ...; the comparer has two classes (below 10 or not): Power Query sorts
+        # by it (introsort, unstable past 16 rows), then groups runs; each group's key is its run's first row's
+        keys = [k for i in range(10) for k in (i, i + 10)]
+        t = "#table({\"k\"}, {" + ", ".join("{%d}" % k for k in keys) + "})"
+        cmp = "(x, y) => (if x < 10 then 0 else 1) - (if y < 10 then 0 else 1)"
+        rcmp = "(x, y) => (if x[k] < 10 then 0 else 1) - (if y[k] < 10 then 0 else 1)"
+        try:
+            order = [r[0] for r in rows(f"Table.Sort({t}, {rcmp})")]
+        except MError as e:
+            pytest.fail(f"the stand-in comparer needs the evaluator: {e.message}")
+        got = rows(f'Table.Group({t}, "k", {{"c", each Table.RowCount(_)}}, GroupKind.Global, {cmp})')
+        firsts = [order[0], next(k for k in order if k >= 10)]
+        assert got == [[firsts[0], 10], [firsts[1], 10]]
+        assert firsts != [0, 10]                       # the introsort's order, not a stable one
+
+    def test_from_columns_names_item_by_item(self):
+        assert call_err('Table.FromColumns({{1}, {2}, {3}}, {"a", "a", 1})').message == \
+            "The field 'a' already exists in the record."

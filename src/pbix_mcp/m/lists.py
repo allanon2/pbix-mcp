@@ -3,22 +3,28 @@ evaluates them.
 
 List.Sum works as Power Query's accumulator does, not by ``+``: null items are skipped, and the first non-null item
 picks the accumulator. A number starts a double accumulator (each next item converted to a number, added as doubles
-left to right); any other value starts from ``first - first`` and adds each item with the operator (durations sum; a
-date, datetime or datetimezone is added to the zero duration; text and other values fail at once on ``-``).
+left to right), or with Precision.Decimal a decimal one (each item converted as .NET converts a double to decimal, an
+overflow giving the doubles' sum's infinity; the result is held as the nearest double); any other value starts from
+``first - first`` and adds each item with the operator (durations sum; a date, datetime, datetimezone or time is
+moved by the zero duration; text and other values fail at once on ``-``).
 
-List.Numbers gives ``start + increment * i`` for each i below ``count`` (so a fractional count rounds up).
+List.Numbers gives ``start + increment * i`` for each i below ``count`` (a fractional count rounds up; NaN, below
+every number, is out of range).
 
-Text.ToBinary encodes as .NET's encodings do: the text read as UTF-16 (a lone surrogate becomes U+FFFD), a byte order
-mark only for UTF-8 and UTF-16 when asked, ASCII's unknown characters as ``?``.
+Text.ToBinary encodes as .NET Framework's encodings do: the text read as UTF-16 (a lone surrogate becomes U+FFFD), a
+byte order mark only for UTF-8 and UTF-16 when asked, ASCII's "?" per UTF-16 code unit (two for a character past
+U+FFFF), code page 0 as the machine's ANSI page (1252 assumed, as on Desktop's oracle).
 
-Known differences, refused rather than guessed: Precision.Decimal; a sum over time values; an endless or very long
-List.Numbers (Power Query streams it; lists here are built whole); code pages other than 65001, 1200, 1201, 20127 and
-1252, and a 1252 character outside the code page (Power Query's fallback there depends on its runtime).
+Known differences, refused rather than guessed: an endless or very long List.Numbers (Power Query streams it; lists
+here are built whole); code pages other than 0, 65001, 1200, 1201, 20127, 1252 and 28591 (an unknown one is "The text
+encoding is invalid." in Power Query, but which exist is the runtime's table), and a 1252 or 28591 character outside
+the page (Windows' best-fit table, e.g. "ā" to "a", isn't ported); a Precision.Decimal sum past 28 digits.
 """
 from __future__ import annotations
 
 import datetime as dt
 import math
+from decimal import Decimal
 from typing import Any
 
 from .values import MError, Record, force, kind_of
@@ -72,26 +78,55 @@ def _operator_error(op: str, left: Any, right: Any) -> MError:
 # --- List.Sum ---------------------------------------------------------------------------------------------------------
 
 def _zero(first: Any) -> Any:
-    """``first - first``: the default accumulator's start."""
-    kind = kind_of(first)
-    if kind == "duration" or kind in _DATELIKE:
+    """``first - first``: the default accumulator's start (a duration, time or a date kind subtracts to a duration)."""
+    if kind_of(first) in ("duration", "time") + _DATELIKE:
         return dt.timedelta(0)
-    if kind == "time":
-        raise _error("List.Sum over time values isn't supported yet.")
     raise _operator_error("-", first, first)
 
 
 def _add(total: Any, item: Any) -> Any:
+    """``total + item`` as the values add: a duration to a duration, a date kind or a time (either side)."""
+    from .evaluate import add_duration
     kt, ki = kind_of(total), kind_of(item)
-    if kt == "duration" and ki == "duration":
-        return total + item
-    if kt == "duration" and ki in _DATELIKE:       # duration + date is that date moved
-        return item + total
-    if kt in _DATELIKE and ki == "duration":
-        return total + item
-    if "time" in (kt, ki) and "duration" in (kt, ki):
-        raise _error("List.Sum over time values isn't supported yet.")
+    if ki == "duration" and kt in ("duration", "time") + _DATELIKE:
+        return add_duration(total, item)
+    if kt == "duration" and ki in ("time",) + _DATELIKE:
+        return add_duration(item, total)
     raise _operator_error("+", total, item)
+
+
+# .NET's decimal: 96-bit coefficient, scale to 28.
+_DEC_MAX = Decimal(2 ** 96 - 1)
+
+
+def _to_decimal(v: Any) -> Decimal:
+    """A number as .NET converts it to decimal: a whole double within a long exactly; otherwise rounded to 15
+    significant digits ((decimal)double); NaN, the infinities and values past decimal's range fail."""
+    if isinstance(v, Decimal):
+        return v
+    x = _as_double(v)
+    if math.isfinite(x) and x.is_integer() and -2 ** 63 <= x < 2 ** 63:
+        return Decimal(int(x))
+    if not math.isfinite(x) or abs(x) >= 7.9228162514264337593543950335e28:
+        raise _error("The number is out of range of a decimal value.", v)
+    d = Decimal(format(x, ".14e"))
+    if d.as_tuple().exponent < -28:                # decimal's scale stops at 28 places
+        d = d.quantize(Decimal("1e-28"))
+    return d
+
+
+def _decimal_add(total: Any, item: Any) -> Any:
+    """Precision.Decimal's add: as decimals, or on overflow the doubles' sum's sign as an infinity (or 0, NaN)."""
+    if not _is_number(item) and not isinstance(item, Decimal):
+        raise _operator_error("+", _number(float(total)) if isinstance(total, Decimal) else total, item)
+    a, b = _to_decimal(total), _to_decimal(item)
+    out = a + b
+    if abs(out) > _DEC_MAX:
+        f = float(a) + float(b)
+        return math.nan if math.isnan(f) else math.copysign(math.inf, f) if f else 0
+    if len(out.as_tuple().digits) > 28:
+        raise _error("List.Sum: a Precision.Decimal sum past 28 digits (.NET's decimal rounding) isn't supported yet.")
+    return out
 
 
 def _list_sum(items: Any, precision: Any = None) -> Any:
@@ -104,8 +139,7 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
         if precision not in (PRECISION_DOUBLE, PRECISION_DECIMAL):
             raise _error("The value for a 'Precision.Type' enumeration was not one of the allowed values: "
                          "'Precision.Double, Precision.Decimal'.", precision)
-        if precision == PRECISION_DECIMAL:
-            raise _error("List.Sum: Precision.Decimal isn't supported yet.")
+    decimal = precision == PRECISION_DECIMAL
     started, doubles, total = False, False, None
     for item in items:
         v = force(item)                            # an error item fails the sum when reached
@@ -113,8 +147,10 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
             continue
         if not started:
             started, doubles = True, _is_number(v)
-            total = 0.0 if doubles else _zero(v)
-        if doubles:
+            total = (Decimal(0) if decimal else 0.0) if doubles else _zero(v)
+        if doubles and decimal:                    # Decimal's number accumulator adds through the operator
+            total = _decimal_add(total, v)
+        elif doubles:
             if not _is_number(v):
                 raise _cast(v, "Number")
             total += _as_double(v)
@@ -122,6 +158,8 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
             total = _add(total, v)
     if not started:
         return None
+    if isinstance(total, Decimal):                 # the evaluator has no decimal numbers: the nearest double
+        return _number(float(total))
     return _number(total) if doubles else total
 
 
@@ -135,10 +173,8 @@ def _list_numbers(start: Any, count: Any, increment: Any = None) -> list:
     if increment is not None and not _is_number(increment):
         raise _cast(increment, "Number")
     c = _as_double(count)
-    if c < 0:
+    if c < 0 or math.isnan(c):                     # the comparison puts NaN below every number
         raise _error("The 'count' argument is out of range.", count)
-    if math.isnan(c):                              # 0 < NaN is false: no items
-        return []
     if c > MAX_NUMBERS:
         raise _error(f"List.Numbers: a list of more than {MAX_NUMBERS} items isn't supported yet.")
     n = math.ceil(c)                               # items while i < count
@@ -149,7 +185,13 @@ def _list_numbers(start: Any, count: Any, increment: Any = None) -> list:
 # --- Text.ToBinary ----------------------------------------------------------------------------------------------------
 
 _CODECS = {65001: ("utf-8", b"\xef\xbb\xbf"), 1200: ("utf-16-le", b"\xff\xfe"), 1201: ("utf-16-be", b"\xfe\xff"),
-           20127: ("ascii", b""), 1252: ("cp1252", b"")}
+           20127: ("ascii", b""), 1252: ("cp1252", b""), 28591: ("latin-1", b"")}
+ANSI_PAGE = 1252                                  # code page 0: .NET Framework's Encoding.Default, the machine's ANSI page
+
+
+def _ascii(s: str) -> bytes:
+    """.NET's ASCII replacement fallback: "?" per UTF-16 code unit, so a character past U+FFFF gives two."""
+    return b"".join(c.encode("ascii") if ord(c) < 128 else b"??" if ord(c) > 0xFFFF else b"?" for c in s)
 
 
 def _utf16_view(text: str) -> str:
@@ -169,6 +211,8 @@ def _text_to_binary(text: Any, encoding: Any = None, bom: Any = None) -> Any:
     if text is None:
         return None
     page = 65001 if encoding is None else _int32(encoding)
+    if page == 0:
+        page = ANSI_PAGE
     if page < 0 or page > 65535:
         raise _error("The text encoding is invalid.", encoding)
     if page not in _CODECS:
@@ -176,10 +220,10 @@ def _text_to_binary(text: Any, encoding: Any = None, bom: Any = None) -> Any:
     codec, preamble = _CODECS[page]
     s = _utf16_view(text)
     if page == 20127:
-        return s.encode("ascii", "replace")
+        return _ascii(s)
     try:
         body = s.encode(codec)
-    except UnicodeEncodeError as e:                # 1252 only: the runtime's fallback isn't known
+    except UnicodeEncodeError as e:                # 1252 and 28591: Windows' best-fit table isn't ported
         raise _error(f"Text.ToBinary: the character {s[e.start]!r} isn't in code page {page}; "
                      "its replacement isn't supported yet.") from None
     return (preamble if bom else b"") + body           # 1252 has no preamble

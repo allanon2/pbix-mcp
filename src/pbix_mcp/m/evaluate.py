@@ -279,7 +279,7 @@ class _Evaluator:
             if returns is not None and not _conforms(result, returns):
                 raise MError("Expression.Error", f"The function returns {returns.kind}, not {kind_of(result)}.")
             return result
-        return Function("each" if n.each_ else "function", call, required, len(params))
+        return Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns)
 
     def _ErrorRaise(self, n: ast.ErrorRaise, scope: _Scope) -> Any:
         v = self.eval(n.value, scope)
@@ -450,10 +450,42 @@ def _binary(op: str, left: Any, right: Any) -> Any:
                 return math.copysign(float("inf"), left) * math.copysign(1.0, right)
             return left / right
     if op in ("+", "-") and kr == "duration" and kl in ("date", "datetime", "datetimezone", "time", "duration"):
-        return left + right if op == "+" else left - right
+        return add_duration(left, right if op == "+" else -right)
+    if op == "+" and kl == "duration" and kr in ("date", "datetime", "datetimezone", "time"):
+        return add_duration(right, left)               # duration + x is x moved
     if op == "-" and kl == kr and kl in ("date", "datetime", "datetimezone"):
         return left - right
     raise MError("Expression.Error", f"The operator {op} can't be applied to {kl} and {kr} values.")
+
+
+_TICKS_MAX = 2 ** 63 - 1                          # .NET TimeSpan's range, in 100 ns ticks
+_DAY = dt.timedelta(days=1)
+
+
+def _ticks(d: dt.timedelta) -> int:
+    return (d.days * 86_400 + d.seconds) * 10_000_000 + d.microseconds * 10
+
+
+def add_duration(left: Any, d: dt.timedelta) -> Any:
+    """``left + d`` as Power Query's values add a duration: a duration past .NET's TimeSpan range, or a date, datetime
+    or datetimezone past the calendar's, is an Expression.Error; a time wraps around midnight."""
+    kind = kind_of(left)
+    if kind == "duration":
+        out = left + d
+        if abs(_ticks(out)) > _TICKS_MAX:
+            raise MError("Expression.Error", "The Duration operation failed because the resulting duration falls "
+                                             "outside the range of allowed values.")
+        return out
+    if kind == "time":
+        base = dt.datetime.combine(dt.date(2000, 1, 1), left)
+        moved = (base - dt.datetime(2000, 1, 1) + d) % _DAY
+        return (dt.datetime(2000, 1, 1) + moved).time()
+    try:
+        return left + d
+    except OverflowError:
+        name = {"date": "Date", "datetime": "DateTime", "datetimezone": "DateTimeZone"}[kind]
+        raise MError("Expression.Error", f"The {name} operation failed because the resulting value falls outside "
+                                         "the range of allowed values.") from None
 
 
 def _conforms(value: Any, t: MType) -> bool:

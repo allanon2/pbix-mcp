@@ -5,7 +5,10 @@ Table.FromColumns), as Power Query evaluates them.
 
 Two of Power Query's query rewrites below a sort are kept: a Table.SelectRows directly over a Table.Sort filters before
 sorting (so the introsort sees only the kept rows, which decides the tie order), and a global Table.Group directly over
-one reads the unsorted rows (the groups come out in the unsorted first-seen order). A Table.Buffer between stops both.
+one reads the unsorted rows, through nested sorts too (the groups come out in the unsorted first-seen order). A
+Table.Buffer between stops both, and so does a sort by a computed key (neither a column read nor a constant): Power
+Query sorts that by a hidden added column under a projection that no filter, group or distinct is moved across.
+The rewritten tables know their columns and types without reading rows, as Power Query's types are known.
 
 Two comparisons, as Power Query has them. A sort orders values with the *lax* comparison: values of different kinds
 order by their kind (null, time, date, datetime, datetimezone, duration, number, logical, text), numbers as doubles with
@@ -19,7 +22,8 @@ which of two values is the left operand of a comparison, which decides whether a
 
 Known differences: a binary key is refused rather than ordered; Table.Distinct with a comparer (Comparer.*) isn't
 supported yet, nor in Table.Group (a custom two-parameter comparer is: the rows are sorted by it, then runs
-grouped); a function's declared return type isn't an aggregation's column type (any is); an optional field of a record type doesn't make its expanded column nullable (the evaluator's record
+grouped); an aggregation by a library function with no given type is refused (its return type isn't kept); an
+optional field of a record type doesn't make its expanded column nullable (the evaluator's record
 types don't keep "optional" yet); an unknown Table.Buffer option holding a list, record, table or function is named by
 its kind, not its M source.
 """
@@ -28,6 +32,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable
 
+from . import ast
 from .tables import _need_table, row_record
 from .tables import _raiser
 from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, kind_of
@@ -98,8 +103,35 @@ class SortedTable(LazyTable):
     input's, read without sorting; a Table.Distinct directly over it runs below the sort."""
 
     def __init__(self, source: Table, criteria: Any, order: list[tuple[Any, bool]]):
-        super().__init__(lambda: _sort_rows(source, order))
+        super().__init__(lambda: _sort_rows(source, order), lambda: source.columns, lambda: source.types)
         self.source, self.criteria, self.order = source, criteria, order
+        # A key that is neither a column read nor a constant (and no comparer) is sorted as a hidden added column,
+        # under a projection that no filter, group or distinct is moved across.
+        self.projected = not all(_plain_key(k) for k, _ in order)
+
+
+def _plain_key(key: Any) -> bool:
+    if isinstance(key, (int, tuple)):              # a column; a whole-row comparer
+        return True
+    node = key.node
+    if node is None:                               # a library function: opaque to the query compiler (hyp)
+        return True
+    body = node.body
+    if isinstance(body, ast.Literal):
+        return True
+    if isinstance(body, ast.FieldAccess) and not body.optional:
+        if body.target is None:
+            return True
+        return (isinstance(body.target, ast.Identifier) and len(node.parameters) == 1
+                and body.target.name == node.parameters[0].name)
+    return False
+
+
+def below_sorts(t: Table) -> Table:
+    """The table under any sorts a query rewrite moves across (not one under a projection)."""
+    while isinstance(t, SortedTable) and not t.projected:
+        t = t.source
+    return t
 
 
 def _direction(v: Any) -> bool:
@@ -322,14 +354,14 @@ def _distinct_rows(t: Table, columns: list[int]) -> Table:
 def _distinct(table: Any, criteria: Any = None) -> Table:
     t = _need_table(table, "Table.Distinct")
     criteria = force(criteria)
-    if isinstance(t, SortedTable):                 # Power Query runs a distinct below the sort it reads
+    if isinstance(t, SortedTable) and not t.projected:   # Power Query runs a distinct below the sort it reads
         inner = _distinct(t.source, criteria)
         return SortedTable(inner, t.criteria, t.order)   # the same columns, so the same checked order
     try:
         columns = _distinct_columns(t, criteria)
     except MError as inner:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
-    return LazyTable(lambda: _distinct_rows(t, columns))
+    return LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
 
 
 # --- Table.Buffer -----------------------------------------------------------------------------------------------------
@@ -504,9 +536,9 @@ def _select_rows(table: Any, condition: Any) -> Table:
     condition = force(condition)
     if not isinstance(condition, Function):
         raise _cast(condition, "Function")
-    if isinstance(t, SortedTable):
+    if isinstance(t, SortedTable) and not t.projected:
         return SortedTable(_select_rows(t.source, condition), t.criteria, t.order)
-    return LazyTable(lambda: _selected_rows(t, condition))
+    return LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
 
 
 # --- Table.Group ------------------------------------------------------------------------------------------------------
@@ -518,8 +550,12 @@ def _insufficient(item: Any) -> MError:
     return _error("There weren't enough elements in the enumeration to complete the operation.", item)
 
 
-def _aggregation(item: Any) -> tuple[str, Function, MType]:
-    """{name, function} or {name, function, type}: the type taken only from exactly three items."""
+_NO_TYPE = object()
+
+
+def _aggregation(item: Any) -> tuple[str, Function, Any]:
+    """{name, function} or {name, function, type}: the type taken only from exactly three items, and read only when
+    the table's type is (a null there is a cast error then)."""
     item = force(item)
     if not isinstance(item, list):
         raise _cast(item, "List")
@@ -533,13 +569,25 @@ def _aggregation(item: Any) -> tuple[str, Function, MType]:
     fn = force(item[1])
     if not isinstance(fn, Function):
         raise _cast(fn, "Function")
-    given = force(item[2]) if len(item) == 3 else None     # read here, not when the table's type is first read
-    if given is not None and not isinstance(given, MType):
-        raise _cast(given, "Type")
-    return name, fn, given or ANY
+    if len(item) == 3:
+        return name, fn, item[2]
+    if fn.node is None:                            # a library function's declared return type isn't kept
+        raise _error("Table.Group: the column type of an aggregation by a library function isn't supported yet; "
+                     "give its type.")
+    return name, fn, _NO_TYPE
 
 
-def _aggregations(aggregated: list[Any]) -> list[tuple[str, Function, MType]]:
+def _agg_type(fn: Function, given: Any) -> MType:
+    """The column's type: the given one, else the function's declared return type (any for an each)."""
+    if given is _NO_TYPE:
+        return fn.returns or ANY
+    t = force(given)
+    if not isinstance(t, MType):
+        raise _cast(t, "Type")
+    return t
+
+
+def _aggregations(aggregated: list[Any]) -> list[tuple[str, Function, Any]]:
     """More than one item with a text first is one aggregation; otherwise each item is one."""
     if len(aggregated) > 1 and isinstance(force(aggregated[0]), str):
         return [_aggregation(aggregated)]
@@ -559,7 +607,7 @@ def _key_equal(a: list[Any], b: list[Any]) -> bool:
     return all(_equal(force(x), force(y)) for x, y in zip(a, b))
 
 
-def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[tuple[str, Function, MType]],
+def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[tuple[str, Function, Any]],
                   adjacent: bool, comparer: Any) -> Table:
     from .dates import _int32
     source = t
@@ -608,7 +656,7 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
     rows = []
     for g in groups:
         part = Table(list(t.columns), g.rows, list(t.types))
-        out = list(g.key)
+        out = [force(c) for c in g.key]            # the result's key cells are read: a failed one fails the table
         for _, fn, _ in aggregations:
             try:
                 out.append(fn.invoke([part]))
@@ -616,8 +664,7 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
                 out.append(CellError(e))
         rows.append(out)
     names = [t.columns[i] for i in cols] + [n for n, _, _ in aggregations]
-    types = [t.types[i] for i in cols] + [ty for _, _, ty in aggregations]
-    return Table(names, rows, types)
+    return Table(names, rows, [ANY] * len(names))  # the types are the LazyTable's, read on their own
 
 
 def _group(table: Any, key: Any, aggregated: Any, kind: Any = None, comparer: Any = None) -> Table:
@@ -649,8 +696,12 @@ def _group(table: Any, key: Any, aggregated: Any, kind: Any = None, comparer: An
         raise _error("The value for a 'GroupKind.Type' enumeration was not one of the allowed values: "
                      "'GroupKind.Local, GroupKind.Global'.", kind)
     adjacent = kind is not None and kind == GROUP_LOCAL
-    source = t.source if isinstance(t, SortedTable) and not adjacent else t
-    return LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer))
+    source = t if adjacent else below_sorts(t)     # a global group drops the sorts below it, nested ones too
+
+    def types() -> list[MType]:
+        return [t.types[i] for i in cols] + [_agg_type(fn, given) for _, fn, given in aggregations]
+    return LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer),
+                     lambda: list(names), types)
 
 
 # --- Table.FromColumns ------------------------------------------------------------------------------------------------
@@ -679,13 +730,15 @@ def _from_columns(lists: Any, columns: Any = None) -> Table:
                 raise _error(_COLUMNS_ERROR, n)
             names = [f"Column{i + 1}" for i in range(n)]
         elif isinstance(spec, list):
-            names = [force(c) for c in spec]
-            if not all(isinstance(c, str) for c in names):
-                raise _error(_COLUMNS_ERROR, spec)
-            dup = next((c for c in names if names.count(c) > 1), None)
-            if dup is not None:
-                raise _error(f"The field '{dup}' already exists in the record.",
-                             Record.of({"Name": dup, "Value": None}))
+            names = []
+            for c in spec:                         # item by item: a non-text name, then a repeated one
+                c = force(c)
+                if not isinstance(c, str):
+                    raise _error(_COLUMNS_ERROR, spec)
+                if c in names:
+                    raise _error(f"The field '{c}' already exists in the record.",
+                                 Record.of({"Name": c, "Value": None}))
+                names.append(c)
         else:
             raise _error(_COLUMNS_ERROR, spec)
         types = [ANY] * len(names)
@@ -701,7 +754,7 @@ def _from_columns(lists: Any, columns: Any = None) -> Table:
         rows = [[c[i] if i < len(c) else None for c in items] for i in range(height)]
         return Table(list(names), rows, list(types))
     if typed:                                      # a column that isn't a list fails the table when read
-        return LazyTable(read)
+        return LazyTable(read, lambda: list(names), lambda: list(types))
     return read()                                  # here it fails the call
 
 

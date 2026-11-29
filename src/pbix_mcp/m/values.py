@@ -136,6 +136,8 @@ class Function:
     call: Callable[..., Any]
     min_args: int = 0
     max_args: int = 0
+    node: Any = None                    # an M-defined function's AST (``ast.Function``); None for the library's
+    returns: Optional["MType"] = None   # its declared return type, when it has one
 
     def invoke(self, args: list[Any]) -> Any:
         if not self.min_args <= len(args) <= self.max_args:
@@ -183,9 +185,13 @@ class LazyTable(Table):
     """A table computed when first read (a workbook sheet a navigation table lists). An error computing it is
     raised where it is read, as a field's would be."""
 
-    def __init__(self, load: Callable[[], Table]):   # noqa: D107 - no dataclass fields of its own
+    def __init__(self, load: Callable[[], Table], columns: Optional[Callable[[], list[str]]] = None,
+                 types: Optional[Callable[[], list[MType]]] = None):   # noqa: D107 - no dataclass fields of its own
+        # ``columns`` and ``types`` (functions, so a type can fail when it is read) when the table's type is known
+        # without reading its rows, as Power Query's is.
         self._load: Optional[Callable[[], Table]] = load
         self._table: Optional[Table] = None
+        self._columns, self._types = columns, types
 
     def _get(self) -> Table:
         if self._table is None:
@@ -196,6 +202,8 @@ class LazyTable(Table):
 
     @property
     def columns(self) -> list[str]:  # type: ignore[override]
+        if self._table is None and self._columns is not None:
+            return self._columns()
         return self._get().columns
 
     @property
@@ -204,6 +212,8 @@ class LazyTable(Table):
 
     @property
     def types(self) -> list[MType]:  # type: ignore[override]
+        if self._types is not None:
+            return self._types()
         return self._get().types
 
     def __repr__(self) -> str:
