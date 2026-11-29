@@ -195,7 +195,11 @@ class TestGroupRows:
     def test_g6_the_functions_return_type(self):
         assert evaluate(f'Table.Group({T}, "k", {{"n", (t) as number => 1}})').types[1].kind == "number"
         assert evaluate(f'Table.Group({T}, "k", {{"n", Table.RowCount, type number}})').types[1].kind == "number"
-        assert "isn't supported" in call_err(f'Table.Group({T}, "k", {{"n", Table.RowCount}})').message
+        # refused where the type is read: the rows and the earlier checks come first
+        assert evaluate(f'Table.RowCount(Table.Group({T}, "k", {{"n", Table.RowCount}}))') == 3
+        with pytest.raises(MError, match="isn't supported"):
+            evaluate(f'Table.Group({T}, "k", {{"n", Table.RowCount}})').types
+        assert "GroupKind.Type" in call_err(f'Table.Group({T}, "k", {{"n", Table.RowCount}}, 7)').message
 
     def test_g11_the_group_table_and_errors_per_cell(self):
         got = cells(f'Table.Group({T}, "k", {{{{"cols", each Table.ColumnNames(_)}}, '
@@ -348,8 +352,10 @@ class TestListSum:
             "We cannot apply operator + to types Number and Duration."
         assert evaluate("List.Sum({7e28, 7e28}, Precision.Decimal)") == math.inf           # overflow: the doubles' sign
         assert evaluate("List.Sum({1e16, 1, -1e16}, Precision.Decimal)") == 1              # exact, unlike doubles
-        # a whole double within a long converts exactly (not to 15 digits); the decimal result as the nearest double
-        assert evaluate("List.Sum({1234567890123456768, 1}, Precision.Decimal)") == float(1234567890123456769)
+        # a whole double within a long converts exactly, not to 15 digits: 2^60 - (2^60 - 256) is 256 (0 if rounded)
+        assert evaluate(f"List.Sum({{{2 ** 60}, -{2 ** 60 - 256}}}, Precision.Decimal)") == 256
+        # a decimal a double can't hold (19 digits) is refused, not rounded
+        assert "isn't supported" in call_err("List.Sum({1234567890123456768, 1}, Precision.Decimal)").message
 
     def test_a6_overflow(self):
         date = "The Date operation failed because the resulting value falls outside the range of allowed values."
@@ -478,6 +484,28 @@ class TestRewrites:
         u = '#table({"k", "v"}, {{"b", 1}, {"a", 2}, {"b", 3}})'
         assert [r[1] for r in rows(f'Table.Distinct(Table.Sort({u}, each -[v]), "k")')] == [3, 2]   # after the sort
         assert [r[1] for r in rows(f'Table.Distinct(Table.Sort({u}, {{{{"v", Order.Descending}}}}), "k")')] == [2, 1]
+
+    def test_an_untranslatable_key_keeps_the_rewrites(self):
+        # try is not a query expression: the sort order isn't translated, stays a plain sort, the group drops it
+        got = rows(f'Table.Group(Table.Sort({T}, {{{{each try -[v] otherwise 0, Order.Ascending}}}}), "k", '
+                   '{"n", each Table.RowCount(_)})')
+        assert got == [["b", 2], ["a", 1], ["c", 1]]
+        got = rows(f'Table.Group(Table.Sort({T}, {{{{each -[v], Order.Ascending}}}}), "k", '
+                   '{"n", each Table.RowCount(_)})')
+        assert [r[0] for r in got] == ["c", "b", "a"]  # computed: the sort kept (-v ascending, null first)
+        # one untranslatable criterion untranslates the whole order
+        got = rows(f'Table.Group(Table.Sort({T}, {{{{each -[v], Order.Ascending}}, {{each try 1 otherwise 0, '
+                   'Order.Ascending}}), "k", {"n", each Table.RowCount(_)})')
+        assert [r[0] for r in got] == ["b", "a", "c"]  # the unsorted order; the computed key alone gives c, b, a
+        # a constant key is no computed column either: the group drops the sort (17 tied rows would reorder)
+        assert [r[0] for r in rows(f'Table.Group(Table.Sort({T17}, each 1), "v", {{}})')] == list(range(17))
+        u = '#table({"k", "v"}, {{2, 1}, {1, 2}, {2, 3}})'
+        assert rows(f'Table.Group(Table.Sort({u}, {{{{each let x = -[k] in x, Order.Descending}}}}), {{"k"}}, '
+                    '{"n", each List.Sum([v])})') == [[1, 2], [2, 4]]          # let inlined: computed, sort kept
+
+    def test_a_missing_field_is_computed(self):
+        e = err(f'Table.Group(Table.Sort({T}, {{{{each [zz], Order.Ascending}}}}), "k", {{"n", each 1}})')
+        assert e.message == "The field 'zz' of the record wasn't found."
 
     def test_column_names_without_reading_rows(self):
         assert evaluate(f'Table.ColumnNames(Table.SelectRows({T}, each error "boom"))') == ["k", "v"]

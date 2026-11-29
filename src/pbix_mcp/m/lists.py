@@ -4,7 +4,7 @@ evaluates them.
 List.Sum works as Power Query's accumulator does, not by ``+``: null items are skipped, and the first non-null item
 picks the accumulator. A number starts a double accumulator (each next item converted to a number, added as doubles
 left to right), or with Precision.Decimal a decimal one (each item converted as .NET converts a double to decimal, an
-overflow giving the doubles' sum's infinity; the result is held as the nearest double); any other value starts from
+overflow giving the doubles' sum's infinity; the result is held as the nearest double, refused past 15 significant digits); any other value starts from
 ``first - first`` and adds each item with the operator (durations sum; a date, datetime, datetimezone or time is
 moved by the zero duration; text and other values fail at once on ``-``).
 
@@ -158,7 +158,10 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
             total = _add(total, v)
     if not started:
         return None
-    if isinstance(total, Decimal):                 # the evaluator has no decimal numbers: the nearest double
+    if isinstance(total, Decimal):                 # the evaluator has no decimal numbers: the nearest double, which
+        if len(total.normalize().as_tuple().digits) > 15:   # reads back as the same digits up to 15 of them
+            raise _error("List.Sum: a Precision.Decimal result of more than 15 significant digits isn't supported "
+                         "yet (the evaluator has no decimal numbers).")
         return _number(float(total))
     return _number(total) if doubles else total
 

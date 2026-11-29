@@ -105,26 +105,69 @@ class SortedTable(LazyTable):
     def __init__(self, source: Table, criteria: Any, order: list[tuple[Any, bool]]):
         super().__init__(lambda: _sort_rows(source, order), lambda: source.columns, lambda: source.types)
         self.source, self.criteria, self.order = source, criteria, order
-        # A key that is neither a column read nor a constant (and no comparer) is sorted as a hidden added column,
-        # under a projection that no filter, group or distinct is moved across.
-        self.projected = not all(_plain_key(k) for k, _ in order)
+        # Power Query reads the criteria as query expressions; when every one translates (no comparer) and one is
+        # neither a column read nor a constant, it sorts by hidden added columns under a projection that no filter,
+        # group or distinct is moved across. An untranslatable key keeps the plain sort, rewrites and all.
+        kinds = [_key_kind(k, source.columns) for k, _ in order]
+        self.projected = "untranslatable" not in kinds and "computed" in kinds
 
 
-def _plain_key(key: Any) -> bool:
-    if isinstance(key, (int, tuple)):              # a column; a whole-row comparer
-        return True
+# What Power Query's query-expression builder translates (Binary, Constant, FieldAccess, If, Invocation, Unary,
+# Identifier), after constant folding and inlining (hyp for let, list and record bodies: folded or inlined when
+# their parts are). Anything else makes the whole sort order untranslatable.
+_OPAQUE_BINARY = ("as", "is", "meta", "??")
+
+
+def _refs(node: Any, param: str) -> Any:
+    """Whether ``node`` translates (None when it doesn't), and if so whether it reads the parameter."""
+    if isinstance(node, ast.Literal) or isinstance(node, ast.TypeExpr):
+        return False
+    if isinstance(node, ast.Identifier):
+        return node.name == param                  # another name is a value inlined as a constant
+    if isinstance(node, ast.FieldAccess):
+        return True if node.target is None else _refs(node.target, param)
+    if isinstance(node, ast.Binary):
+        if node.op in _OPAQUE_BINARY:
+            return None
+        parts = [node.left, node.right]
+    elif isinstance(node, ast.Unary):
+        parts = [node.operand]
+    elif isinstance(node, ast.If):
+        parts = [node.condition, node.then, node.otherwise]
+    elif isinstance(node, ast.Invoke):
+        parts = [node.function, *node.arguments]
+    elif isinstance(node, ast.Let):
+        parts = [b.value for b in node.bindings] + [node.body]
+    elif isinstance(node, (ast.ListExpr, ast.RecordExpr)):
+        items = node.items if isinstance(node, ast.ListExpr) else [f.value for f in node.fields]
+        if any(not isinstance(i, ast.Node) or isinstance(i, ast.Range) for i in items):
+            return None
+        out = [_refs(i, param) for i in items]
+        return None if None in out or any(out) else False      # folded only when constant
+    else:
+        return None
+    out = [_refs(p, param) for p in parts]
+    return None if None in out else any(out)
+
+
+def _key_kind(key: Any, columns: list[str]) -> str:
+    """"column", "constant", "computed" or "untranslatable", as the sort's query expression would be."""
+    if isinstance(key, int):
+        return "column"
+    if isinstance(key, tuple) or key.node is None:  # a comparer; a library function (hyp: not translated)
+        return "untranslatable"
     node = key.node
-    if node is None:                               # a library function: opaque to the query compiler (hyp)
-        return True
+    if len(node.parameters) != 1:
+        return "untranslatable"
+    param = node.parameters[0].name
     body = node.body
-    if isinstance(body, ast.Literal):
-        return True
-    if isinstance(body, ast.FieldAccess) and not body.optional:
-        if body.target is None:
-            return True
-        return (isinstance(body.target, ast.Identifier) and len(node.parameters) == 1
-                and body.target.name == node.parameters[0].name)
-    return False
+    refs = _refs(body, param)
+    if refs is None:
+        return "untranslatable"
+    if isinstance(body, ast.FieldAccess) and not body.optional and body.name in columns and (
+            body.target is None or isinstance(body.target, ast.Identifier) and body.target.name == param):
+        return "column"                            # a field read of a column the table has
+    return "computed" if refs else "constant"
 
 
 def below_sorts(t: Table) -> Table:
@@ -571,15 +614,15 @@ def _aggregation(item: Any) -> tuple[str, Function, Any]:
         raise _cast(fn, "Function")
     if len(item) == 3:
         return name, fn, item[2]
-    if fn.node is None:                            # a library function's declared return type isn't kept
-        raise _error("Table.Group: the column type of an aggregation by a library function isn't supported yet; "
-                     "give its type.")
     return name, fn, _NO_TYPE
 
 
 def _agg_type(fn: Function, given: Any) -> MType:
     """The column's type: the given one, else the function's declared return type (any for an each)."""
     if given is _NO_TYPE:
+        if fn.node is None:                        # a library function's declared return type isn't kept
+            raise _error("Table.Group: the column type of an aggregation by a library function isn't supported "
+                         "yet; give its type.")
         return fn.returns or ANY
     t = force(given)
     if not isinstance(t, MType):
