@@ -40,8 +40,9 @@ class TestTokens:
 
     def test_hash_words(self):
         assert parse_expression("{#table, #date, #shared, #sections, #infinity}").items == [
-            ast.Identifier("#table", predefined=True), ast.Identifier("#date", predefined=True), I("#shared"),
-            I("#sections"), ast.Identifier("#infinity", predefined=True)]   # #shared, #sections: names (#355)
+            ast.Identifier("#table", predefined=True), ast.Identifier("#date", predefined=True),
+            ast.Identifier("#shared", predefined=True), ast.Identifier("#sections", predefined=True),
+            ast.Identifier("#infinity", predefined=True)]   # #shared, #sections: keywords too (TextTokens.cs)
 
     def test_unknown_hash_word(self):
         with pytest.raises(MSyntaxError, match="Invalid literal"):

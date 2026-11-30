@@ -596,10 +596,25 @@ def _transform_column_types(evaluator: Any) -> Function:
         if isinstance(culture, Record):
             if any(k != "Culture" for k in culture.fields):
                 raise _error("Table.TransformColumnTypes: only a culture record's Culture field is supported.")
-            culture = culture["Culture"] if "Culture" in culture else None
-        if isinstance(culture, str):
-            resolve_culture(culture, evaluator.culture)   # C5: a name .NET doesn't know is Desktop's error
-        name = _culture(culture, evaluator.culture)
+            culture = force(culture["Culture"]) if "Culture" in culture else None
+            if culture is not None and not isinstance(culture, str):      # the option is nullable text
+                from .dates import value_source
+                src = value_source(culture)
+                if src is None:
+                    raise _error(f"Table.TransformColumnTypes: a {kind_of(culture)} Culture option isn't supported "
+                                 "yet.")
+                raise MError("Expression.Error",
+                             f"This function doesn't support the query option 'Culture' with value '{src}'.")
+        elif culture is not None and not isinstance(culture, str):
+            raise MError("Expression.Error", "The value for option 'Culture' is invalid.")
+        # GetCulture never fails: a name .NET doesn't know is C5's error where a converter reads the CultureInfo
+        unknown: Optional[MError] = None
+        name = evaluator.culture
+        if culture is not None:
+            try:
+                name = resolve_culture(culture, evaluator.culture)
+            except MError as e:
+                unknown, name = e, culture
         if not isinstance(transforms, list):
             raise _error("Table.TransformColumnTypes needs a list of {column, type} pairs.")
         transforms = [force(x) for x in transforms]
@@ -618,13 +633,24 @@ def _transform_column_types(evaluator: Any) -> Function:
             conv = _converter(t)
             if conv is None and t.kind != "any":
                 raise _error(f"Converting a column to {t.facet or t.kind} isn't supported yet.")
+            # Which cells read the culture: Date.From, DateTime.From and Text.From for every value (GetCultureInfo
+            # before their switch); the Number.From family only for text; Logical.From never
+            reads = "every" if t.kind in ("date", "datetime", "text") else "text" if t.kind == "number" else "none"
             if conv is not None:
                 for r in rows:
                     cell = r[i]
                     if isinstance(cell, CellError):
                         continue
+                    needs = reads == "every" or reads == "text" and isinstance(cell, str)
                     try:
-                        r[i] = to_date(cell, name, evaluator.time_zone) if conv is to_date else conv(cell, name)
+                        if unknown is not None and needs:
+                            raise unknown
+                        if conv is to_date:
+                            r[i] = to_date(cell, name, evaluator.time_zone)
+                        elif needs and cell is not None and name not in CULTURES:
+                            raise _error(f"The culture '{name}' isn't supported yet.")
+                        else:
+                            r[i] = conv(cell, name)
                     except MError as e:
                         r[i] = CellError(e)
             types[i] = t

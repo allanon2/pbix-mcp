@@ -28,6 +28,17 @@ class TestLanguage:
         assert evaluate('[#"#time" = 1, x = #time(1, 2, 3)][x]') == dt.time(1, 2, 3)
         assert evaluate('let #"#date" = 7 in #"#date"') == 7          # the quoted name is still a variable
 
+    @pytest.mark.parametrize("word", ["#shared", "#sections"])
+    def test_shared_and_sections_are_keywords_no_binding_shadows(self, word):
+        # TextTokens.cs reads them as TokenType.HashShared / HashSections, and DocumentReader.cs builds their own
+        # expressions (ReadSharedExpression, ReadSectionsExpression), never an identifier lookup. Not supported here:
+        # an explicit error, also where a #"#shared" binding is in scope.
+        for expr in (word, f'let #"{word}" = 1 in {word}', f'[#"{word}" = 1, x = {word}][x]'):
+            with pytest.raises(MError) as e:
+                evaluate(expr)
+            assert (e.value.reason, e.value.message) == ("Expression.Error", f"{word} isn't supported yet.")
+        assert evaluate(f'let #"{word}" = 1 in #"{word}"') == 1
+
     def test_a_hex_literal_wraps_at_64_bits(self):
         # pivot-studio #356: 17 hex digits wrap as Power Query's ulong accumulator does; 16 stay exact.
         # Past 2^52 a hex literal is a decimal (audit N2): its decimal exact, its double 2^64.
@@ -151,8 +162,9 @@ class TestConversions:
         assert e.value.reason == "DataFormat.Error"
 
     def test_another_culture_is_an_error_not_a_guess(self):
-        with pytest.raises(MError, match="de-DE"):
-            self.transform(['"1,5"'], "type number", '"de-DE"')
+        # the cell that needs the culture's data refuses it (per cell, as Desktop's converters read the culture)
+        cell = self.transform(['"1,5"'], "type number", '"de-DE"')[0]
+        assert isinstance(cell, CellError) and cell.error.message == "The culture 'de-DE' isn't supported yet."
 
     def test_en_au_reads_day_first(self):
         # As a Desktop refresh reads them with an explicit "en-AU" culture.

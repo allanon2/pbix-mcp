@@ -326,6 +326,75 @@ class TestCulturesFromDotNetList:
         assert e.value.message == "Culture 'fr' is a neutral culture. It cannot be used to convert to or from text."
 
     def test_transform_column_types_gives_c5s_error_for_an_unknown_name(self):
+        # the error is a cell's: Number.From reads the culture only for text (Library.cs Number.FromFunctionValue)
+        t = evaluate('Table.TransformColumnTypes(#table({"a"}, {{"1"}}), {{"a", type number}}, "xx-INVALID")')
+        cell = t.rows[0][0]
+        assert isinstance(cell, CellError)
+        assert (cell.error.reason, cell.error.message, cell.error.detail) == (
+            "DataFormat.Error", "The specified culture is not supported.", "xx-INVALID")
+
+
+C5 = ("DataFormat.Error", "The specified culture is not supported.", "xx-XX")
+
+
+def tct(rows: str, typ: str, culture: str) -> list:
+    """The column a's cells after Table.TransformColumnTypes; a cell error as its (reason, message, detail)."""
+    t = evaluate(f'Table.TransformColumnTypes(#table({{"a"}}, {{{rows}}}), {{{{"a", {typ}}}}}, {culture})')
+    return [(c.error.reason, c.error.message, c.error.detail) if isinstance(c, CellError) else c
+            for c in (r[0] for r in t.rows)]
+
+
+class TestTransformColumnTypesCulturePerCell:
+    """Desktop's GetCulture never fails (CultureService.GetCulture keeps a null CultureInfo); the C5 error is raised by
+    Culture.GetCultureInfo inside each converter, so per cell (TableModule.cs TransformColumnTypesFunctionValue,
+    TransformTypesHelper.cs)."""
+
+    def test_type_any_never_reads_the_culture(self):
+        assert tct("{1}", "type any", '"xx-XX"') == [1]
+
+    def test_an_empty_table_converts(self):
+        assert evaluate('Table.RowCount(Table.TransformColumnTypes(#table({"a"}, {}), {{"a", type date}}, '
+                        '"xx-XX"))') == 0
+
+    def test_date_text_and_datetime_read_it_for_every_cell_null_too(self):
+        # Date.From, Text.From, DateTime.From call GetCultureInfo before looking at the value
+        assert tct("{1}, {null}", "type date", '"xx-XX"') == [C5, C5]
+        assert tct("{null}", "type text", '"xx-XX"') == [C5]
+        assert tct("{null}", "type datetime", '"xx-XX"') == [C5]
+
+    def test_numbers_read_it_for_text_only(self):
+        assert tct('{1}, {"2"}, {null}', "type number", '"xx-XX"') == [1, C5, None]
+        assert tct('{1}, {"2"}', "Int64.Type", '"xx-XX"') == [1, C5]
+
+    def test_logical_never_reads_it(self):
+        assert tct("{true}", "type logical", '"xx-XX"') == [True]
+
+    def test_a_neutral_culture_reads_the_fast_iso_forms_as_date_from(self):
+        assert tct('{"2024-03-15"}, {"3/15/2024"}', "type date", '"en"') == [
+            D(2024, 3, 15),
+            ("Expression.Error", "Culture 'en' is a neutral culture. It cannot be used to convert to or from text.",
+             None)]
+        assert evaluate('Date.From("2024-03-15", "en")') == D(2024, 3, 15)
+
+    def test_a_known_culture_not_held_here_converts_what_needs_no_culture_data(self):
+        assert tct('{"2024-03-15"}, {45000}', "type date", '"de-DE"') == [D(2024, 3, 15), D(2023, 3, 15)]
+        assert tct("{5}", "type number", '"de-DE"') == [5]
+
+    def test_options_culture_null_is_the_default(self):
+        assert tct('{"3/15/2024"}', "type date", "[Culture = null]") == [D(2024, 3, 15)]
+
+
+class TestTransformColumnTypesCultureOption:
+    """OptionRecordDefinition.CreateOptions: a Culture option that isn't nullable text is UnsupportedQueryOption;
+    a culture argument neither a record, text nor null is InvalidOptionValue (TableModule.cs, Strings.resx)."""
+
+    def test_a_non_text_culture_option(self):
         with pytest.raises(MError) as e:
-            evaluate('Table.TransformColumnTypes(#table({"a"}, {{"1"}}), {{"a", type number}}, "xx-INVALID")')
-        assert e.value.message == "The specified culture is not supported."
+            evaluate('Table.TransformColumnTypes(#table({"a"}, {{1}}), {{"a", type date}}, [Culture = 5])')
+        assert (e.value.reason, e.value.message) == (
+            "Expression.Error", "This function doesn't support the query option 'Culture' with value '5'.")
+
+    def test_a_non_text_culture_argument(self):
+        with pytest.raises(MError) as e:
+            evaluate('Table.TransformColumnTypes(#table({"a"}, {{1}}), {{"a", type date}}, 5)')
+        assert (e.value.reason, e.value.message) == ("Expression.Error", "The value for option 'Culture' is invalid.")

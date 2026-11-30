@@ -1138,7 +1138,8 @@ class _Reader:
             return _Node(kind=kind, tree=self.mk(ast.NotImplementedExpr, first))
         if kind in ("#shared", "#sections"):
             self.read()
-            return _Node(kind=kind, tree=self.mk(ast.Identifier, first, kind))
+            # keywords (Desktop's TokenType.HashShared / HashSections), never a name a binding shadows
+            return _Node(kind=kind, tree=self.mk(ast.Identifier, first, kind, False, True))
         if kind == VERBATIM:
             start = self.toks[self.read()].start
             lit = self.pos
