@@ -128,8 +128,10 @@ def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.No
     if isinstance(node, ast.Identifier) and (node.predefined or node.name not in bound):
         try:
             return Const(ev.lookup(node.name, scope))                   # MN1: the closure's value
-        except MError:
-            return node                                                  # MN1: a failing name stays a name
+        except MError as e:                                             # MN1: an import element access left
+            return ast.ErrorRaise(Const(Record.of({"Reason": e.reason, "Message": e.message, "Detail": e.detail})))
+            # unfolded (MN10): it raises the member's own error where it's read, and like an element access it
+            # neither converts (MR3) nor translates
     inner = bound | frozenset(_binds(node))
     return _map(node, lambda c: _substitute(c, ev, scope, inner))
 

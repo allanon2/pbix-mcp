@@ -192,3 +192,20 @@ def test_mn9_an_untyped_left_and_false_is_evaluated_not_folded():
     assert message(one("each List.First([v]) or true")) == "We cannot convert the value 1 to type Logical."
     assert message(one('each List.First([v]) and false', rows='{{1, error "e"}}')) == "e"
     assert one("each List.First([v]) = 1 and false") is False
+
+
+SECTION = '''section S;
+Bad = error [Reason = "R", Message = "member failed", Detail = 7];
+G = Table.Group(#table({"k","v"},{{1,1},{1,2}}), {"k"}, {{"f", each List.First(List.Select([v], (x) => x > Bad))}});
+P = Table.Group(#table({"k","v"},{{1,1},{1,2}}), {"k"}, {{"f", each List.Sum([v]) + Bad}});
+'''
+
+
+def test_mn1_a_failing_section_member_raises_its_own_error_where_it_is_read():
+    # MN1: a section member is an import element access (Compiler 75-90); folding leaves it when it raises (MN10),
+    # and reading it raises the member's error, in a collapsed nested predicate (MN19) and on the plain path alike
+    r = evaluate(SECTION)
+    for name in ("G", "P"):
+        cell = r[name].rows[0][1]
+        assert isinstance(cell, CellError) and cell.error.message == "member failed", (name, cell)
+        assert cell.error.reason == "R" and cell.error.detail == 7

@@ -63,7 +63,16 @@ def test_j25_a_whole_row_count_reads_only_table1():
     from pbix_mcp.m.joins import _split
     before, after = _split(evaluate("each Table.RowCount(_) = 0 and [f] = 2"), ["k", "f"])
     assert (len(before), len(after)) == (2, 0)
-    before, after = _split(evaluate("each List.Count(_) = 0 and [f] = 2"), ["k", "f"])
-    assert (len(before), len(after)) == (2, 0)
+    # (a List.Count case was dropped: List.Count isn't in the fork's library, and its unknown name translated
+    # only through review L7's defect)
     before, after = _split(evaluate("each Table.RowCount([n]) = 0 and [f] = 2"), ["k", "f"])
     assert (len(before), len(after)) == (0, 2)
+
+
+def test_mr3_a_failing_section_member_does_not_translate():
+    # an import element access doesn't convert (QueryExpressionBuilder: only binary, constant, field access, if,
+    # invocation, unary and the parameter), so a key reading one is untranslatable, as convertible() says
+    from pbix_mcp.m.table_ops import translates
+    r = evaluate('section S; Bad = error "e"; K = each [v] + Bad; J = each [v] + 1;')
+    assert translates(r["K"]) is None
+    assert translates(r["J"]) is True
