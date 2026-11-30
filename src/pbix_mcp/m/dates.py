@@ -503,7 +503,7 @@ def _text_from(evaluator: Any) -> Function:
 def _pad_start(text: Any, count: Any, character: Any = None, runes: bool = False) -> Optional[str]:
     """Pads on the left to ``count`` UTF-16 units (an emoji is two, audit K2); the padding character must be one
     unit even when the text is long enough."""
-    from .text import units
+    from .text import join_units, units
     if text is not None and not isinstance(text, str):
         raise cast_error(text, "Text")
     if count is None or kind_of(count) != "number":
@@ -523,11 +523,13 @@ def _pad_start(text: Any, count: Any, character: Any = None, runes: bool = False
         return (" " if character is None else one_rune(character)) * (n - len(text)) + text
     pad = " " if character is None else character
     if len(units(pad)) != 1:          # checked even when nothing is padded (a Desktop refresh, #105's probe)
-        raise _error("The value isn't a single-character string.")
+        # AsCharacter's error (Value.cs 121-131): the detail is [Value = the character]
+        raise MError("Expression.Error", "The value isn't a single-character string.",
+                     Record.of({"Value": character}))
     size = len(units(text))
     if size >= n:
         return text
-    return pad * (n - size) + text
+    return join_units(pad * (n - size) + text)        # PadLeft's UTF-16 units: a padding half meets the text's
 
 
 DATES: dict[str, Any] = {
