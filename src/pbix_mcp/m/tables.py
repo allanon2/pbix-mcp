@@ -22,6 +22,11 @@ def _keys(out: Table, src: Table, mapping: Any = None) -> Table:
     return carry_keys(out, src, mapping)
 
 
+def _derived(out: Table, src: Table, rebuild: Any, colmap: list) -> Table:
+    from .table_ops import derived                # Unordered() passes through these row-wise steps (audit J14)
+    return derived(out, src, rebuild, colmap)
+
+
 def _error(message: str, reason: str = "Expression.Error") -> MError:
     return MError(reason, message)
 
@@ -102,7 +107,8 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     if len(set(columns)) != len(columns):
         dup = next(c for c in columns if columns.count(c) > 1)
         raise _error(f"The field '{dup}' already exists in the record.")
-    return _keys(Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types)), t)
+    return _derived(_keys(Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types)), t), t,
+                    lambda u: _rename_columns(u, renames, missing), list(range(len(columns))))
 
 
 def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -116,8 +122,10 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             continue
         drop.add(c)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
-    return _keys(Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows],
-                       [t.types[i] for i in keep]), t, [keep.index(i) if i in keep else None for i in range(len(t.columns))])
+    colmap = [keep.index(i) if i in keep else None for i in range(len(t.columns))]
+    return _derived(_keys(Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows],
+                                [t.types[i] for i in keep]), t, colmap), t,
+                    lambda u: _remove_columns(u, columns, missing), colmap)
 
 
 def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -137,8 +145,9 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
     rows = [keep_row(r, [None if i is None else r[i] for i in idx]) for r in t.rows]
-    return _keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t,
-                 [idx.index(i) if i in idx else None for i in range(len(t.columns))])
+    colmap = [idx.index(i) if i in idx else None for i in range(len(t.columns))]
+    return _derived(_keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
+                    lambda u: _select_columns(u, columns, missing), colmap)
 
 
 def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) -> Table:
@@ -163,7 +172,8 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
         except MError as e:
             cell = CellError(e)
         rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
-    return _keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t)
+    return _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
+                    lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
 
 
 def _promote_headers(table: Any, options: Any = None, default_culture: str = "en-US") -> Table:

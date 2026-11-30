@@ -11,9 +11,11 @@ from typing import Any, Callable, Optional
 
 from . import ast
 from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_cell, _expand_record_column,
-                        _is_number, _kind_name, _refs, carry_keys, lax_compare, normalized, table_keys, translates)
+                        _is_number, _kind_name, _refs, carry_keys, lax_compare, normalized, sort_order, table_keys,
+                        translates, unordered)
 from .tables import row_record
-from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, keep_row
+from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, force,
+                     keep_row)
 
 # J2: JoinKind's M numbers (LeftSemi and RightSemi exported too).
 INNER, LEFT_OUTER, RIGHT_OUTER, FULL_OUTER, LEFT_ANTI, RIGHT_ANTI, LEFT_SEMI, RIGHT_SEMI = range(8)
@@ -462,8 +464,12 @@ class NestedJoinTable(LazyTable):
         right = _Right(self.right.current(), self.names, guard=True)       # J27: this read's own
         rows = []
         for i in range(len(left.rows)):
-            row = _row(left.rows, i)
-            key = [force(row[j]) for j in self.lcols]
+            try:                                   # J7: the row and its key cells are read when this row is read
+                row = _row(left.rows, i)
+                key = [force(row[j]) for j in self.lcols]
+            except MError as e:
+                rows.append(ReadErrorRow(e, len(left.columns) + 1))
+                continue
             rows.append([*row, _matches(right, key)])
         return Table([*left.columns, self.name], rows, [ANY] * (len(left.columns) + 1))
 
@@ -728,16 +734,15 @@ def _flat_expand(nj: NestedJoinTable, fields: list[str], names: list[str]) -> Ta
     table1's sort when that is known; table1's columns, then each field's table2 column, a null column (type null)
     when table2 lacks it."""
     left = nj.left
-    resort = isinstance(left, SortedTable) and not left.projected
-    source = left.source if resort else left      # type: ignore[union-attr]
+    resort = sort_order(left)                     # LeftQuery.SortOrder, through the steps that keep it
+    source = unordered(left)                      # LeftQuery.Unordered()
     columns = [*left.columns, *names]
 
     def read() -> Table:
         _refuse(nj.comparers)
         right = nj.right.get()
         rcols: list[Optional[int]] = [right.columns.index(f) if f in right.columns else None for f in fields]
-        if isinstance(right, SortedTable) and not right.projected:     # table2 is read unordered too
-            right = right.source
+        right = unordered(right)                  # table2 is read unordered too
         pairs = _flat(source, nj.lcols, right, nj.right.cols(), nj.kind)
         return Table(list(columns), [_flat_row(source, a, right, rcols, b) for a, b in pairs], [])
 
@@ -761,8 +766,8 @@ def _flat_expand(nj: NestedJoinTable, fields: list[str], names: list[str]) -> Ta
                 out.append((new, primary))
         return out
     flat.table_keys = keys                         # type: ignore[attr-defined]
-    if resort:
-        return SortedTable(flat, left.criteria, left.order)    # type: ignore[union-attr]
+    if resort is not None:
+        return SortedTable(flat, *resort)
     return flat
 
 
@@ -809,6 +814,13 @@ def _error_columns(t: Table, columns: Any) -> list[int]:
     return _key_columns(t, columns) if columns else []
 
 
+def _readable(row: list[Any]) -> list[Any]:
+    """The row, once read outside the catch: a row whose read fails (J7's key error) fails here."""
+    if isinstance(row, ReadErrorRow):
+        raise row.error
+    return row
+
+
 def _has_error(row: list[Any], cols: list[int]) -> bool:
     return any(isinstance(row[j], CellError) for j in cols)
 
@@ -820,18 +832,20 @@ def _remove_rows_with_errors(table: Any, columns: Any = None) -> Table:
     cols = _error_columns(t, columns)
 
     def read() -> Table:
-        kept = [list(r) for r in t.rows if not isinstance(r, ErrorRow) and not _has_error(r, cols)]
+        kept = [list(r) for r in t.rows if not isinstance(_readable(r), ErrorRow) and not _has_error(r, cols)]
         return Table(list(t.columns), kept, list(t.types))
     return carry_keys(LazyTable(read, lambda: t.columns, lambda: t.types), t)     # J26: the input's keys
 
 
 def _select_rows_with_errors(table: Any, columns: Any = None) -> Table:
-    """J24: the complement, except that a row that is itself an error fails the read instead of being selected."""
+    """J24: the complement on the same reader: a row that is itself an error, or has an error in a checked cell, is
+    selected (the row is read inside the catch); a selected error row stays one."""
     t = _as_table(table)
     cols = _error_columns(t, columns)
 
     def read() -> Table:
-        kept = [list(_row(t.rows, i)) for i in range(len(t.rows)) if _has_error(_row(t.rows, i), cols)]
+        kept = [r if isinstance(r, ErrorRow) else list(r) for r in t.rows
+                if isinstance(_readable(r), ErrorRow) or _has_error(r, cols)]
         return Table(list(t.columns), kept, list(t.types))
     return carry_keys(LazyTable(read, lambda: t.columns, lambda: t.types), t)
 
