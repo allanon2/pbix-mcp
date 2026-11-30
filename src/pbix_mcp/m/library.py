@@ -584,6 +584,7 @@ TABLES = {**TABLES, **TABLE_OPS}
 
 LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
+from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.Combine … Comparer.*)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

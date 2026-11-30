@@ -262,7 +262,10 @@ class TestTables:
             "Text.PadStart", "Int8.Type", "Day.Sunday", "Day.Monday", "Day.Tuesday", "Day.Wednesday", "Day.Thursday",
             "Day.Friday", "Day.Saturday",
             # #105's third batch (pbix_mcp.m.lists)
-            "List.Sum", "List.Numbers", "Text.ToBinary", "Precision.Double", "Precision.Decimal"}
+            "List.Sum", "List.Numbers", "Text.ToBinary", "Precision.Double", "Precision.Decimal",
+            # #105's covid batch (pbix_mcp.m.text)
+            "Text.Combine", "Text.Start", "Text.Trim", "Text.Contains", "Text.Replace", "Replacer.ReplaceText",
+            "Comparer.Ordinal", "Comparer.OrdinalIgnoreCase", "Comparer.FromCulture"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",

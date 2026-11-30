@@ -470,8 +470,9 @@ def _text_from(evaluator: Any) -> Function:
 
 
 def _pad_start(text: Any, count: Any, character: Any = None) -> Optional[str]:
-    """Pads on the left to ``count`` characters (Unicode characters, not UTF-16 units); the padding character must be
-    one character even when the text is long enough."""
+    """Pads on the left to ``count`` UTF-16 units (an emoji is two, audit K2); the padding character must be one
+    unit even when the text is long enough."""
+    from .text import units
     if text is not None and not isinstance(text, str):
         raise cast_error(text, "Text")
     if count is None or kind_of(count) != "number":
@@ -484,11 +485,12 @@ def _pad_start(text: Any, count: Any, character: Any = None) -> Optional[str]:
     if n < 0:
         raise MError("Expression.Error", "The 'count' argument is out of range.", count)
     pad = " " if character is None else character
-    if len(pad) != 1:          # checked even when nothing is padded (a Desktop refresh, #105's probe)
+    if len(units(pad)) != 1:          # checked even when nothing is padded (a Desktop refresh, #105's probe)
         raise _error("The value isn't a single-character string.")
-    if len(text) >= n:
+    size = len(units(text))
+    if size >= n:
         return text
-    return pad * (n - len(text)) + text
+    return pad * (n - size) + text
 
 
 DATES: dict[str, Any] = {
