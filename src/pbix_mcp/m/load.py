@@ -49,7 +49,7 @@ from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Optional, Sequence
 
 from .library import number_from_text, ole_to_datetime
-from .values import CellError, MError, MType, Table, kind_of
+from .values import CellError, ErrorRow, MError, MType, Table, kind_of
 
 DATA_TYPES = ("string", "int64", "double", "decimal", "boolean", "dateTime")
 _DECIMAL = (Decimal("-922337203685477.5808"), Decimal("922337203685477.5807"))   # a currency's range
@@ -232,6 +232,11 @@ def load_rows(table: Table, columns: Sequence[tuple[str, str]], *, errors_as_nul
     spellings: list[dict[str, str]] = [{} for _ in columns]
     out = []
     for row in table.rows:
+        if isinstance(row, ErrorRow):              # a row that is an error (#370): the whole row, any columns
+            if not errors_as_null:
+                raise row.error
+            out.append([None] * len(columns))
+            continue
         cells: list[Any] = []
         for k, (i, (_, data_type)) in enumerate(zip(idx, columns)):
             cell = row[i]

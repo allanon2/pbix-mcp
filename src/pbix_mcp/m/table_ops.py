@@ -35,7 +35,7 @@ from typing import Any, Callable
 from . import ast
 from .tables import _need_table, row_record
 from .tables import _raiser
-from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
 
 ASCENDING, DESCENDING = 0, 1                      # Order.Type
 BUFFER_EAGER, BUFFER_DELAYED = 1, 2               # BufferMode.Type
@@ -170,6 +170,33 @@ def _key_kind(key: Any, columns: list[str]) -> str:
     return "computed" if refs else "constant"
 
 
+def table_keys(t: Table) -> list[tuple[list[int], bool]]:
+    """A table's keys as (columns, primary) pairs: Table.Distinct's and a global Table.Group's (and a join's), kept
+    by sorts and filters (pivot-studio #105, audit J26); other steps don't carry them yet."""
+    while True:
+        if isinstance(t, SortedTable):
+            t = t.source
+        elif getattr(t, "keys_from", None) is not None:
+            t = t.keys_from                        # type: ignore[attr-defined]
+        else:
+            keys = getattr(t, "table_keys", ())
+            return list(keys() if callable(keys) else keys)   # a callable: keys read when asked (J26)
+
+
+def carry_keys(out: Table, src: Table, mapping: Optional[list[Optional[int]]] = None) -> Table:
+    """J26: ``out`` keeps ``src``'s keys, each column through ``mapping`` (an old index to its new one, None where
+    the step drops the column: a key using it is dropped). No mapping: the columns keep their places."""
+    def keys() -> list[tuple[list[int], bool]]:
+        out_keys = []
+        for cols, primary in table_keys(src):
+            new = list(cols) if mapping is None else [mapping[c] if c < len(mapping) else None for c in cols]
+            if None not in new:
+                out_keys.append((new, primary))
+        return out_keys
+    out.table_keys = keys                          # type: ignore[attr-defined]
+    return out
+
+
 def below_sorts(t: Table) -> Table:
     """The table under any sorts a query rewrite moves across (not one under a projection)."""
     while isinstance(t, SortedTable) and not t.projected:
@@ -227,7 +254,9 @@ def _sort(table: Any, criteria: Any) -> Table:
         raise _error("The specified sort criteria is invalid.", criteria) from inner
     if not order:
         raise _error("'Table.Sort' requires at least one sort criterion.", t)
-    return SortedTable(t, criteria, order)
+    below = getattr(t, "sort_below", None)         # a LeftOuter nested join sorts table1 below it (J29)
+    moved = below(criteria, order) if below is not None else None
+    return moved if moved is not None else SortedTable(t, criteria, order)
 
 
 def _sort_rows(source: Table, order: list[tuple[Any, bool]]) -> Table:
@@ -404,7 +433,9 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
         columns = _distinct_columns(t, criteria)
     except MError as inner:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
-    return LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
+    out = LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
+    out.table_keys = lambda: table_keys(t) or [(columns, True)]   # type: ignore[attr-defined]  # a key on the columns compared
+    return out
 
 
 # --- Table.Buffer -----------------------------------------------------------------------------------------------------
@@ -435,10 +466,10 @@ def _buffer(table: Any, options: Any = None) -> Table:
             mode = int(value)
 
     def read() -> Table:
-        return Table(list(t.columns), [list(r) for r in t.rows], list(t.types))
+        return carry_keys(Table(list(t.columns), [keep_row(r, list(r)) for r in t.rows], list(t.types)), t)
     if mode == BUFFER_EAGER:
         return read()
-    return LazyTable(read)
+    return carry_keys(LazyTable(read), t)
 
 
 # --- Table.AddIndexColumn ---------------------------------------------------------------------------------------------
@@ -466,8 +497,8 @@ def _add_index_column(table: Any, name: Any, initial: Any = None, increment: Any
             value = _as_double(value) + _as_double(step)        # as doubles: 2^53 + 1 is 2^53
             if value.is_integer() and abs(value) <= 2 ** 53:
                 value = int(value)
-        rows.append([*r, value])
-    return Table([*t.columns, name], rows, [*t.types, column_type or MType("number", False)])
+        rows.append(keep_row(r, [*r, value]))
+    return carry_keys(Table([*t.columns, name], rows, [*t.types, column_type or MType("number", False)]), t)
 
 
 # --- Table.RowCount ---------------------------------------------------------------------------------------------------
@@ -477,7 +508,9 @@ def _row_count(table: Any) -> int:
     t = _need_table(table, "Table.RowCount")
     while isinstance(t, SortedTable):
         t = t.source
-    return len(t.rows)
+    unread = getattr(t, "row_count_unread", None)  # a count known without reading a row (a LeftOuter nested join)
+    count = unread() if unread is not None else None
+    return len(t.rows) if count is None else count
 
 
 def _column_names(table: Any) -> list[str]:
@@ -547,7 +580,8 @@ def _expand_record_column(table: Any, column: Any, field_names: Any, new_names: 
             raise _error(f"The field '{dup}' already exists in the record.", Record.of({"Name": dup, "Value": None}))
     rows = [[*r[:at], *_expand_cell(r[at], fields), *r[at + 1:]] for r in t.rows]
     types = [*t.types[:at], *_field_types(t.types[at], fields), *t.types[at + 1:]]
-    return Table([*t.columns[:at], *names, *t.columns[at + 1:]], rows, types)
+    shift: list[Optional[int]] = [c if c < at else None if c == at else c + len(names) - 1 for c in range(len(t.columns))]
+    return carry_keys(Table([*t.columns[:at], *names, *t.columns[at + 1:]], rows, types), t, shift)
 
 
 # --- Table.SelectRows -------------------------------------------------------------------------------------------------
@@ -581,7 +615,13 @@ def _select_rows(table: Any, condition: Any) -> Table:
         raise _cast(condition, "Function")
     if isinstance(t, SortedTable) and not t.projected:
         return SortedTable(_select_rows(t.source, condition), t.criteria, t.order)
-    return LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
+    below = getattr(t, "select_rows_below", None)  # a nested join runs a filter's table1 part below it (J25)
+    moved = below(condition) if below is not None else None
+    if moved is not None:
+        return moved
+    out = LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
+    out.keys_from = t                              # type: ignore[attr-defined]
+    return out
 
 
 # --- Table.Group ------------------------------------------------------------------------------------------------------
@@ -743,8 +783,11 @@ def _group(table: Any, key: Any, aggregated: Any, kind: Any = None, comparer: An
 
     def types() -> list[MType]:
         return [t.types[i] for i in cols] + [_agg_type(fn, given) for _, fn, given in aggregations]
-    return LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer),
-                     lambda: list(names), types)
+    out = LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer),
+                    lambda: list(names), types)
+    if not adjacent:                               # a global group's key columns are its key (J26)
+        out.table_keys = [(list(range(len(cols))), True)]   # type: ignore[attr-defined]
+    return out
 
 
 # --- Table.FromColumns ------------------------------------------------------------------------------------------------

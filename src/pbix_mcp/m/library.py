@@ -25,7 +25,7 @@ from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Any, Callable, Optional, TypeVar
 
 from . import dtparse
-from .values import ANY, CellError, Function, MError, MType, Record, Table, force, kind_of
+from .values import ANY, CellError, Function, MError, MType, Record, Table, force, keep_row, kind_of
 
 # The cultures conversions know (#104's probes for en-US; en-AU's from the same probes with an explicit "en-AU"
 # culture, #189). en-AU's numbers read as en-US's do; its dates are day first.
@@ -589,8 +589,9 @@ def _transform_column_types(evaluator: Any) -> Function:
             raise _error("Table.TransformColumnTypes needs a list of {column, type} pairs.")
         transforms = [force(x) for x in transforms]
         pairs = [transforms] if len(transforms) == 2 and isinstance(transforms[0], str) else transforms
-        rows = [list(r) for r in table.rows]
+        rows = [keep_row(r, list(r)) for r in table.rows]     # an error row stays one (#370)
         types = list(table.types)
+        changed: set[int] = set()
         for pair in pairs:
             pair = [force(x) for x in pair] if isinstance(pair, list) else pair
             if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], MType)):
@@ -612,7 +613,10 @@ def _transform_column_types(evaluator: Any) -> Function:
                     except MError as e:
                         r[i] = CellError(e)
             types[i] = t
-        return Table(list(table.columns), rows, types)
+            changed.add(i)
+        from .table_ops import carry_keys           # J26: a key using a converted column is dropped
+        return carry_keys(Table(list(table.columns), rows, types), table,
+                          [None if i in changed else i for i in range(len(table.columns))])
     return Function("Table.TransformColumnTypes", call, 2, 3)
 
 
@@ -745,6 +749,7 @@ from .tables import TABLES  # noqa: E402
 from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buffer, index, count, expand)
 
 TABLES = {**TABLES, **TABLE_OPS}
+from .joins import JOINS; TABLES.update(JOINS)  # noqa: E402,E702  (tier 2: Table.NestedJoin, Table.Join, ExpandTableColumn)
 
 LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
