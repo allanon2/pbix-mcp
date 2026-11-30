@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from .dates import _int32, cast_error
-from .values import Function, MError, Record, Thunk, force, kind_of
+from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
 
 
 def units(text: str) -> str:
@@ -62,7 +62,30 @@ def _one_unit(v: Any) -> str:
     return s
 
 
-# --- Text.Combine (K6-K11; K12's folding rewrite is not ported) -------------------------------------------------
+def count_runes(evaluator: Any) -> bool:
+    """Whether the document asked for rune mode (``[CountSupplementaryCodePoints = true]`` on its section, K2)."""
+    return bool(getattr(evaluator, "count_runes", False))
+
+
+def check_runes(text: str, upto: int, argument: str = "text") -> None:
+    """Rune mode walks the first ``upto`` runes and fails at an invalid code point (a lone surrogate) among them
+    (K17): the rune at ``upto`` itself is reached but not checked."""
+    for c in text[:upto]:
+        if "\ud800" <= c <= "\udfff":
+            raise MError("Expression.Error", f"The processed text in argument '{argument}' contains an invalid unicode "
+                                             "code point.", text)
+
+
+def one_rune(v: Any) -> str:
+    """A text of exactly one Unicode scalar value (rune mode's AsRune; an emoji is one; a lone surrogate is refused:
+    whether Power Query takes one here is unsettled)."""
+    s = _text(v)
+    if len(s) != 1 or "\ud800" <= s <= "\udfff":
+        raise MError("Expression.Error", "The value isn't a single-character string.", Record({"Value": Thunk.of(v)}))
+    return s
+
+
+# --- Text.Combine (K6-K11; K12's rewrite never runs in a local evaluation, audit K12) -------------------------------------------------
 def _combine(texts: Any, separator: Any = None) -> str:
     if kind_of(texts) != "list":
         raise cast_error(texts, "List")
@@ -77,7 +100,7 @@ def _combine(texts: Any, separator: Any = None) -> str:
 
 
 # --- Text.Start (K13-K16) ---------------------------------------------------------------------------------------
-def _start(text: Any, count: Any) -> Optional[str]:
+def _start(text: Any, count: Any, runes: bool = False) -> Optional[str]:
     text = _nullable_text(text)
     if isinstance(count, bool) or not isinstance(count, (int, float)):
         raise cast_error(count, "Number")
@@ -86,6 +109,9 @@ def _start(text: Any, count: Any) -> Optional[str]:
     n = _int32(count)
     if n < 0:
         raise MError("Expression.Error", "The 'count' argument is out of range.", count)
+    if runes:                       # K17: count runes; an invalid one among them fails
+        check_runes(text, n)
+        return text if n >= len(text) else text[:n]
     u = units(text)
     if n >= len(u):
         return text
@@ -98,18 +124,21 @@ WHITESPACE = ("\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u200
               "\u202f\u205f\u3000\u2028\u2029\t\n\u000b\u000c\r\u0085")
 
 
-def _trim(text: Any, trim: Any = None) -> Optional[str]:
+def _trim(text: Any, trim: Any = None, runes: bool = False) -> Optional[str]:
     text = _nullable_text(text)
     if text is None:
         return None                 # before trim is looked at (K18)
+    one = one_rune if runes else _one_unit             # K23: runes are trimmed whole in rune mode
     if trim is None:
         chars = WHITESPACE
     elif isinstance(trim, str):
-        chars = _one_unit(trim)     # one character, never a set given as one string (K20)
+        chars = one(trim)     # one character, never a set given as one string (K20)
     elif kind_of(trim) == "list":
-        chars = "".join(_one_unit(force(item)) for item in trim) or WHITESPACE   # an empty list: whitespace (K21)
+        chars = "".join(one(force(item)) for item in trim) or WHITESPACE   # an empty list: whitespace (K21)
     else:
         raise MError("Expression.Error", "The argument value isn't valid.", trim)      # K22
+    if runes:
+        return text.strip(chars)
     return join_units(units(text).strip(chars))
 
 
@@ -129,44 +158,102 @@ def _upper_units(u: str) -> str:
     return u.upper() if u.isascii() else "".join(_upper_unit(c) for c in u)
 
 
+_CULTURE_TEXT = ("Comparer.FromCulture's culture-sensitive comparison isn't supported yet: it needs Windows' "
+                 "collation tables.")
+
+
+def _mismatch(x: Any, y: Any) -> MError:
+    from .table_ops import _kind_name
+    return MError("Expression.Error", f"We cannot apply operator < to types {_kind_name(kind_of(x))} and "
+                                      f"{_kind_name(kind_of(y))}.", Record.of({"Operator": "<", "Left": x, "Right": y}))
+
+
+def value_compare(x: Any, y: Any, strict: bool, ignore_case: bool, culture: Optional[str]) -> int:
+    """-1, 0 or 1 by the strict (Comparer.Ordinal*) or lax (Comparer.FromCulture) comparer (V1-V4): a structured
+    value on the left always fails; two kinds fail under the strict one (null and a number too) and order by kind
+    under the lax one; text by UTF-16 units, upper-cased per unit when ignoring case; binary byte by byte."""
+    from .table_ops import _KIND_RANK, _STRUCTURED, lax_compare
+    kx, ky = kind_of(x), kind_of(y)
+    if kx in _STRUCTURED or (strict and kx != ky):
+        raise _mismatch(x, y)
+    if kx != ky:
+        return -1 if _KIND_RANK[kx] < _KIND_RANK[ky] else 1
+    if kx == "text":
+        if culture is not None:
+            raise MError("Expression.Error", _CULTURE_TEXT)
+        a, b = units(x), units(y)
+        if ignore_case:
+            a, b = _upper_units(a), _upper_units(b)
+        return (a > b) - (a < b)
+    if kx == "binary":
+        return (x > y) - (x < y)
+    return lax_compare(x, y)
+
+
+def value_equals(x: Any, y: Any, ignore_case: bool, culture: Optional[str]) -> bool:
+    """The comparer's equality side (V5, V7): two kinds are never equal; text by the comparer's text rule; lists
+    and records item by item, field by field, under the same comparer (hyp: the comparer passed down)."""
+    from .evaluate import _equal
+    kx, ky = kind_of(x), kind_of(y)
+    if kx != ky:
+        return False
+    if kx == "text":
+        if culture is not None:
+            raise MError("Expression.Error", _CULTURE_TEXT)
+        a, b = units(x), units(y)
+        return (_upper_units(a) == _upper_units(b)) if ignore_case else a == b
+    if kx == "list":
+        return len(x) == len(y) and all(value_equals(force(i), force(j), ignore_case, culture) for i, j in zip(x, y))
+    if kx == "record":
+        return set(x.fields) == set(y.fields) and all(value_equals(x[k], y[k], ignore_case, culture) for k in x.fields)
+    if kx == "table" and (ignore_case or culture is not None):
+        raise MError("Expression.Error", "Comparing tables with a case-insensitive or culture comparer isn't "
+                                         "supported yet.")
+    return _equal(x, y)
+
+
 class Comparer(Function):
-    """A library comparer: it knows its culture (None for the ordinal two) and whether it ignores case (K29)."""
+    """A library comparer (V7): its culture (None for the ordinal two), whether it ignores case, strict or lax.
+    It reports its culture and case to Text.Contains (K29) and has an equality side (``equals``)."""
     culture: Optional[str] = None
     ignore_case: bool = False
+    strict: bool = True
+
+    def equals(self, x: Any, y: Any) -> bool:
+        return value_equals(x, y, self.ignore_case, self.culture)
 
 
-def _ordinal_compare(ignore_case: bool) -> Any:
-    def compare(x: Any, y: Any) -> int:
-        # What Text.Contains and the ordinal sort of texts need; other kinds are refused, never guessed.
-        if isinstance(x, str) and isinstance(y, str):
-            a, b = units(x), units(y)
-            if ignore_case:
-                a, b = _upper_units(a), _upper_units(b)
-            return (a > b) - (a < b)
-        raise MError("Expression.Error", f"A comparer over {kind_of(x)} and {kind_of(y)} values isn't supported yet.")
-    return compare
-
-
-def _comparer(name: str, culture: Optional[str], ignore_case: bool, call: Any) -> Comparer:
-    c = Comparer(name, call, 2, 2)
-    c.culture, c.ignore_case = culture, ignore_case
+def _comparer(name: str, culture: Optional[str], ignore_case: bool, strict: bool) -> Comparer:
+    c = Comparer(name, lambda x, y: value_compare(x, y, strict, ignore_case, culture), 2, 2)
+    c.culture, c.ignore_case, c.strict = culture, ignore_case, strict
     return c
 
 
-ORDINAL = _comparer("Comparer.Ordinal", None, False, _ordinal_compare(False))
-ORDINAL_IGNORE_CASE = _comparer("Comparer.OrdinalIgnoreCase", None, True, _ordinal_compare(True))
+ORDINAL = _comparer("Comparer.Ordinal", None, False, True)
+ORDINAL_IGNORE_CASE = _comparer("Comparer.OrdinalIgnoreCase", None, True, True)
 
-
-def _culture_unsupported(*_: Any) -> Any:
-    raise MError("Expression.Error", "Comparer.FromCulture's culture-sensitive comparison isn't supported yet: it "
-                                     "needs Windows' collation tables.")
+# C5: names .NET resolves case-insensitively; only the cultures the fork knows are taken ("" is the invariant one).
+_KNOWN_CULTURES = {"en-us", "en-au"}
 
 
 def _from_culture(culture: Any, ignore_case: Any = None) -> Comparer:
     culture = _text(culture)
     if ignore_case is not None and not isinstance(ignore_case, bool):
         raise cast_error(ignore_case, "Logical")
-    return _comparer("Comparer.FromCulture", culture, bool(ignore_case), _culture_unsupported)
+    if culture != "" and culture.lower() not in _KNOWN_CULTURES:
+        # C5 needs .NET's list of culture names to tell an unknown one (DataFormat.Error) from a real one: refused.
+        raise MError("Expression.Error", f"Comparer.FromCulture: the culture '{culture}' isn't supported yet.")
+    return _comparer("Comparer.FromCulture", culture, bool(ignore_case), False)
+
+
+def _comparer_equals(comparer: Any, x: Any, y: Any) -> bool:
+    """Comparer.Equals: a library comparer's equality side, else the function's answer is 0."""
+    if kind_of(comparer) != "function":
+        raise cast_error(comparer, "Function")
+    if isinstance(comparer, Comparer):
+        return comparer.equals(x, y)
+    r = comparer.invoke([x, y])
+    return kind_of(r) == "number" and r == 0
 
 
 # --- Text.Contains (K24-K34) ------------------------------------------------------------------------------------
@@ -201,16 +288,143 @@ def _replace(text: Any, old: Any, new: Any) -> Optional[str]:
     return join_units(units(text).replace(units(old), units(new)))   # ordinal, left to right, no rescan (K38)
 
 
-TEXT_REPLACE = Function("Text.Replace", _replace, 3, 3)
+TEXT_REPLACE = Function("Text.Replace", _replace, 3, 3, returns=MType("text", True))
+
+
+# --- Replacer.ReplaceValue, Table.ReplaceValue (K40-K47) --------------------------------------------------------
+def _replace_value(value: Any, old: Any, new: Any) -> Any:
+    from .evaluate import _equal
+    return new if _equal(value, old) else value              # K41: M's own =, no error across kinds
+
+
+REPLACE_VALUE = Function("Replacer.ReplaceValue", _replace_value, 3, 3)
+
+
+def _nullable(t: MType) -> bool:
+    return t.nullable or t.kind in ("any", "null")
+
+
+def _strip(t: MType) -> MType:
+    return MType({"any": "anynonnull", "null": "none"}.get(t.kind, t.kind), False, t.facet, t.fields)
+
+
+def _make_nullable(t: MType) -> MType:
+    if t.kind == "none":
+        return MType("null", True)
+    if t.kind in ("any", "anynonnull"):
+        return ANY
+    return t if t.kind == "null" else t.with_nullable()
+
+
+def type_union(t1: MType, t2: MType) -> MType:
+    """Type.Union of two types (K44): equal types are kept; nullability is set aside and put back (the side that
+    already had it is kept); one kind keeps the second type (a number or a text drops its facets); null with
+    another kind makes that kind nullable; two kinds give any."""
+    if t1 == t2:
+        return t2
+    if _nullable(t1) or _nullable(t2):
+        s1, s2 = _strip(t1), _strip(t2)
+        r = type_union(s1, s2)
+        if r == s2 and _nullable(t2):
+            return t2
+        if r == s1 and _nullable(t1):
+            return t1
+        return _make_nullable(r)
+    k1, k2 = ("any" if t.kind == "anynonnull" else t.kind for t in (t1, t2))
+    if k1 == "none":
+        return t2
+    if k1 == k2 and k1 in ("list", "record", "table", "function"):
+        raise MError("Expression.Error", f"The union of two {k1} types isn't supported yet.")
+    if k1 == k2:
+        return MType(k1) if k1 in ("number", "text") else t2
+    if k1 == "null":
+        return t2 if k2 in ("null", "any") else _make_nullable(t2)
+    if k2 == "none":
+        return t1
+    if k2 == "null":
+        return _make_nullable(t1)
+    return t2 if k2 == "any" else t1 if k1 == "any" else ANY
+
+
+def _value_type(v: Any) -> MType:
+    k = kind_of(v)
+    return MType("null", True) if k == "null" else MType(k)
+
+
+def _return_type(f: Function) -> MType:
+    """A function's declared return type: an M function without one is any; a library function must declare it."""
+    if f.returns is not None:
+        return f.returns
+    if f.node is not None:
+        return ANY
+    raise MError("Expression.Error", f"Table.ReplaceValue with {f.name} as the replacer isn't supported yet "
+                                     "(its return type isn't known).")
+
+
+def _table_replace_value(table: Any, old: Any, new: Any, replacer: Any, columns: Any) -> Table:
+    from .evaluate import _equal
+    from .tables import row_record
+    if not isinstance(table, Table):                         # K40: the M function's typed parameters
+        raise cast_error(table, "Table")
+    if kind_of(replacer) != "function":
+        raise cast_error(replacer, "Function")
+    if kind_of(columns) != "list":
+        raise cast_error(columns, "List")
+    names = [_text(force(c)) for c in columns]
+    seen: set[str] = set()
+    for n in names:                                          # K43 (M29): a column named twice
+        if n in seen:
+            raise MError("Expression.Error", f"The field '{n}' already exists in the record.",
+                         Record.of({"Name": n, "Value": None}))
+        seen.add(n)
+    for n in names:                                          # K43 (M32): the first missing one, at the call
+        if n not in table.columns:
+            raise MError("Expression.Error", f"The column '{n}' of the table wasn't found.", n)
+    idx = [table.columns.index(n) for n in names]
+    is_value = _equal(replacer, REPLACE_VALUE)
+    slow = isinstance(old, Function) or isinstance(new, Function)
+    types = list(table.types)
+    if slow:                                                 # K45: per row, a failing replacement keeps the value
+        new_type = (_return_type(replacer) if not is_value else
+                    _return_type(new) if isinstance(new, Function) else _value_type(new))
+        for i in idx:
+            types[i] = type_union(types[i], new_type)
+    else:
+        for i in idx:                                        # K44 / K42
+            types[i] = type_union(_value_type(new), types[i]) if is_value else _return_type(replacer)
+    rows = []
+    for r in table.rows:
+        out = list(r)
+        row = row_record(table, r) if slow else None
+        for i in idx:
+            cell = r[i]
+            if isinstance(cell, CellError):                  # K46: the cell is read first; an error stays
+                continue
+            try:
+                if slow:
+                    o = old.invoke([row]) if isinstance(old, Function) else old
+                    n = new.invoke([row]) if isinstance(new, Function) else new
+                    out[i] = replacer.invoke([cell, o, n])
+                else:
+                    out[i] = replacer.invoke([cell, old, new])
+            except MError as e:
+                if not slow:                                 # K47: an error in that cell only
+                    out[i] = CellError(e)
+        rows.append(out)
+    return Table(list(table.columns), rows, types)
 
 TEXT: dict[str, Any] = {
     "Text.Combine": Function("Text.Combine", _combine, 1, 2),
-    "Text.Start": Function("Text.Start", _start, 2, 2),
-    "Text.Trim": Function("Text.Trim", _trim, 1, 2),
+    # host-bound: legacy UTF-16 or rune mode, as the document says (K1, K2)
+    "Text.Start": lambda ev: Function("Text.Start", lambda t, c: _start(t, c, count_runes(ev)), 2, 2),
+    "Text.Trim": lambda ev: Function("Text.Trim", lambda t, x=None: _trim(t, x, count_runes(ev)), 1, 2),
     "Text.Contains": Function("Text.Contains", _contains, 2, 3),
     "Text.Replace": TEXT_REPLACE,
     "Replacer.ReplaceText": TEXT_REPLACE,                  # the same function value (K35)
     "Comparer.Ordinal": ORDINAL,
     "Comparer.OrdinalIgnoreCase": ORDINAL_IGNORE_CASE,
     "Comparer.FromCulture": Function("Comparer.FromCulture", _from_culture, 1, 2),
+    "Comparer.Equals": Function("Comparer.Equals", _comparer_equals, 3, 3),
+    "Replacer.ReplaceValue": REPLACE_VALUE,
+    "Table.ReplaceValue": Function("Table.ReplaceValue", _table_replace_value, 5, 5),
 }

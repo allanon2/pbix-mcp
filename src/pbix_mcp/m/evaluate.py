@@ -24,12 +24,19 @@ Resolver = Callable[[str], Any]
 
 def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, culture: str = "en-US",
              files: Optional[Callable[[str], bytes]] = None,
-             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> Any:
+             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
+             count_runes: bool = False) -> Any:
     """The value of an M expression. A section document evaluates to a record of its members. ``files`` reads a
     file File.Contents names (the caller's mapping; it raises sources.UnmappedSource for one it doesn't map).
     ``python`` runs a Python.Execute script (python.Runner; without one the step raises python.ScriptNotRun)."""
     tree = compile_document(source) if isinstance(source, str) else source
     ev = _Evaluator(resolve, culture, files, python)
+    # Text counts UTF-16 units unless the document says [CountSupplementaryCodePoints = true] (rune mode; audit K2)
+    ev.count_runes = count_runes
+    if isinstance(tree, ast.Section) and tree.attributes is not None:
+        for f in tree.attributes.fields:
+            if f.name == "CountSupplementaryCodePoints":
+                ev.count_runes = ev.eval(f.value, _Scope({}, None)) is True
     if isinstance(tree, ast.Section):
         scope = _Scope({}, None)
         for m in tree.members:

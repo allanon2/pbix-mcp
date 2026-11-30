@@ -198,7 +198,7 @@ class TestComparerValues:
         assert evaluate(f'Comparer.Ordinal("｡", "{EMOJI}")') == 1
 
     def test_other_kinds_refused_not_guessed(self):
-        assert msg('Comparer.Ordinal(null, "a")') == "A comparer over null and text values isn't supported yet."
+        assert msg('Comparer.Ordinal(null, "a")') == "We cannot apply operator < to types Null and Text."   # V1
 
 
 class TestReplace:
