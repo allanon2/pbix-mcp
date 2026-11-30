@@ -34,7 +34,7 @@ def cause(s: str, v: str) -> str:
     units = [ord(c) for c in s + v]
     newer = sorted({u for u in units if not cm._records(u) and u not in IGNORABLE_CONFIRMED})
     if newer:
-        return "2008 table leaves unweighted: " + " ".join(f"U+{u:04X}" for u in newer[:3])
+        return "FindNLSString: a unit weighing nothing that does not end a letter: " + " ".join(f"U+{u:04X}" for u in newer[:3])
     changed = sorted({REWEIGHED[u] for u in units if u in REWEIGHED})
     if changed:
         return "Windows 10 reweighs: " + "; ".join(changed)

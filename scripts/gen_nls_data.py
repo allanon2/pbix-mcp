@@ -4,11 +4,14 @@ comparison and culture list come from Windows, not from Unicode's data as Python
 
     python scripts/gen_nls_data.py casing   upper-invariant.tsv  > src/pbix_mcp/m/_casing_data.py
     python scripts/gen_nls_data.py cultures cultures.tsv         > src/pbix_mcp/m/_culture_data.py
+    python scripts/gen_nls_data.py sortkeys <dir of sortkey-*.tsv> > src/pbix_mcp/m/_sortkey_data.py
 
 The inputs are written by scripts/nls/dump-casing.ps1 run under Windows PowerShell 5.1 (CLR v4.0.30319):
 ``upper-invariant.tsv`` holds ``XXXX<TAB>YYYY`` for every UTF-16 unit that ``char.ToUpperInvariant`` changes (each pair
 checked equal under ``StringComparer.OrdinalIgnoreCase``); ``cultures.tsv`` holds ``name<TAB>IsNeutralCulture`` for
-``CultureInfo.GetCultures(AllCultures)`` (the invariant culture's name is empty).
+``CultureInfo.GetCultures(AllCultures)`` (the invariant culture's name is empty). ``sortkey-<culture>-<options>.tsv``
+(scripts/nls/dump-sortkeys.ps1) hold ``XXXX<TAB>hex`` of ``CompareInfo.GetSortKey(<the unit>, options).KeyData`` for
+every UTF-16 unit, for the invariant culture, en-US and en-AU under None and IgnoreCase.
 """
 from __future__ import annotations
 
@@ -65,6 +68,61 @@ def cultures(path: str) -> str:
     return "\n".join(out)
 
 
+def _keys(path: str) -> list[bytes]:
+    keys: list[bytes] = [b""] * 0x10000
+    seen = 0
+    for ln in _lines(path):
+        a, b = ln.split("\t")
+        keys[int(a, 16)] = bytes.fromhex(b)
+        seen += 1
+    assert seen == 0x10000, (path, seen)
+    return keys
+
+
+def _blob(keys: list[bytes]) -> bytes:
+    out = bytearray()
+    for k in keys:
+        assert k.endswith(b"\x00") and len(k) <= 256, k.hex()
+        out.append(len(k) - 1)
+        out += k[:-1]                       # the final 0x00 is every key's terminator
+    return bytes(out)
+
+
+def sortkeys(directory: str) -> str:
+    import base64
+    import lzma
+    import os
+    none = _keys(os.path.join(directory, "sortkey-invariant-None.tsv"))
+    ic = _keys(os.path.join(directory, "sortkey-invariant-IgnoreCase.tsv"))
+    for culture in ("en-US", "en-AU"):      # the cultures the evaluator compares in weigh as the invariant one
+        assert _keys(os.path.join(directory, f"sortkey-{culture}-None.tsv")) == none, culture
+        assert _keys(os.path.join(directory, f"sortkey-{culture}-IgnoreCase.tsv")) == ic, culture
+    differs = [u for u in range(0x10000) if ic[u] != none[u]]
+    blob = _blob(none) + bytes(_blob([ic[u] for u in differs]))
+    packed = base64.b85encode(lzma.compress(blob, preset=9 | lzma.PRESET_EXTREME)).decode()
+    lines = [packed[i:i + 116] for i in range(0, len(packed), 116)]
+    out = [HEADER.format(what="Windows' sort key of every UTF-16 unit, as .NET Framework's CompareInfo.GetSortKey gives it, "
+                              "under CompareOptions.None and\nIgnoreCase (the invariant culture; en-US and en-AU are "
+                              "byte for byte the same) (audit K32).", src="sortkey-*.tsv", os=OS),
+           "# KEYS: lzma, base85: for each unit 0..0xFFFF its None key (a length byte, then the key without its final "
+           "0x00),\n# then the IgnoreCase key of each unit in IGNORE_CASE_DIFFERS, in that order.",
+           f"IGNORE_CASE_DIFFERS = {_ranges(differs)!r}",
+           "KEYS = (",
+           *[f'    "{ln}"' for ln in lines],
+           ")\n"]
+    return "\n".join(out)
+
+
+def _ranges(units: list[int]) -> list[tuple[int, int]]:
+    out: list[list[int]] = []
+    for u in units:
+        if out and out[-1][1] == u - 1:
+            out[-1][1] = u
+        else:
+            out.append([u, u])
+    return [tuple(r) for r in out]
+
+
 if __name__ == "__main__":
     kind, src = sys.argv[1], sys.argv[2]
-    sys.stdout.write({"casing": casing, "cultures": cultures}[kind](src))
+    sys.stdout.write({"casing": casing, "cultures": cultures, "sortkeys": sortkeys}[kind](src))

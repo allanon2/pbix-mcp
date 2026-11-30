@@ -3,43 +3,42 @@
 the invariant culture, en-US and en-AU, with ``CompareOptions.None`` or ``IgnoreCase``.
 
 Mechanism. .NET Framework hands both to Windows' NLS (``CompareStringEx`` / ``FindNLSStringEx``), whose answers are
-those of a Windows sort key ([MS-UCODEREF] 3.1.5.2.4 GetWindowsSortKey) built from Windows' sorting weight table. The
-weights are Microsoft's published Windows Server 2008 table, already in the fork for DAX (``pbix_mcp.dax.collation``
-loads it; DAX's own matching rules differ and are not used here). A key has these levels, compared in full for
-equality:
+those of Windows' sort keys. Every unit's weights are Windows 10's own: .NET Framework's ``GetSortKey`` of each UTF-16
+unit alone (``_sortkey_data``, measured on Windows 10.0.26300, 2026-12-01; en-US and en-AU are byte for byte the
+invariant culture's). A key has five levels, compared in full for equality:
 
-- primary: per UTF-16 unit its script member and alphabetic weight; an expansion (ß, æ, œ, ﬁ, ĳ, þ, Ǆ) weighs as its
-  two characters; units the table gives no weight (U+00AD, U+200C, U+200D, NUL) weigh nothing;
+- primary: per unit its weights (two bytes each; an expansion such as ß, æ, ẞ has several); units whose key is empty
+  (U+00AD, U+200C, U+200D, U+FEFF, NUL, unassigned ones) weigh nothing;
 - diacritic: one weight per primary; a nonspacing mark adds its weight to the one before it, or starts one of its own
   when there is none (so "é" = "e" + U+0301, and marks add up in any order);
-- case: one weight per primary, the table's case weight; ``IgnoreCase`` clears its two case bits (bits 3 and 4) and
-  keeps the width and kana bits, so "Ａ" <> "A" and "ア" <> "あ" under either option;
-- special: punctuation (script member 6: hyphens, the apostrophe, controls) weighs only here, as (number of primary
-  weights before it, weight, case weight): "co-op" <> "coop", "-" <> U+FF0D.
+- case: one weight per primary; ``IgnoreCase`` uses Windows' IgnoreCase keys, which drop case only: "Ａ" <> "A",
+  "ア" <> "あ" under either option;
+- East Asian: kana and width weights of each kana;
+- special: punctuation (hyphens, the apostrophe, controls) weighs only here, as (number of primary weights before
+  it, weight, case weight): "co-op" <> "coop", "-" <> U+FF0D.
 
-(The key drops trailing minimum diacritic and case weights; for equality that changes nothing, as the levels line
-up with the primaries but for one mark group at the start.) Equal keys are equal texts (``equals``,
-``hash_key``).
+Repeat and cho-on marks (ー, 々, ゝ) have the key FF FF alone; with nothing before them they are all alike, after a
+letter each keeps its table weights (``_records``).
 
 ``IndexOf`` finds the first unit ``i`` from which some ``source[i:j]`` has the value's key, where ``source[i]`` weighs
 something (a match is reported where its first weighed unit is) and ``source[j]`` is not a nonspacing mark (a match
 may not split a letter from its marks; a unit that weighs nothing between them ends the letter: "a" is found in
-"a" + U+200D + U+0301). A value that weighs nothing is found at 0. NUL weighs nothing in a key but is
-a unit of its own to ``IndexOf`` (it matches only itself).
+"a" + U+200D + U+0301). A value that weighs nothing is found at 0. NUL weighs nothing in a key but is a unit of its own
+to ``IndexOf`` (it matches only itself).
 
-The cultures named weigh as the invariant culture: the table has no exceptions for them, and .NET's answers agree.
-Every rule here is checked against .NET Framework 4.8 on Windows 10.0.26300 (2026-12-01) by the differential in
-docs/reverse-engineering/experiments/2026-12-01-culture-indexof-differential: 30,484 cases, 64 exceptions left, each
-put down by its compare.py to one of
-- a unit the 2008 table leaves unweighted that Windows 10 weighs: characters newer than the table (U+0373, U+0376,
-  U+03CF, U+0515-U+0527, ...) or unassigned (U+3040), and U+206A;
-- a unit Windows 10 weighs anew: Ɔ = ɔ, ƕ = Ƕ, ϲ = Ϲ, ΐ = Ϊ́ under IgnoreCase, U+1160 = U+1161, U+309C not a mark;
-- NUL right after a match of a value that ends in a unit weighing nothing ("a" + U+0000 + "b" doesn't find
-  "a" + U+00AD): not understood, left as it is.
+Checked against .NET Framework 4.8 on Windows 10.0.26300 (2026-12-01) by the differential in
+docs/reverse-engineering/experiments/2026-12-01-culture-indexof-differential: 30,484 cases, 28 exceptions, both
+causes in FindNLSString's search, not in the weights (each unit's key is the same as a unit that behaves the other
+way, so no per-unit weight can express them):
+- U+206A and the unassigned U+3040 don't end a letter before a mark ("Ø" + U+3040 isn't found in "Ø" + U+3040 +
+  U+032D), while U+200D and U+202B, with the very same key (01 01 01 01 00), do (4 cases);
+- a value ending in a unit that weighs nothing isn't found where NUL follows the match ("a" + U+0000 + "b" doesn't
+  find "a" + U+00AD, though it finds "a"); NUL's key is U+00AD's, and "a" + NUL has "a"'s key (24 cases).
 """
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Optional
 
 from pbix_mcp.dax import collation as _coll
 
@@ -61,14 +60,6 @@ _MAX_REPEAT_AW = 1          # repeat (AW 0) and cho-on (AW 1) marks among the Ea
 
 _NUL = "\x00"
 
-# K32: where Windows 10's weights differ from the 2008 table, as .NET Framework's sort keys show them
-# (CompareInfo.GetSortKey on Windows 10.0.26300, 2026-12-01; the differential named above): the unit weighs as
-# the characters listed, or nothing for an empty tuple. U+FEFF weighs nothing (the table: a symbol); U+1E9E, unassigned in
-# the table, weighs as "SS" (its key is "SS"'s, upper case weights and all); the canonical singletons U+212A KELVIN
-# SIGN and U+212B ANGSTROM SIGN weigh as what they decompose to, "K" and U+00C5 (equal keys).
-_WEIGHS_AS = {0xFEFF: (), 0x1E9E: (0x53, 0x53), 0x212A: (0x4B,), 0x212B: (0xC5,)}
-
-
 def _units(s: str) -> str:
     """``s`` as UTF-16 units, one per character: a non-BMP character becomes its two surrogates."""
     if all(ord(c) < 0x10000 for c in s):
@@ -82,19 +73,67 @@ def _check_culture(culture: str) -> None:
         raise ValueError(f"culture_match: the culture {culture!r} isn't supported")
 
 
-@lru_cache(maxsize=4096)
-def _records(cp: int, depth: int = 0) -> tuple:
-    """The table records (SM, AW, DW, CW) a UTF-16 unit weighs as: its own, or its expansion's two characters'."""
-    _coll._load()
-    if cp in _WEIGHS_AS:
-        return tuple(r for c in _WEIGHS_AS[cp] for r in _records(c, depth + 1))
-    sm, aw, dw, cw = _coll._raw(cp)
-    if sm == _EXPANSION and depth < 2 and cp in _coll._EXPANSIONS:
-        a, b = _coll._EXPANSIONS[cp]
-        return _records(a, depth + 1) + _records(b, depth + 1)
-    if sm in (_UNSORTABLE, _EXPANSION):
+# K32: every unit's weights are Windows 10's own, read from .NET Framework's sort key of the unit alone
+# (_sortkey_data, CompareInfo.GetSortKey on Windows 10.0.26300, 2026-12-01), never the 2008 table: a key is its primary
+# weights (two bytes each), 01, the diacritic weights, 01, the case weights, 01, the East Asian (kana and width)
+# weights, 01, the punctuation weights (position, weight, case), 00; trailing minimum weights are left out.
+
+
+@lru_cache(maxsize=None)
+def _tables() -> tuple:
+    import base64
+    import lzma
+
+    from ._sortkey_data import IGNORE_CASE_DIFFERS, KEYS
+    blob = lzma.decompress(base64.b85decode("".join(KEYS)))
+    keys, i = [], 0
+    while i < len(blob):
+        n = blob[i]
+        keys.append(blob[i + 1:i + 1 + n])
+        i += 1 + n
+    none = keys[:0x10000]
+    ic = list(none)
+    rest = iter(keys[0x10000:])
+    for a, b in IGNORE_CASE_DIFFERS:
+        for u in range(a, b + 1):
+            ic[u] = next(rest)
+    return none, ic
+
+
+def _sections(k: bytes) -> Optional[tuple]:
+    """A one-unit key's five levels, or None when a level holds a 01 byte (its levels can't be told apart)."""
+    parts = k.split(b"\x01")
+    return tuple(parts) if len(parts) == 5 else None
+
+
+@lru_cache(maxsize=8192)
+def _records(cp: int, ignore_case: bool = False) -> tuple:
+    """The weights a UTF-16 unit has, as records (SM, AW, DW, CW, EX): one per primary weight; a nonspacing mark's
+    one record has SM 1 (its diacritic weight only); punctuation's has SM 6 (its weight and case); a unit with no
+    weight at all has none. EX is the unit's East Asian level (kana and width), on its first record."""
+    key = _tables()[1 if ignore_case else 0][cp]
+    sec = _sections(key)
+    if sec is None:                     # an odd key: the unit weighs as its whole key, one primary
+        return ((0xF0, key, _MIN_DW, _MIN_CW, b""),)
+    p, d, c, e, x = sec
+    if not p:
+        if x:                           # punctuation: (position, weight, case) at the end of the key
+            return ((_PUNCTUATION, x[2], _MIN_DW, x[3], b""),) if len(x) == 4 else ((0xF1, key, _MIN_DW, _MIN_CW, b""),)
+        if d:
+            return ((_NONSPACE_MARK, 0, d[0], _MIN_CW, b""),) if len(d) == 1 and not c and not e else \
+                ((0xF2, key, _MIN_DW, _MIN_CW, b""),)
         return ()
-    return ((sm, aw, dw, cw),)
+    if p == b"\xff\xff":
+        # repeat and cho-on marks: their key alone says only "FF FF"; what they weigh after a letter (AW 0 repeat, 1
+        # cho-on, and the diacritic weight they add: "カ々" <> "カゝ" by 々's 06) is the table's ([MS-UCODEREF] SM 3)
+        _coll._load()
+        _sm, aw, dw, cw = _coll._raw(cp)
+        return ((_EASTASIA_SPECIAL, aw, dw, cw, b""),)
+    if len(p) % 2:
+        return ((0xF3, key, _MIN_DW, _MIN_CW, b""),)
+    n = len(p) // 2
+    return tuple((p[2 * j], p[2 * j + 1], d[j] if j < len(d) else _MIN_DW, c[j] if j < len(c) else _MIN_CW,
+                  e if j == 0 else b"") for j in range(n))
 
 
 def _weighs(ch: str) -> bool:
@@ -108,14 +147,14 @@ def _is_mark(ch: str) -> bool:
 
 def _key(s: str, ignore_case: bool) -> tuple:
     """The Windows sort key's levels for ``s`` (UTF-16 units, one per character): (primary, diacritic, case,
-    special), each a tuple."""
+    East Asian, special), each a tuple."""
     prim: list = []
     dia: list = []
     case: list = []
+    east: list = []
     spec: list = []
-    case_mask = 0xFF & ~_CW_CASE_BITS if ignore_case else 0xFF
     for ch in s:
-        for sm, aw, dw, cw in _records(ord(ch)):
+        for sm, aw, dw, cw, ex in _records(ord(ch), ignore_case):
             if sm == _NONSPACE_MARK:
                 if dia:
                     dia[-1] = (dia[-1] + dw) & 0xFF
@@ -123,31 +162,24 @@ def _key(s: str, ignore_case: bool) -> tuple:
                     dia.append(dw)      # a mark with nothing before it keeps a diacritic weight of its own
                 continue
             if sm == _PUNCTUATION:
-                spec.append((len(prim), aw, cw & case_mask))    # K32: width counts ("-" <> U+FF0D)
+                spec.append((len(prim), aw, cw))
                 continue
             if sm == _EASTASIA_SPECIAL and aw <= _MAX_REPEAT_AW:
                 # K32: repeat and cho-on marks with nothing before them are all alike ("ー" = "々" = "ゞ", "ー"
-                # finds "ゝ"); after a letter each keeps its own weights ("カー" <> "カゝ" <> "カヽ", "カ々" <> "カゝ",
-                # "カー" <> "カア": the letter before them is in the key already)
+                # finds "ゝ"); after a letter each keeps its own weights ("カー" <> "カゝ" <> "カヽ", "カ々" <> "カゝ")
                 if prim:
                     p = ("repeat", aw)
                 else:
                     p = ("repeat",)
                     dw, cw = _MIN_DW, _MIN_CW
-            elif sm == _EASTASIA_SPECIAL:
-                p = (_KANA, aw)
-            elif sm == _JAMO_SPECIAL:
-                p = (aw, dw)
-                dw = _MIN_DW
-            elif sm == _EXTENSION_A:
-                p = (0xFE, 0xFF, aw, dw)
-                dw = _MIN_DW
             else:
                 p = (sm, aw)
             prim.append(p)
             dia.append(dw)
-            case.append(cw & case_mask)
-    return (tuple(prim), tuple(dia), tuple(case), tuple(spec))
+            case.append(cw)
+            if ex:
+                east.append((len(prim), ex))
+    return (tuple(prim), tuple(dia), tuple(case), tuple(east), tuple(spec))
 
 
 def hash_key(s: str, culture: str, ignore_case: bool) -> tuple:
@@ -174,9 +206,9 @@ def index_of(source: str, value: str, culture: str, ignore_case: bool) -> int:
     if source == "":
         return -1           # K32: an empty source finds nothing but the empty value, ignorable values too
     target = _key(value, ic)
-    if target == ((), (), (), ()) and _NUL not in value:
+    if target == ((), (), (), (), ()) and _NUL not in value:
         return 0            # K32: a value that weighs nothing is found at the start
-    n_prim, n_spec = len(target[0]), len(target[3])
+    n_prim, n_spec = len(target[0]), len(target[4])
     n = len(source)
     for i in range(n):
         if not _weighs(source[i]) and source[i] != _NUL:
@@ -184,7 +216,7 @@ def index_of(source: str, value: str, culture: str, ignore_case: bool) -> int:
         for j in range(i + 1, n + 1):
             piece = source[i:j]
             k = _key(piece, ic)
-            if len(k[0]) > n_prim or len(k[3]) > n_spec:
+            if len(k[0]) > n_prim or len(k[4]) > n_spec:
                 break
             if j < n and _is_mark(source[j]):
                 continue    # K32: a match may not end between a letter and its marks
