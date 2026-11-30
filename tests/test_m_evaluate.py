@@ -28,6 +28,12 @@ class TestLanguage:
         assert evaluate('[#"#time" = 1, x = #time(1, 2, 3)][x]') == dt.time(1, 2, 3)
         assert evaluate('let #"#date" = 7 in #"#date"') == 7          # the quoted name is still a variable
 
+    def test_a_hex_literal_wraps_at_64_bits(self):
+        # pivot-studio #356: 17 hex digits wrap as Power Query's ulong accumulator does; 16 stay exact.
+        assert evaluate("0xFFFFFFFFFFFFFFFF") == 2 ** 64 - 1
+        assert evaluate("0x1FFFFFFFFFFFFFFFF") == 2 ** 64 - 1
+        assert evaluate("0x10000000000000000") == 0
+
     def test_let_is_lazy_and_unused_steps_never_run(self):
         assert evaluate('let a = error "never", b = 2 in b') == 2
 
