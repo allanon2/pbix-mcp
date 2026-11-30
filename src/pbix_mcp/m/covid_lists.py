@@ -96,6 +96,77 @@ class SelectedList(list):
 
     __hash__ = None  # type: ignore[assignment]
 
+    # Every other list method reads through the enumeration too, so no Python-level reader sees the empty storage
+    # beneath. C-level readers that take a list's storage directly (json's encoder, str.join, PySequence_Fast) would
+    # see it empty: none is given an M list value (grep at this commit); ``plain`` is the conversion for one.
+
+    def __contains__(self, value: Any) -> bool:
+        return value in self.items()
+
+    def __reversed__(self):
+        return reversed(self.items())
+
+    def index(self, *args: Any) -> int:
+        return self.items().index(*args)
+
+    def count(self, value: Any) -> int:
+        return self.items().count(value)
+
+    def copy(self) -> list:
+        return self.items()
+
+    def __mul__(self, n: Any) -> list:
+        return self.items() * n
+
+    __rmul__ = __mul__
+
+    def __lt__(self, other: Any) -> bool:
+        return self.items() < _items(other)
+
+    def __le__(self, other: Any) -> bool:
+        return self.items() <= _items(other)
+
+    def __gt__(self, other: Any) -> bool:
+        return self.items() > _items(other)
+
+    def __ge__(self, other: Any) -> bool:
+        return self.items() >= _items(other)
+
+    def __reduce_ex__(self, protocol: Any) -> Any:     # copy.copy, copy.deepcopy, pickle: the items as a plain list
+        return (list, (self.items(),))
+
+    def _freeze(self) -> "SelectedList":
+        """A mutation (never one of M's, whose lists are immutable) applies to the items as read now."""
+        list.extend(self, self.items())
+        self.__class__ = _FrozenList
+        return self
+
+
+class _FrozenList(list):
+    """A SelectedList after a mutation: an ordinary list of the items it held."""
+
+
+def _mutator(name: str) -> Callable:
+    def method(self: SelectedList, *args: Any, **kwargs: Any) -> Any:
+        return getattr(self._freeze(), name)(*args, **kwargs)
+    method.__name__ = name
+    return method
+
+
+for _name in ("append", "extend", "insert", "pop", "remove", "reverse", "sort", "clear",
+              "__setitem__", "__delitem__", "__iadd__", "__imul__"):
+    setattr(SelectedList, _name, _mutator(_name))
+
+
+def _items(other: Any) -> Any:
+    return other.items() if isinstance(other, SelectedList) else other
+
+
+def plain(value: Any) -> Any:
+    """A List.Select's list as an ordinary list of its items (its failure raised), for a C-level reader; any other
+    value as itself."""
+    return value.items() if isinstance(value, SelectedList) else value
+
 
 def element(items: list, i: int) -> Any:
     """Item i of a list, reading only it (M53), or MISSING past the end; a List.Select's list enumerates to it."""
