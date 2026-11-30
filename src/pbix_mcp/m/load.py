@@ -232,8 +232,8 @@ def load_rows(table: Table, columns: Sequence[tuple[str, str]], *, errors_as_nul
     spellings: list[dict[str, str]] = [{} for _ in columns]
     out = []
     for row in table.rows:
-        if isinstance(row, ErrorRow):              # a row that is an error (#370): the whole row, any columns
-            if not errors_as_null:
+        if isinstance(row, ErrorRow):              # a row that is an error (#370): each loaded cell fails with it
+            if not errors_as_null and columns:     # no column, no cell read: the row is never read (an empty row)
                 raise row.error
             out.append([None] * len(columns))
             continue

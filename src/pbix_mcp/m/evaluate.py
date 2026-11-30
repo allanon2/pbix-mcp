@@ -96,8 +96,8 @@ def force_table(table: Table, *, errors_as_null: bool) -> list[list[Any]]:
     returnErrorValuesAsNull), otherwise its error is raised."""
     out = []
     for row in table.rows:
-        if isinstance(row, ErrorRow):              # a row that is an error (#370)
-            if not errors_as_null:
+        if isinstance(row, ErrorRow):              # a row that is an error (#370): each cell fails with it
+            if not errors_as_null and len(row):    # no cell, nothing read: an empty row
                 raise row.error
             out.append([None] * len(row))
             continue
