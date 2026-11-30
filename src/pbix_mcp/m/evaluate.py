@@ -173,7 +173,14 @@ class _Evaluator:
             return t.get()
         if name in LIBRARY:
             value = LIBRARY[name]
-            return value(self) if callable(value) and not isinstance(value, (Function, MType)) else value
+            if callable(value) and not isinstance(value, (Function, MType)):
+                # a host-bound function is built once per host (Library.cs 1217, 1239), so it equals itself however
+                # it's reached (FunctionValue.cs 149-156: equality is the function's identity)
+                bound = self.__dict__.setdefault("_bound", {})
+                if name not in bound:
+                    bound[name] = value(self)
+                return bound[name]
+            return value
         if self.resolve is not None:
             return self.resolve(name)
         raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
@@ -534,7 +541,8 @@ def _binary(op: str, left: Any, right: Any) -> Any:
         return None
     if op == "&":
         if kl == kr == "text":
-            return left + right
+            from .text import join_text
+            return join_text(left, right)                  # UTF-16 String + String (TextValue.cs 108-117)
         if kl == kr == "list":
             return left + right
         if kl == kr == "record":

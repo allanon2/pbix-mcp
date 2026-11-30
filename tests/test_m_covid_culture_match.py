@@ -191,7 +191,10 @@ def test_non_bmp_as_one_character():
 
 def test_cultures():
     # "" (invariant), en-US and en-AU, by name in any case, weigh alike; others are refused
-    assert cm.index_of("stra\u00dfe", "SS", "EN-au", True) == cm.index_of("stra\u00dfe", "SS", "", True)
+    # .NET Framework's IndexOf("straße", "SS", IgnoreCase) is 4 (measured, INDEX_OF above); en-AU's per-unit sort
+    # keys are the invariant culture's byte for byte (_sortkey_data), so the name in any case gives the same 4
+    assert cm.index_of("stra\u00dfe", "SS", "EN-au", True) == 4
+    assert cm.index_of("stra\u00dfe", "SS", "en-us", True) == 4
     assert cm.equals("a", "A", "en-us", True)
     for bad in ("tr-TR", "xx", None):
         with pytest.raises(ValueError):

@@ -36,6 +36,12 @@ def units(text: str) -> str:
     return "".join(out)
 
 
+def join_text(*parts: str) -> str:
+    """Texts put end to end as Power Query does it, in UTF-16 units: a high surrogate ending one and a low one starting
+    the next become one character (StringBuilder.Append, String + String)."""
+    return join_units("".join(parts))
+
+
 def join_units(u: str) -> str:
     """UTF-16 units back to text: a high surrogate followed by a low one is one character again; a lone one stays."""
     if u.isascii():
@@ -98,7 +104,7 @@ def _combine(texts: Any, separator: Any = None) -> str:
         if item is None:
             continue                # a null item adds neither text nor separator (K7)
         parts.append(_text(item))   # no implicit Text.From (K10)
-    return (separator or "").join(parts)
+    return join_units((separator or "").join(parts))     # a StringBuilder's UTF-16 units (L 6044-6061)
 
 
 # --- Text.Start (K13-K16) ---------------------------------------------------------------------------------------
@@ -395,19 +401,35 @@ def _table_replace_value(table: Any, old: Any, new: Any, replacer: Any, columns:
         raise cast_error(replacer, "Function")
     if kind_of(columns) != "list":
         raise cast_error(columns, "List")
-    names = [_text(force(c)) for c in columns]
-    seen: set[str] = set()
-    for n in names:                                          # K43 (M29): a column named twice
-        if n in seen:
-            raise MError("Expression.Error", f"The field '{n}' already exists in the record.",
-                         Record.of({"Name": n, "Value": None}))
-        seen.add(n)
-    for n in names:                                          # K43 (M32): the first missing one, at the call
+    slow = isinstance(old, Function) or isinstance(new, Function)
+
+    def missing(n: str) -> None:
         if n not in table.columns:
             raise MError("Expression.Error", f"The column '{n}' of the table wasn't found.", n)
+
+    def twice(names: list[str]) -> None:
+        seen: set[str] = set()
+        for n in names:
+            if n in seen:
+                raise MError("Expression.Error", f"The field '{n}' already exists in the record.",
+                             Record.of({"Name": n, "Value": None}))
+            seen.add(n)
+
+    if slow:
+        # K45: Table.SelectColumns(…, MissingField.Error) reads each name in turn, converting then looking it up
+        # (TableValue.cs 1345-1375); only then does a name given twice fail (KeysBuilder.Add, TableValue.cs 665-673)
+        names = []
+        for c in columns:
+            names.append(_text(force(c)))
+            missing(names[-1])
+        twice(names)
+    else:
+        names = [_text(force(c)) for c in columns]          # Table.TransformColumns: every operation read first,
+        twice(names)                                         # K43 (M29): a column named twice, even a missing one
+        for n in names:                                      # K43 (M32): the first missing one, at the call
+            missing(n)
     idx = [table.columns.index(n) for n in names]
     is_value = _equal(replacer, REPLACE_VALUE)
-    slow = isinstance(old, Function) or isinstance(new, Function)
     types = list(table.types)
     if slow:                                                 # K45: per row, a failing replacement keeps the value
         new_type = (_return_type(replacer) if not is_value else

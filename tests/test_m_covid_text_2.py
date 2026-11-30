@@ -180,3 +180,62 @@ class TestRuleEdges:
         assert type_union(MType("number"), int64) == MType("number")
         assert type_union(MType("null", True), MType("text")) == MType("text", True)
         assert type_union(MType("date"), MType("text")) == ANY
+
+
+class TestReviewFixes:
+    """The text area's review (2026-12-01): each expected value read from Power Query's code."""
+
+    def test_library_functions_equal_themselves(self):
+        # Library.cs binds each host-bound function once per host (1217 Text.Start, 1239 Text.Trim); function equality
+        # is FunctionIdentity's (FunctionValue.cs 149-156), so a library function equals itself however it's reached
+        from pbix_mcp.m.library import LIBRARY
+        from pbix_mcp.m.values import Function
+        bound = [n for n, v in LIBRARY.items() if callable(v) and not isinstance(v, (Function, MType))]
+        assert {"Text.Start", "Text.Trim", "Text.PadStart", "Date.From", "DateTime.LocalNow"} <= set(bound)
+        for name in bound:
+            assert evaluate(f"{name} = {name}") is True, name
+            assert evaluate(f"let f = {name}, g = {name} in f = g") is True, name
+            assert evaluate(f"[CountSupplementaryCodePoints = true] section S; shared Q = {name} = {name};")["Q"] is True
+
+    def test_text_joined_as_utf16(self):
+        # Text.Combine appends to a StringBuilder (Library.cs 6044-6061) and & is String + String (TextValue.cs
+        # 108-117): UTF-16 units, so a high and a low surrogate side by side are one character
+        assert evaluate('Text.Combine({"#(D83D)", "#(DE00)"}) = "#(D83D)#(DE00)"') is True
+        assert evaluate('Text.Combine({"#(D83D)", "#(DE00)"})') == EMOJI
+        assert evaluate('Text.Combine({"a#(D83D)", null, "#(DE00)b"})') == "a" + EMOJI + "b"
+        assert evaluate('Text.Combine({"#(D83D)", "#(D83D)"}, "#(DE00)")') == EMOJI + HIGH
+        assert evaluate('"#(D83D)" & "#(DE00)"') == EMOJI
+        assert evaluate('("x#(D83D)" & "#(DE00)") = "x" & "#(D83D)#(DE00)"') is True
+        # Text.PadStart pads with PadLeft (Library.cs 5935): a low half after a high padding unit is one character
+        assert evaluate('Text.PadStart("#(DE00)", 2, "#(D83D)")') == EMOJI
+
+    def test_pad_start_character_error_detail(self):
+        # legacy mode reads the character with AsCharacter (Library.cs 5935), whose error's detail is [Value = it]
+        # (Value.cs 121-131)
+        e = err('Text.PadStart("abc", 2, "xy")')
+        assert (e.reason, e.message) == ("Expression.Error", "The value isn't a single-character string.")
+        assert list(e.detail.fields) == ["Value"] and evaluate('"xy"') == _force(e.detail["Value"])
+
+    def test_replace_value_slow_branch_error_order(self):
+        # the slow branch checks its columns with Table.SelectColumns(…, MissingField.Error) (TableModuleSource,
+        # Table.ReplaceValueSlow): names are read in order, each converted then looked up (TableValue.cs 1345-1375),
+        # and only then is a name given twice found (KeysBuilder.Add, TableValue.cs 665-673)
+        t = '#table({"a"}, {{1}})'
+        assert err(f'Table.ReplaceValue({t}, each 1, 2, Replacer.ReplaceValue, {{"zz", "a", "a"}})').message == \
+            "The column 'zz' of the table wasn't found."
+        assert err(f'Table.ReplaceValue({t}, each 1, 2, Replacer.ReplaceValue, {{"zz", 1}})').message == \
+            "The column 'zz' of the table wasn't found."
+        assert err(f'Table.ReplaceValue({t}, each 1, 2, Replacer.ReplaceValue, {{1, "zz"}})').message == \
+            "We cannot convert the value 1 to type Text."
+        e = err(f'Table.ReplaceValue({t}, each 1, 2, Replacer.ReplaceValue, {{"a", "a", "zz"}})')
+        assert e.message == "The column 'zz' of the table wasn't found."
+        e = err(f'Table.ReplaceValue({t}, each 1, 2, Replacer.ReplaceValue, {{"a", "a"}})')
+        assert e.message == "The field 'a' already exists in the record."
+        # the fast branch (Table.TransformColumns) still finds the name given twice first (M29)
+        assert err(f'Table.ReplaceValue({t}, 1, 2, Replacer.ReplaceValue, {{"zz", "a", "a"}})').message == \
+            "The field 'a' already exists in the record."
+
+
+def _force(v):
+    from pbix_mcp.m.values import force
+    return force(v.get() if hasattr(v, "get") else v)
