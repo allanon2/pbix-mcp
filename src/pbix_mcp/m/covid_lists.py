@@ -340,7 +340,7 @@ DECLARED_RETURNS: dict[str, MType] = {
     "Comparer.Equals": MType("logical"), "Comparer.FromCulture": MType("function"), "Comparer.Ordinal": MType("number"),
     "Comparer.OrdinalIgnoreCase": MType("number"), "Text.Combine": MType("text"), "Text.Replace": MType("text", True),
     "Replacer.ReplaceText": MType("text", True), "Text.Start": MType("text", True), "Text.Trim": MType("text", True),
-    "Text.Contains": ANY, "Replacer.ReplaceValue": ANY, "Table.ReplaceValue": _TABLE,
+    "Text.Contains": MType("logical", True), "Replacer.ReplaceValue": ANY, "Table.ReplaceValue": _TABLE,
 }
 NOT_DECLARED = frozenset({"Python.Execute"})
 

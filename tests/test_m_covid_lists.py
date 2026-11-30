@@ -166,14 +166,14 @@ class TestListSelect:
 
     def test_m19_reading_past_the_kept_items_meets_the_failure(self):
         assert err('List.Select({1, "x", 3}, each _ > 1){5}?').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert err('List.Select({"x"}, each _ > 1){0}?').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert evaluate("List.Select({1, 2}, each _ > 1){5}?") is None
         assert err('List.Select({"x"}, each _ > 1) = {}').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert err('{} = List.Select({"x"}, each _ > 1)').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert evaluate("List.Select({1, 2}, each _ > 1) = {2}") is True
 
     def test_m19_each_read_runs_the_predicate_again(self, monkeypatch):
@@ -320,7 +320,7 @@ class TestTransformColumns:
         expr = 'Table.TransformColumns(#table({"a", "b"}, {{1, 5}, {"x", 6}}), {"a", each _ + 1})'
         assert force_table(evaluate(expr), errors_as_null=True) == [[2, 5], [None, 6]]
         assert evaluate(f"Table.RowCount({expr})") == 2
-        assert err(expr).message == "The operator + can't be applied to text and number values."
+        assert err(expr).message == "We cannot apply operator + to types Text and Number."
         assert evaluate(f"{expr}{{1}}[b]") == 6
 
     def test_m35_an_error_cell_stays_its_error(self):
@@ -445,3 +445,92 @@ class TestItemAccess:
     def test_a_table_still_reads_rows(self):
         assert evaluate('#table({"a"}, {{1}, {2}}){1}[a]') == 2
         assert evaluate('#table({"a"}, {{1}}){5}?') is None
+
+
+class TestOperatorMismatch:
+    """ValueException.BinaryOperatorTypeMismatch: "We cannot apply operator {0} to types {1} and {2}.", detail
+    [Operator, Left, Right]; which operator and operand order each path names, from Desktop's value classes."""
+
+    def mismatch(self, expr):
+        e = err(expr)
+        d = e.detail
+        return e.message, (d["Operator"], d["Left"], d["Right"])
+
+    def test_a_primitive_on_the_left_is_compared_from_the_right_as_less_than(self):
+        # PrimitiveValue.NullableGreaterThan(v) = v.LessThan(this); CompareKinds(v, this) throws "<"
+        assert self.mismatch('"x" > 1') == ("We cannot apply operator < to types Number and Text.", ("<", 1, "x"))
+        assert self.mismatch('1 <= "x"') == ("We cannot apply operator < to types Text and Number.", ("<", "x", 1))
+        assert self.mismatch('1 < {1}')[0] == "We cannot apply operator < to types List and Number."
+
+    def test_a_structure_on_the_left_names_its_own_operator(self):
+        assert self.mismatch('{1} >= null')[0] == "We cannot apply operator >= to types List and Null."
+        assert self.mismatch('[a=1] < 1')[0] == "We cannot apply operator < to types Record and Number."
+
+    def test_null_on_the_left_asks_the_right_swapped(self):
+        # NullValue.NullableGreaterThan(v) = v.NullableLessThan(null); a structure throws its own operator
+        assert self.mismatch('null > {1}') == ("We cannot apply operator < to types List and Null.", ("<", [1], None))
+
+    def test_arithmetic_and_concatenation_as_written(self):
+        assert self.mismatch('"x" + 1') == ("We cannot apply operator + to types Text and Number.", ("+", "x", 1))
+        assert self.mismatch('1 & "x"') == ("We cannot apply operator & to types Number and Text.", ("&", 1, "x"))
+        # NullValue.Add(v) = v.Add(null): the right operand is named first
+        assert self.mismatch('null + "x"') == ("We cannot apply operator + to types Text and Null.", ("+", "x", None))
+        assert err("{1} + {2}").message == \
+            "We cannot apply operator + to types List and List - consider using operator &."
+
+    def test_and_or_cast_a_non_logical(self):
+        # BinaryOperator.AsNullableBool and LogicalAnd/LogicalOr: CastTypeMismatch to Logical
+        assert err("1 and true").message == "We cannot convert the value 1 to type Logical."
+        assert err("true and 1").message == "We cannot convert the value 1 to type Logical."
+        assert err('null or "a"').message == 'We cannot convert the value "a" to type Logical.'
+        assert evaluate("false and 1") is False
+
+
+def test_m28_text_contains_declares_nullable_logical():
+    # Library.Text.ContainsFunctionValue: ReturnType => TypeValue.Logical.Nullable (an override, not a base argument)
+    from pbix_mcp.m.covid_lists import DECLARED_RETURNS
+    assert DECLARED_RETURNS["Text.Contains"] == MType("logical", True)
+    t = evaluate('Table.TransformColumns(#table({"a"}, {{"x"}}), {"a", Text.Contains})')
+    assert t.types[0] == MType("logical", True)
+
+
+class TestTableItemAccess:
+    """TableValue.this[Value] and TryGetValue (x{i}, x{i}?): AsInteger32, a negative index an error even with ?, a
+    key looked up by SelectRows(key).Take(2); ValueException's details."""
+
+    T = '#table({"a"}, {{1}, {1}, {error "e"}})'
+
+    def test_a_negative_index_is_an_error_even_with_optional(self):
+        for q in ("?", ""):
+            e = err('#table({"a"}, {{1}}){-1}' + q)
+            assert e.message == "The index cannot be negative." and e.detail["Index"] == -1
+
+    def test_a_fractional_index_is_the_int32_cast(self):
+        assert err('#table({"a"}, {{1}}){1.5}?').message == err("{1}{1.5}?").message
+        assert err('#table({"a"}, {{1}}){1.5}?').message == "The number is out of range of a 32 bit integer value."
+
+    def test_a_key_stops_at_its_second_match(self):
+        e = err(self.T + "{[a = 1]}?")
+        assert e.message == "The key matched more than one row in the table."
+        assert e.detail.fields.keys() == {"Key", "Table"} and e.detail["Key"]["a"] == 1
+
+    def test_a_missing_key_names_key_and_table(self):
+        e = err('#table({"a"}, {{1}}){[a = 2]}')
+        assert e.message == "The key didn't match any rows in the table." and e.detail["Key"]["a"] == 2
+
+    def test_details(self):
+        e = err('{1}{"a"}')
+        assert e.message == "We cannot apply an index of type Text." and e.detail["Index"] == "a"
+        assert e.detail["Value"] == [1]
+        assert err("{1}{5}").detail == [1]
+        assert isinstance(err('#table({"a"}, {{1}}){5}').detail, Table)
+        assert evaluate('#table({"a"}, {{1}}){5}?') is None
+
+
+def test_m7_m36_a_wrong_argument_count_as_value_exception_words_it():
+    # ValueException.InvalidArguments(function, args): Exact when Min = Max, else between Min and Max;
+    # detail [Pattern = null, Arguments = the arguments]
+    e = err('List.Contains({1}, 1, {(x, y) => x, Comparer.Ordinal})')
+    assert e.message == "1 arguments were passed to a function which expects 2."
+    assert e.detail["Pattern"] is None and list(e.detail["Arguments"]) == [1]
+    assert err("List.First()").message == "0 arguments were passed to a function which expects between 1 and 2."

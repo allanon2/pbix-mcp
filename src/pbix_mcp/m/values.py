@@ -172,9 +172,21 @@ class Function:
 
     def invoke(self, args: list[Any]) -> Any:
         if not self.min_args <= len(args) <= self.max_args:
-            raise MError("Expression.Error", f"{self.name} takes {self.min_args} to {self.max_args} arguments, "
-                                             f"not {len(args)}.")
+            raise arity_error(self.min_args, self.max_args, args)
         return self.call(*args)
+
+
+def arity_error(lo: int, hi: int, args: list) -> MError:
+    """ValueException.InvalidArguments(function, args): Exact when Min = Max, else between Min and Max (at least
+    Min when unbounded); detail [Pattern = null, Arguments = the arguments]."""
+    n = len(args)
+    if lo == hi:
+        text = f"{n} arguments were passed to a function which expects {lo}."
+    elif hi < 2 ** 31 - 1:
+        text = f"{n} arguments were passed to a function which expects between {lo} and {hi}."
+    else:
+        text = f"{n} arguments were passed to a function which expects at least {lo}."
+    return MError("Expression.Error", text, Record.of({"Pattern": None, "Arguments": list(args)}))
 
 
 # --- number values (audit N) ----------------------------------------------------------------------------------------

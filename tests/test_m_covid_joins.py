@@ -43,8 +43,8 @@ def expand(inner: str, fields: str = '{"r"}') -> str:
 
 class TestArguments:
     def test_arity(self):
-        assert "5 to 7 arguments" in err(f'Table.NestedJoin({tab("k", [])}, "k", {tab("r", [])}, "r")').message
-        assert "4 to 7 arguments" in err(f'Table.Join({tab("k", [])}, "k", {tab("r", [])})').message
+        assert "4 arguments were passed to a function which expects between 5 and 7." in err(f'Table.NestedJoin({tab("k", [])}, "k", {tab("r", [])}, "r")').message
+        assert "3 arguments were passed to a function which expects between 4 and 7." in err(f'Table.Join({tab("k", [])}, "k", {tab("r", [])})').message
 
     def test_parameter_types(self):
         assert err(f'Table.NestedJoin(1, "k", {tab("r", [])}, "r", "n")').message == \
