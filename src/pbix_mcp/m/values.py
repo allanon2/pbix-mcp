@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Optional
 
 
@@ -165,6 +166,109 @@ class Function:
             raise MError("Expression.Error", f"{self.name} takes {self.min_args} to {self.max_args} arguments, "
                                              f"not {len(args)}.")
         return self.call(*args)
+
+
+# --- number values (audit N) ----------------------------------------------------------------------------------------
+
+class DoubleDecimal(float):
+    """A number of the decimal kind (N1): its decimal, beside the double that compares, hashes and computes (N6, N7).
+    A literal of more than 15 significant digits keeps both as it was read (N4); a decimal made from a whole number
+    or a sum (N2, N5, N10) holds its conversion to a double. Text.From writes the decimal (N9)."""
+    decimal: Decimal
+
+    def __new__(cls, value: float, d: Decimal) -> "DoubleDecimal":
+        obj = super().__new__(cls, value)
+        obj.decimal = d
+        return obj
+
+    def __getnewargs__(self) -> tuple:
+        return float(self), self.decimal
+
+    def __neg__(self) -> "DoubleDecimal":          # N8: both halves negate
+        return DoubleDecimal(-float(self), -self.decimal)
+
+    def __repr__(self) -> str:
+        return f"DoubleDecimal({float(self)!r}, {self.decimal!r})"
+
+
+INT32_MAX = 2 ** 31 - 1
+MAX_DOUBLE_INT = 2 ** 52                          # N5: the largest whole number a whole number is kept as a double
+DECIMAL_MAX = Decimal("79228162514264337593543950335")
+
+
+def decimal_number(d: Decimal) -> DoubleDecimal:
+    """A decimal-kind number from a decimal alone (N5); its double is the decimal converted (probe N-P3)."""
+    return DoubleDecimal(float(d), d)
+
+
+def number_from_whole(n: int) -> Any:
+    """A whole number as Power Query makes one from a long or ulong (N5): Int32, a double up to 2^52, else a decimal.
+    A whole double within 2^53 is held as an int, as the evaluator holds every whole double."""
+    if abs(n) <= MAX_DOUBLE_INT:
+        return n
+    return decimal_number(Decimal(n))
+
+
+def decimal_text(d: Decimal) -> str:
+    """A decimal's "G" text in a culture writing "-" and ".": every digit of its scale, never an exponent (N9)."""
+    if d.is_zero():
+        d = abs(d)
+    return format(d, "f")
+
+
+def over_15_digits(d: Decimal) -> bool:
+    """N4: whether a decimal's invariant text has more than 15 digits once leading zeros and the fraction's trailing
+    zeros are skipped."""
+    text = format(d, "f").lstrip("-")
+    if len(text) <= 15:
+        return False
+    i = 0
+    while i < len(text) and text[i] == "0":
+        i += 1
+    dot = text.find(".", i)
+    last = len(text) - 1
+    if dot >= 0:
+        while last > i and last > dot and text[last] == "0":
+            last -= 1
+    whole = (dot if dot >= 0 else last + 1) - i
+    frac = last - dot if dot >= 0 else 0
+    return whole + frac > 15
+
+
+def _ascii_digits(s: str) -> bool:
+    return s != "" and all("0" <= c <= "9" for c in s)
+
+
+def number_literal(token: str) -> Any:
+    """A valid number literal's value (N2-N4)."""
+    if len(token) > 2 and token[1] in "xX":                      # N2: a ulong accumulator, wrapping at 64 bits
+        return number_from_whole(int(token[2:], 16) % 2 ** 64)
+    if len(token) <= 9:                                          # N3: the small decimal reader
+        if _ascii_digits(token):
+            return int(token)
+        dot = token.find(".")
+        if dot >= 0 and len(token) > 1:
+            whole, frac = token[:dot], token[dot + 1:]
+            if whole == "" or _ascii_digits(whole):
+                if frac == "":
+                    return int(whole or "0")
+                if len(frac) <= 5 and _ascii_digits(frac):
+                    scale = 10 ** len(frac)
+                    return float(int(whole or "0") * scale + int(frac)) / float(scale)
+    x = float(token)                                             # N4: the double (probe N-P1)
+    try:
+        d = Decimal(token)
+    except InvalidOperation:
+        d = None
+    if d is not None and abs(d) <= DECIMAL_MAX:
+        if d.as_tuple().exponent < -28:                          # a decimal's scale stops at 28 places
+            d = d.quantize(Decimal(1).scaleb(-28))
+        if len(d.as_tuple().digits) <= 28 and over_15_digits(d):
+            return DoubleDecimal(x, d)
+        # Over 28 significant digits: .NET's decimal rounding isn't read; the double alone (open, N4).
+    if _ascii_digits(token) and abs(x) <= 2 ** 53:              # a whole literal's double, held as an int
+        return int(token)
+    return x
 
 
 def kind_of(value: Any) -> str:

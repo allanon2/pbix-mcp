@@ -30,8 +30,10 @@ class TestLanguage:
 
     def test_a_hex_literal_wraps_at_64_bits(self):
         # pivot-studio #356: 17 hex digits wrap as Power Query's ulong accumulator does; 16 stay exact.
-        assert evaluate("0xFFFFFFFFFFFFFFFF") == 2 ** 64 - 1
-        assert evaluate("0x1FFFFFFFFFFFFFFFF") == 2 ** 64 - 1
+        # Past 2^52 a hex literal is a decimal (audit N2): its decimal exact, its double 2^64.
+        assert evaluate("0xFFFFFFFFFFFFFFFF").decimal == 2 ** 64 - 1
+        assert evaluate("0x1FFFFFFFFFFFFFFFF").decimal == 2 ** 64 - 1
+        assert evaluate("0x1FFFFFFFFFFFFFFFF") == 2.0 ** 64
         assert evaluate("0x10000000000000000") == 0
 
     def test_let_is_lazy_and_unused_steps_never_run(self):
@@ -426,7 +428,7 @@ class TestReviewFindings:
             assert model_value(datetime_to_ole(d), "dateTime") == d
 
     def test_text_from_refuses_what_no_source_shows(self):
-        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {#infinity}, {1.2345678901234567e19}, '
+        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {#infinity}, {1.2345678901234567e19 + 0}, '
                      '{#datetime(2015, 11, 20, 10, 59, 0.5)}, {#time(1, 2, 3)}}), {{"c", type text}})')
         assert t.rows[0][0] == "3" and all(isinstance(r[0], CellError) for r in t.rows[1:])
 

@@ -27,7 +27,7 @@ import math
 from decimal import Decimal
 from typing import Any
 
-from .values import MError, Record, force, kind_of
+from .values import DoubleDecimal, MError, Record, decimal_number, force, kind_of
 
 PRECISION_DOUBLE, PRECISION_DECIMAL = 0, 1        # Precision.Type
 MAX_NUMBERS = 10_000_000                          # the longest List.Numbers built whole
@@ -104,6 +104,8 @@ def _to_decimal(v: Any) -> Decimal:
     significant digits ((decimal)double); NaN, the infinities and values past decimal's range fail."""
     if isinstance(v, Decimal):
         return v
+    if isinstance(v, DoubleDecimal):               # N10: a decimal kind's own decimal
+        return v.decimal
     x = _as_double(v)
     if math.isfinite(x) and x.is_integer() and -2 ** 63 <= x < 2 ** 63:
         return Decimal(int(x))
@@ -173,8 +175,10 @@ class SumAccumulator:
         started, doubles, total = self.started, self.doubles, self.total
         if not started:
             return None
-        if isinstance(total, Decimal):             # the evaluator has no decimal numbers: the nearest double, which
-            if len(total.normalize().as_tuple().digits) > 15:   # reads back as the same digits up to 15 of them
+        if isinstance(total, Decimal):             # the nearest double, which reads back as the same digits up to 15
+            if total.as_tuple().exponent == 0 and len(total.as_tuple().digits) > 15:
+                return decimal_number(total)       # N10: a whole decimal sum is a decimal kind
+            if len(total.normalize().as_tuple().digits) > 15:   # a fraction's scale needs .NET's (decimal)double
                 raise _error("List.Sum: a Precision.Decimal result of more than 15 significant digits isn't "
                              "supported yet (the evaluator has no decimal numbers).")
             return _number(float(total))
