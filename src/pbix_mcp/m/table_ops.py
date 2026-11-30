@@ -35,7 +35,7 @@ from typing import Any, Callable
 from . import ast
 from .tables import _need_table, row_record
 from .tables import _raiser
-from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
 
 ASCENDING, DESCENDING = 0, 1                      # Order.Type
 BUFFER_EAGER, BUFFER_DELAYED = 1, 2               # BufferMode.Type
@@ -435,7 +435,7 @@ def _buffer(table: Any, options: Any = None) -> Table:
             mode = int(value)
 
     def read() -> Table:
-        return Table(list(t.columns), [list(r) for r in t.rows], list(t.types))
+        return Table(list(t.columns), [keep_row(r, list(r)) for r in t.rows], list(t.types))
     if mode == BUFFER_EAGER:
         return read()
     return LazyTable(read)
@@ -466,7 +466,7 @@ def _add_index_column(table: Any, name: Any, initial: Any = None, increment: Any
             value = _as_double(value) + _as_double(step)        # as doubles: 2^53 + 1 is 2^53
             if value.is_integer() and abs(value) <= 2 ** 53:
                 value = int(value)
-        rows.append([*r, value])
+        rows.append(keep_row(r, [*r, value]))
     return Table([*t.columns, name], rows, [*t.types, column_type or MType("number", False)])
 
 

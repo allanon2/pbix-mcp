@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
 
 MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL = 0, 1, 2      # MissingField.Type (Microsoft's reference)
 FROM_START, FROM_END = 0, 1                                     # RelativePosition.Type
@@ -51,7 +51,10 @@ def _not_found(name: str) -> MError:
 
 
 def row_record(table: Table, row: list[Any]) -> Record:
-    """A row as the record a column generator sees: a failed cell is an error only when read."""
+    """A row as the record a column generator sees: a failed cell is an error only when read; a row that is an
+    error (#370) raises it."""
+    if isinstance(row, ErrorRow):
+        raise row.error
     fields = {}
     for name, cell in zip(table.columns, row):
         fields[name] = Thunk(_raiser(cell.error)) if isinstance(cell, CellError) else Thunk.of(cell)
@@ -94,7 +97,7 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     if len(set(columns)) != len(columns):
         dup = next(c for c in columns if columns.count(c) > 1)
         raise _error(f"The field '{dup}' already exists in the record.")
-    return Table(columns, [list(r) for r in t.rows], list(t.types))
+    return Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types))
 
 
 def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -108,7 +111,7 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             continue
         drop.add(c)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
-    return Table([t.columns[i] for i in keep], [[r[i] for i in keep] for r in t.rows], [t.types[i] for i in keep])
+    return Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows], [t.types[i] for i in keep])
 
 
 def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -127,7 +130,7 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             raise _error(f"The field '{c}' of the record wasn't found.")   # the reference's own example error
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
-    rows = [[None if i is None else r[i] for i in idx] for r in t.rows]
+    rows = [keep_row(r, [None if i is None else r[i] for i in idx]) for r in t.rows]
     return Table(names, rows, [ANY if i is None else t.types[i] for i in idx])
 
 
@@ -148,7 +151,7 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
             cell = generator.invoke([row_record(t, r)])
         except MError as e:
             cell = CellError(e)
-        rows.append([*r, cell])
+        rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
     return Table([*t.columns, name], rows, [*t.types, column_type or ANY])
 
 
@@ -304,9 +307,9 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
                              Record({"Count": Thunk.of(width)}))
             row = list(values[:width]) + [default] * (width - len(values))
         except MError as e:
-            # Desktop makes the row itself the error; a table here holds cells, so each cell is it (the row reads
-            # as failed wherever a cell is read; a whole-row read of it, t{0}, isn't a failure yet: #105's notes).
-            row = [CellError(e)] * width
+            # Desktop makes the row itself the error (#370): t{0}, a row-wise function and the load fail on it,
+            # and so does reading any one of its cells.
+            row = ErrorRow(e, width)
         rows.append(row)
     return Table(names, rows, types)
 

@@ -28,6 +28,26 @@ class CellError:
     error: MError
 
 
+class ErrorRow(list):
+    """A table row that is itself an error (Table.FromList's row with too many values, #370): reading the row --
+    row access, a row-wise function, the load -- raises ``error``. Each cell holds the error too, so reading one
+    cell fails as it does on Desktop."""
+
+    def __init__(self, error: "MError", width: int):
+        super().__init__([CellError(error)] * width)
+        self.error = error
+
+
+def row_error(row: Any) -> Optional["MError"]:
+    """The error a row is, or None."""
+    return row.error if isinstance(row, ErrorRow) else None
+
+
+def keep_row(row: Any, cells: list[Any]) -> list[Any]:
+    """``cells``, a row derived from ``row`` (a projection, an added cell): an error row stays an error row."""
+    return ErrorRow(row.error, len(cells)) if isinstance(row, ErrorRow) else cells
+
+
 def force(v: Any) -> Any:
     """``v``, or the error a failed item or cell holds."""
     if isinstance(v, CellError):

@@ -17,7 +17,7 @@ from typing import Any, Callable, Optional
 from . import ast
 from .library import LIBRARY
 from .check import compile_document
-from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, force, kind_of
 
 Resolver = Callable[[str], Any]
 
@@ -46,6 +46,11 @@ def force_table(table: Table, *, errors_as_null: bool) -> list[list[Any]]:
     returnErrorValuesAsNull), otherwise its error is raised."""
     out = []
     for row in table.rows:
+        if isinstance(row, ErrorRow):              # a row that is an error (#370)
+            if not errors_as_null:
+                raise row.error
+            out.append([None] * len(row))
+            continue
         cells = []
         for cell in row:
             if isinstance(cell, CellError):
@@ -362,6 +367,8 @@ def _format_message(fmt: Any, params: Any) -> Any:
 
 
 def _row_record(table: Table, row: list[Any]) -> Record:
+    if isinstance(row, ErrorRow):                  # a row that is an error (#370): reading it fails
+        raise row.error
     fields = {}
     for name, cell in zip(table.columns, row):
         if isinstance(cell, CellError):
