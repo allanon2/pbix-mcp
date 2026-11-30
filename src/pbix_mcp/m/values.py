@@ -39,13 +39,22 @@ class ErrorRow(list):
         self.error = error
 
 
+class ReadErrorRow(ErrorRow):
+    """A row whose reading itself fails (the enumerator's current row can't be made: a LeftOuter nested join's key
+    cell error, audit J7), as against a row whose value is an error: a consumer catching a row's error
+    (Table.RemoveRowsWithErrors, Table.SelectRowsWithErrors) lets it through."""
+
+
 def row_error(row: Any) -> Optional["MError"]:
     """The error a row is, or None."""
     return row.error if isinstance(row, ErrorRow) else None
 
 
 def keep_row(row: Any, cells: list[Any]) -> list[Any]:
-    """``cells``, a row derived from ``row`` (a projection, an added cell): an error row stays an error row."""
+    """``cells``, a row derived from ``row`` (a projection, an added cell): an error row stays an error row; a row
+    whose read fails (``ReadErrorRow``) fails the step that reads it, as the step reads the enumerator's row."""
+    if isinstance(row, ReadErrorRow):
+        raise row.error
     return ErrorRow(row.error, len(cells)) if isinstance(row, ErrorRow) else cells
 
 

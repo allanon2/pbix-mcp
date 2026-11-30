@@ -54,11 +54,14 @@ def test_row_wise_function_fails():
 
 def test_load_reads_the_row():
     t = evaluate(BAD)
-    with pytest.raises(MError) as e:
-        load_rows(t, [], errors_as_null=False)                # no column read, the row still fails
-    assert e.value.message == EXTRA
+    # The load reads a row only through its cells: TableValueDataReader's indexer reads Current.Value.AsRecord in
+    # each cell's GetValue (Read() is MoveNext alone), and DataReaderPageReader keeps each failure as that cell's
+    # error. With no column there is no GetValue, so the row is never read and loads as an empty row.
+    assert load_rows(t, [], errors_as_null=False) == [[], []]
     assert load_rows(t, [], errors_as_null=True) == [[], []]
     assert load_rows(t, [("Column1", "double")], errors_as_null=True) == [[1.0], [None]]
-    with pytest.raises(MError):
-        force_table(evaluate("Table.SelectColumns(" + BAD + ", {})"), errors_as_null=False)
+    with pytest.raises(MError) as e:
+        load_rows(t, [("Column1", "double")], errors_as_null=False)
+    assert e.value.message == EXTRA
+    assert force_table(evaluate("Table.SelectColumns(" + BAD + ", {})"), errors_as_null=False) == [[], []]
     assert force_table(evaluate("Table.SelectColumns(" + BAD + ", {})"), errors_as_null=True) == [[], []]

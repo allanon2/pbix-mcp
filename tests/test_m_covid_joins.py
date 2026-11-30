@@ -411,7 +411,15 @@ class TestRowsWithErrors:
     def test_select(self):
         assert evaluate(f'Table.RowCount(Table.SelectRowsWithErrors({ERRS}))') == 2
         assert evaluate(f'Table.RowCount(Table.SelectRowsWithErrors({ERRS}, {{"b"}}))') == 1
-        assert evaluate(f'try Table.RowCount(Table.SelectRowsWithErrors({ROW_ERR})) otherwise "e"') == "e"
+
+    def test_select_row_error_selected(self):
+        # TableModule ErrorFilteringEnumerator.MoveNext reads the row (Value.AsRecord) inside its try, so a row that is
+        # itself an error is selected on a direct read; it stays an error row (reading it fails with its error)
+        assert evaluate(f"Table.RowCount(Table.SelectRowsWithErrors({ROW_ERR}))") == 1
+        assert evaluate(f"Table.RowCount(Table.Buffer(Table.SelectRowsWithErrors({ROW_ERR})))") == 1
+        assert evaluate(f"Table.RowCount(Table.SelectRowsWithErrors({ROW_ERR}, {{}}))") == 1
+        assert evaluate(f'(try Table.SelectRowsWithErrors({ROW_ERR}){{0}})[Error][Message]') == \
+            "There were more columns in the result than expected."
 
 
 # --- J9's streamed side, by hand from the prologue ---------------------------------------------------------------------
@@ -694,3 +702,143 @@ def test_distinct_key_only_for_plain_column_criteria():
     assert table_keys(evaluate(f'Table.Distinct({src}, {{"a", Comparer.OrdinalIgnoreCase}})')) == []
     assert table_keys(evaluate(f'Table.Distinct({src}, {{{{each [b], Comparer.Ordinal}}}})')) == []
     assert table_keys(evaluate(f'Table.Distinct({src}, Comparer.Ordinal)')) == []
+
+
+# --- J14's unordered read and re-sort through other steps (review F2) --------------------------------------------------
+# NestedJoinQuery's flat join reads LeftQuery.Unordered() and RightTable.Query.Unordered(), then re-sorts by
+# LeftQuery.SortOrder when known. SortOrder passes through SelectRows (SelectRowsQuery 92), AddColumns
+# (AddColumnsQuery 378) and a projection keeping the sort's columns (ProjectColumnsQuery 138-145); Unordered() strips
+# the sort below each of them (SelectRowsQuery 224, AddColumnsQuery 581, ProjectColumnsQuery 483, SortQuery 254).
+# Orders stepped by hand from J9: table1 unordered {B, A} against {B, X, Y} (LeftOuter) is B, A; re-sorted A, B.
+
+S2 = 'Table.Sort(#table({"k", "x"}, {{"B", 1}, {"A", 2}}), "k")'
+R3 = '#table({"r"}, {{"B"}, {"X"}, {"Y"}})'
+
+
+def flat_k(left: str, right: str = R3, kind: str = "LeftOuter", field: str = "r", column: str = "k") -> list:
+    return col(evaluate(f'Table.ExpandTableColumn(Table.NestedJoin({left}, {{"k"}}, {right}, {{"r"}}, "n", '
+                        f'JoinKind.{kind}), "n", {{"{field}"}})'), column)
+
+
+@pytest.mark.parametrize("left", [
+    f'Table.RemoveColumns({S2}, {{"x"}})',
+    f'Table.SelectColumns({S2}, {{"k"}})',
+    f'Table.AddColumn({S2}, "c", each 1)',
+    f'Table.AddColumn(Table.SelectRows({S2}, each [x] > 0), "c", each 1)',
+    f'Table.SelectRows(Table.AddColumn({S2}, "c", each 1), each [c] = 1)',
+])
+def test_flat_join_resorts_through_steps(left):
+    assert flat_k(left) == ["A", "B"]
+
+
+def test_flat_join_sort_lost_by_projection():
+    # the sort's column dropped: SortOrder unknown (no re-sort), the read still unordered: Inner {B, A} x {A, B} is B, A
+    left = 'Table.RemoveColumns(Table.Sort(#table({"x", "k"}, {{2, "B"}, {1, "A"}}), "x"), {"x"})'
+    assert flat_k(left, '#table({"r"}, {{"A"}, {"B"}})', "Inner") == ["B", "A"]
+
+
+def test_flat_join_renamed_sort_column():
+    left = f'Table.RenameColumns(Table.RenameColumns({S2}, {{"k", "q"}}), {{"q", "k"}})'
+    assert flat_k(left) == ["A", "B"]
+
+
+def test_flat_join_computed_sort_unordered():
+    # a computed sort key is a projection over the sort (hidden columns): unknown order, unordered read
+    left = 'Table.Sort(#table({"k"}, {{"B"}, {"A"}}), each [k] & "")'
+    assert flat_k(left, '#table({"r"}, {{"A"}, {"B"}})', "Inner") == ["B", "A"]
+
+
+@pytest.mark.parametrize("step", ['Table.AddColumn(%s, "c", each 1)', 'Table.RemoveColumns(%s, {"w"})',
+                                  'Table.SelectRows(%s, each true)'])
+def test_flat_join_reads_table2_unordered(step):
+    right = step % 'Table.Sort(#table({"r", "v", "w"}, {{"A", 2, 0}, {"A", 1, 0}}), "v")'
+    assert flat_k('#table({"k"}, {{"A"}})', right, "Inner", "v", "v") == [2, 1]
+
+
+# --- J7: a row's key cells are read when that row is read (review F3) --------------------------------------------------
+# IndexNestedJoinAlgorithm's enumerator reads a table1 row and its key cells in Current, MoveNext reads nothing: a key
+# error fails that row's read only. ErrorFilteringEnumerator takes Current outside its try, so
+# Table.RemoveRowsWithErrors and Table.SelectRowsWithErrors let that failure through.
+
+KEY_ERR = 'Table.NestedJoin(#table({"k", "v"}, {{"A", 1}, {error "x", 2}, {"B", 3}}), {"k"}, #table({"r"}, {{"A"}}), {"r"}, "n")'
+
+
+def test_left_outer_key_error_fails_its_row_only():
+    assert evaluate(f"{KEY_ERR}{{0}}[v]") == 1
+    assert evaluate(f"{KEY_ERR}{{2}}[v]") == 3
+    assert evaluate(f"Table.RowCount({KEY_ERR}{{0}}[n])") == 1
+    assert evaluate(f"Table.RowCount({KEY_ERR}{{2}}[n])") == 0
+    assert evaluate(f"(try {KEY_ERR}{{1}})[Error][Message]") == "x"
+    assert evaluate(f"(try {KEY_ERR}{{1}}[v])[Error][Message]") == "x"
+
+
+def test_left_outer_key_error_not_caught_by_rows_with_errors():
+    for fn in ("Table.RemoveRowsWithErrors", "Table.SelectRowsWithErrors"):
+        assert evaluate(f'(try Table.RowCount({fn}({KEY_ERR})))[Error][Message]') == "x"
+
+
+def test_flat_join_renamed_field_sort_key():
+    # a sort by a field read follows its column through a rename (ProjectColumnsQuery adjusts the selector)
+    left = 'Table.RenameColumns(Table.Sort(#table({"j", "x"}, {{"B", 1}, {"A", 2}}), each [j]), {"j", "k"})'
+    assert flat_k(left) == ["A", "B"]
+
+
+def test_flat_join_sort_key_moved_by_projection():
+    # sorted by "k" (column 1); the projection puts k first and x second: the re-sort is by k, not by column 1
+    left = 'Table.SelectColumns(Table.Sort(#table({"x", "k"}, {{1, "B"}, {2, "A"}}), "k"), {"k", "x"})'
+    assert flat_k(left) == ["A", "B"]
+    assert flat_k(left, column="x") == [2, 1]
+
+
+def test_flat_join_unordered_rebuilds_renamed_steps():
+    # the steps are made again over the unordered input: an added column reading the renamed name still works
+    left = ('Table.AddColumn(Table.RenameColumns(Table.Sort(#table({"j"}, {{"B"}, {"A"}}), "j"), {"j", "k"}), '
+            '"c", each [k] & "!")')
+    assert flat_k(left, column="c") == ["A!", "B!"]
+
+
+# --- J14 through Table.Distinct, Table.TransformColumnTypes and Table.Buffer -------------------------------------------
+# DistinctQuery passes SortOrder (113) and Unordered() (143-145) through. Table.TransformColumnTypes is TableValue's
+# ReplaceColumns (TableValue 1064-1145: AddColumns, ReorderColumns, RemoveColumns, RenameColumns; no query of its own):
+# unordered through it, a sort kept only on columns it doesn't convert. Table.Buffer's TransformedTableValue over a
+# FromRecords table keeps TableValue's SortOrder None and Unordered() = itself: read as buffered, never re-sorted.
+
+def test_flat_join_through_distinct():
+    assert flat_k(f'Table.Distinct(Table.AddColumn({S2}, "c", each 1))') == ["A", "B"]
+
+
+def test_flat_join_through_transform_column_types():
+    assert flat_k(f'Table.TransformColumnTypes({S2}, {{"x", type number}})') == ["A", "B"]
+    # the sort's own column converted: order unknown, read unordered: Inner {B, A} x {A, B} is B, A
+    left = 'Table.TransformColumnTypes(Table.Sort(#table({"x", "k"}, {{2, "B"}, {1, "A"}}), "x"), {"x", type text})'
+    assert flat_k(left, '#table({"r"}, {{"A"}, {"B"}})', "Inner") == ["B", "A"]
+
+
+def test_flat_join_buffer_stops_both():
+    # read in its buffered (sorted) order {A, B} against {B, X, Y}: B, then A last; no re-sort
+    assert flat_k(f'Table.Buffer({S2})') == ["B", "A"]
+
+
+@pytest.mark.parametrize("step", ['Table.Distinct(Table.AddColumn(%s, "c", each 1))',
+                                  'Table.TransformColumnTypes(%s, {"w", type text})'])
+def test_flat_join_reads_table2_unordered_through(step):
+    right = step % 'Table.Sort(#table({"r", "v", "w"}, {{"A", 2, 0}, {"A", 1, 0}}), "v")'
+    assert flat_k('#table({"k"}, {{"A"}})', right, "Inner", "v", "v") == [2, 1]
+
+
+def test_load_reads_a_key_error_row_as_cell_errors():
+    # TableValueDataReader reads the row (Current) in each cell's GetValue; DataReaderPageReader keeps each failure as
+    # a cell error: null with errors as null, else the error
+    from pbix_mcp.m.load import load_rows
+    t = evaluate(KEY_ERR)
+    assert load_rows(t, [("v", "double")], errors_as_null=True) == [[1.0], [None], [3.0]]
+    with pytest.raises(MError) as e:
+        load_rows(t, [("v", "double")], errors_as_null=False)
+    assert e.value.message == "x"
+
+
+def test_flat_join_steps_made_again_over_the_unordered_read():
+    # the unordered read is the same steps without the sort: duplicates still removed, values still converted
+    dup = 'Table.Sort(#table({"k"}, {{"B"}, {"A"}, {"B"}}), "k")'
+    assert flat_k(f'Table.Distinct(Table.AddColumn({dup}, "c", each 1))') == ["A", "B"]
+    assert flat_k(f'Table.TransformColumnTypes({S2}, {{"x", type text}})', column="x") == ["2", "1"]

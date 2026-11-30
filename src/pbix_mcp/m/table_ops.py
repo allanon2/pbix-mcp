@@ -30,7 +30,7 @@ its kind, not its M source.
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from . import ast
 from .tables import _need_table, row_record
@@ -210,6 +210,64 @@ def carry_keys(out: Table, src: Table, mapping: Optional[list[Optional[int]]] = 
         return out_keys
     out.table_keys = keys                          # type: ignore[attr-defined]
     return out
+
+
+def derived(out: Table, src: Table, rebuild: Callable[[Table], Table], colmap: list[Optional[int]]) -> Table:
+    """Mark ``out`` as a row-wise step over ``src`` (a filter, an added column, a projection) that Power Query's
+    Unordered() passes through: ``rebuild`` makes the same step over another input, ``colmap`` maps each of ``src``'s
+    columns to ``out``'s (None when dropped)."""
+    out.derived_from = (src, rebuild, colmap)      # type: ignore[attr-defined]
+    return out
+
+
+def unordered(t: Table) -> Table:
+    """Query.Unordered(): every sort below a chain of row-wise steps stripped (SortQuery 254-260; SelectRowsQuery
+    224, AddColumnsQuery 581, ProjectColumnsQuery 483 pass it down), the steps made again over what is left."""
+    if isinstance(t, SortedTable):
+        return unordered(t.source)
+    step = getattr(t, "derived_from", None)
+    if step is None:
+        return t
+    src, rebuild, _ = step
+    u = unordered(src)
+    return t if u is src else rebuild(u)
+
+
+def sort_order(t: Table) -> Optional[tuple[Any, list[tuple[Any, bool]]]]:
+    """Query.SortOrder as (criteria, order) over ``t``'s columns, or None when unknown: a plain sort's own; through a
+    filter or an added column its input's (SelectRowsQuery 92, AddColumnsQuery 378); through a projection its input's
+    when every key is still there (ProjectColumnsQuery 138-145: a column key moves with its column, a function key
+    survives only when every column keeps its name). A sort by computed keys sits under a projection of its hidden
+    columns: unknown."""
+    if isinstance(t, SortedTable):
+        return None if t.projected else (t.criteria, t.order)
+    step = getattr(t, "derived_from", None)
+    if step is None:
+        return None
+    src, _, colmap = step
+    inner = sort_order(src)
+    if inner is None:
+        return None
+    criteria, order = inner
+    same_names = all(j is not None and t.columns[j] == c for j, c in zip(colmap, src.columns))
+    out: list[tuple[Any, bool]] = []
+    for key, ascending in order:
+        if isinstance(key, int):
+            if colmap[key] is None:
+                return None
+            out.append((colmap[key], ascending))
+        elif same_names:
+            out.append((key, ascending))
+        elif _key_kind(key, src.columns) == "column":     # a field read moves with its column
+            j = colmap[src.columns.index(key.node.body.name)]
+            if j is None:
+                return None
+            out.append((j, ascending))
+        elif _key_kind(key, src.columns) == "constant":
+            out.append((key, ascending))
+        else:
+            return None
+    return criteria, out
 
 
 def below_sorts(t: Table) -> Table:
@@ -489,7 +547,8 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
     out = LazyTable(lambda: _distinct_rows(t, chosen), lambda: t.columns, lambda: t.types)
     out.table_keys = lambda: table_keys(t) or _distinct_key(t, chosen)   # type: ignore[attr-defined]
-    return out
+    # DistinctQuery passes SortOrder and Unordered() through (J14)
+    return derived(out, t, lambda u: _distinct(u, criteria), list(range(len(t.columns))))
 
 
 def _distinct_key(t: Table, chosen: list[tuple]) -> list[tuple[list[int], bool]]:
@@ -688,7 +747,7 @@ def _select_rows(table: Any, condition: Any) -> Table:
         return moved
     out = LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
     out.keys_from = t                              # type: ignore[attr-defined]
-    return out
+    return derived(out, t, lambda u: _select_rows(u, condition), list(range(len(t.columns))))
 
 
 # --- Table.Group ------------------------------------------------------------------------------------------------------
