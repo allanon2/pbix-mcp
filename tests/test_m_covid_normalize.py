@@ -236,3 +236,25 @@ def test_mn13_temporal_list_contains(datetime_from):
 def test_mn13_temporal_the_conversion_must_match_the_constant_kind():
     out = n("let d = (x) as date => x in each Date.From(d(List.First([v]))) = #datetime(2024, 1, 1, 12, 0, 0)")
     assert out.endswith("= <datetime.datetime(2024, 1, 1, 12, 0)>)") and "<Date.From>(" in out
+
+
+def test_mn9_a_right_constant_folds_only_a_left_typed_logical_or_null():
+    # ConstantFoldingVisitor.VisitBinary: with the constant on the right, TryFoldLogical runs only when
+    # IsLogicalOrNull(left) (typeflow); List.First is declared any, so nothing folds.
+    assert n("each List.First([v]) and false") == "(_) => (<List.First>(_[v]) and <False>)"
+    assert n("each List.First([v]) or true") == "(_) => (<List.First>(_[v]) or <True>)"
+    # OperatorTypeflowModels: any > number is nullable logical; List.Contains is declared logical
+    assert n("each List.First([v]) > 1 and false") == "(_) => <False>"
+    assert n("each List.Contains([v], 1) or true") == "(_) => <True>"
+    # and/or of an any and a logical is nullable logical; an if of two logicals is logical (TypeAlgebra.Union)
+    assert n("each (List.First([v]) and ([v] = 1)) and false") == "(_) => <False>"
+    # a constant on the left folds whatever the right (no typeflow check)
+    assert n("each false and List.First([v])") == "(_) => <False>"
+    assert n("each true or List.First([v])") == "(_) => <True>"
+
+
+def test_mn9_an_if_is_typed_by_the_union_of_its_branches():
+    # TypeflowVisitor.VisitIf: TypeAlgebra.Union(true case, false case)
+    assert n("each (if [v] = 1 then [v] > 3 else [v] > 2) and false") == "(_) => <False>"
+    assert n("each (if [v] = 1 then null else [v] > 2) and false") == "(_) => <False>"
+    assert n("each (if [v] = 1 then List.First([v]) else true) and false") != "(_) => <False>"

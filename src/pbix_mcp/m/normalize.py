@@ -217,6 +217,54 @@ def _type_kind(node: ast.Node) -> Optional[str]:
     return None
 
 
+_ORDERED_FLOW = ("time", "date", "datetime", "datetimezone", "duration", "number", "text")
+
+
+def _flow_kind(node: ast.Node) -> str:
+    """The type kind Power Query's typeflow gives an expression, as far as MN9's IsLogicalOrNull reads it: a
+    constant's kind; a constant function's declared return kind; comparisons, =, <>, is, and/or and if by the
+    operator models (OperatorTypeflowModels.Binary, TypeAlgebra.Union for if); "any" for anything else (a field
+    of the group, a parameter: typed as the group's table, never logical). "none" where the models give no type."""
+    if isinstance(node, Const):
+        return _kind(node.value) or "any"
+    if isinstance(node, ast.Invoke) and _is_const(node.function) and isinstance(node.function.value, Function):
+        fn = node.function.value
+        declared = fn.returns
+        if declared is None and fn.node is None:
+            from .covid_lists import DECLARED_RETURNS
+            declared = DECLARED_RETURNS.get(fn.name)
+        return declared.kind if declared is not None else "any"
+    if isinstance(node, ast.If):
+        a, b = _flow_kind(node.then), _flow_kind(node.otherwise)
+        if a == b:
+            return a
+        return b if a == "null" else a if b == "null" else "any"
+    if not isinstance(node, ast.Binary):
+        return "any"
+    op = node.op
+    if op in ("=", "<>", "is"):
+        return "logical"
+    k1, k2 = _flow_kind(node.left), _flow_kind(node.right)
+    if op in ("<", ">", "<=", ">="):
+        if "null" in (k1, k2):
+            return "null"
+        if k2 in _ORDERED_FLOW and k1 in (k2, "any") or k2 == "any" and k1 in ("any",) + _ORDERED_FLOW:
+            return "logical"
+        return "none"
+    if op in ("and", "or"):
+        if k2 == "null" and k1 == "null":
+            return "null"
+        if k2 in ("logical", "any", "null") and k1 in ("logical", "any", "null"):
+            return "logical"
+        return "none"
+    return "any"
+
+
+def _logical_or_null(node: ast.Node) -> bool:
+    """ConstantFoldingVisitor.IsLogicalOrNull: typeflow types the expression logical or null (MN9)."""
+    return _flow_kind(node) in ("logical", "null")
+
+
 def _convert(kind: str, value: Any) -> Any:
     """``kind``'s conversion function on a temporal constant, as the fold calls it: Date.From's; DateTime.From only on a
     date (midnight); any other pairing None (not read)."""
@@ -318,9 +366,9 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
         folded = _fold_temporal(op, left, right.value)                            # MN13 temporal
         if folded is not None:
             return folded
-        if op == "and" and right.value is False:                                  # MN9
+        if op == "and" and right.value is False and _logical_or_null(left):       # MN9: left typed logical/null
             return Const(False)
-        if op == "or" and right.value is True:
+        if op == "or" and right.value is True and _logical_or_null(left):
             return Const(True)
     elif _is_const(left):
         if op == "??":                                                            # MN8

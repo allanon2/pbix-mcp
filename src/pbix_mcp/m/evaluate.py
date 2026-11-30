@@ -316,14 +316,15 @@ class _Evaluator:
     def _Binary(self, n: ast.Binary, scope: _Scope) -> Any:
         op = n.op
         if op in ("and", "or"):
+            from .dates import cast_error
             left = self.eval(n.left, scope)
             if left is not None and not isinstance(left, bool):
-                raise MError("Expression.Error", f"The operator {op} needs logical values.")
+                raise cast_error(left, "Logical")                 # BinaryOperator.AsNullableBool
             if op == "and" and left is False or op == "or" and left is True:
                 return left
             right = self.eval(n.right, scope)  # type: ignore[arg-type]
             if right is not None and not isinstance(right, bool):
-                raise MError("Expression.Error", f"The operator {op} needs logical values.")
+                raise cast_error(right, "Logical")
             if left is None:
                 return None if right is None or right is (op == "and") else right
             return right
@@ -514,6 +515,33 @@ _ORDERED = ("number", "text", "date", "datetime", "datetimezone", "time", "durat
 _ARITHMETIC = ("null", "number", "date", "datetime", "datetimezone", "time", "duration")
 
 
+_STRUCTURES = ("list", "record", "table", "function", "type")
+
+
+def _mismatch(op: str, left: Any, right: Any) -> MError:
+    """ValueException.BinaryOperatorTypeMismatch: the operator and both kinds, detail [Operator, Left, Right]; + of
+    two lists, records or tables suggests &."""
+    from .dates import _KIND_NAME
+    kl, kr = kind_of(left), kind_of(right)
+    text = f"We cannot apply operator {op} to types {_KIND_NAME[kl]} and {_KIND_NAME[kr]}."
+    if op == "+" and kl == kr and kl in ("list", "record", "table"):
+        text = text[:-1] + " - consider using operator &."
+    return MError("Expression.Error", text, Record.of({"Operator": op, "Left": left, "Right": right}))
+
+
+def _compare_mismatch(op: str, left: Any, right: Any) -> MError:
+    """Which comparison fails, and how Power Query names it: a structure on the left raises its own operator
+    (StructureValue.NullableX); null on the left asks the right with the operands swapped (NullValue); a primitive
+    on the left asks the right to compare with it (PrimitiveValue: x > y is y.LessThan(x)), and the strict
+    comparer names the kinds' mismatch as < from the right (_ValueComparer.CompareKinds, StructureValue.CompareTo)."""
+    swapped = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}[op]
+    if kind_of(left) in _STRUCTURES:
+        return _mismatch(op, left, right)
+    if left is None:
+        return _mismatch(swapped, right, None)
+    return _mismatch("<", right, left)
+
+
 def _binary(op: str, left: Any, right: Any) -> Any:
     if op == "=":
         return _equal(left, right)
@@ -522,7 +550,7 @@ def _binary(op: str, left: Any, right: Any) -> Any:
     kl, kr = kind_of(left), kind_of(right)
     if op in ("<", ">", "<=", ">="):
         if not (kl in _ORDERED + ("null",) and kr in _ORDERED + ("null",)) or "null" not in (kl, kr) and kl != kr:
-            raise MError("Expression.Error", f"The operator {op} can't compare {kl} and {kr} values.")
+            raise _compare_mismatch(op, left, right)
         if left is None or right is None:
             return None
         return {"<": left < right, ">": left > right, "<=": left <= right, ">=": left >= right}[op]
@@ -530,7 +558,7 @@ def _binary(op: str, left: Any, right: Any) -> Any:
         other = kr if left is None else kl
         allowed = ("null", "text", "date", "time") if op == "&" else _ARITHMETIC
         if other not in allowed:
-            raise MError("Expression.Error", f"The operator {op} can't be applied to {kl} and {kr} values.")
+            raise _mismatch(op, right, left) if left is None else _mismatch(op, left, right)   # null op x is x op null
         return None
     if op == "&":
         if kl == kr == "text":
@@ -541,7 +569,7 @@ def _binary(op: str, left: Any, right: Any) -> Any:
             return Record({**left.fields, **right.fields})
         if kl == "date" and kr == "time":
             return dt.datetime.combine(left, right)
-        raise MError("Expression.Error", f"The operator & can't be applied to {kl} and {kr} values.")
+        raise _mismatch("&", left, right)
     if kl == kr == "number":
         if op in ("+", "-", "*"):                      # N7: the doubles' result; a decimal operand gives its double
             r = left + right if op == "+" else left - right if op == "-" else left * right
@@ -565,7 +593,7 @@ def _binary(op: str, left: Any, right: Any) -> Any:
         from .dates import _KIND_NAME
         raise MError("Expression.Error", f"We cannot apply operator - to types Date and {_KIND_NAME[kr]}.",
                      Record.of({"Operator": "-", "Left": left, "Right": right}))
-    raise MError("Expression.Error", f"The operator {op} can't be applied to {kl} and {kr} values.")
+    raise _mismatch(op, left, right)
 
 
 _TICKS_MAX = 2 ** 63 - 1                          # .NET TimeSpan's range, in 100 ns ticks

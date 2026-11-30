@@ -166,14 +166,14 @@ class TestListSelect:
 
     def test_m19_reading_past_the_kept_items_meets_the_failure(self):
         assert err('List.Select({1, "x", 3}, each _ > 1){5}?').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert err('List.Select({"x"}, each _ > 1){0}?').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert evaluate("List.Select({1, 2}, each _ > 1){5}?") is None
         assert err('List.Select({"x"}, each _ > 1) = {}').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert err('{} = List.Select({"x"}, each _ > 1)').message == \
-            "The operator > can't compare text and number values."
+            "We cannot apply operator < to types Number and Text."
         assert evaluate("List.Select({1, 2}, each _ > 1) = {2}") is True
 
     def test_m19_each_read_runs_the_predicate_again(self, monkeypatch):
@@ -320,7 +320,7 @@ class TestTransformColumns:
         expr = 'Table.TransformColumns(#table({"a", "b"}, {{1, 5}, {"x", 6}}), {"a", each _ + 1})'
         assert force_table(evaluate(expr), errors_as_null=True) == [[2, 5], [None, 6]]
         assert evaluate(f"Table.RowCount({expr})") == 2
-        assert err(expr).message == "The operator + can't be applied to text and number values."
+        assert err(expr).message == "We cannot apply operator + to types Text and Number."
         assert evaluate(f"{expr}{{1}}[b]") == 6
 
     def test_m35_an_error_cell_stays_its_error(self):
@@ -445,3 +445,42 @@ class TestItemAccess:
     def test_a_table_still_reads_rows(self):
         assert evaluate('#table({"a"}, {{1}, {2}}){1}[a]') == 2
         assert evaluate('#table({"a"}, {{1}}){5}?') is None
+
+
+class TestOperatorMismatch:
+    """ValueException.BinaryOperatorTypeMismatch: "We cannot apply operator {0} to types {1} and {2}.", detail
+    [Operator, Left, Right]; which operator and operand order each path names, from Desktop's value classes."""
+
+    def mismatch(self, expr):
+        e = err(expr)
+        d = e.detail
+        return e.message, (d["Operator"], d["Left"], d["Right"])
+
+    def test_a_primitive_on_the_left_is_compared_from_the_right_as_less_than(self):
+        # PrimitiveValue.NullableGreaterThan(v) = v.LessThan(this); CompareKinds(v, this) throws "<"
+        assert self.mismatch('"x" > 1') == ("We cannot apply operator < to types Number and Text.", ("<", 1, "x"))
+        assert self.mismatch('1 <= "x"') == ("We cannot apply operator < to types Text and Number.", ("<", "x", 1))
+        assert self.mismatch('1 < {1}')[0] == "We cannot apply operator < to types List and Number."
+
+    def test_a_structure_on_the_left_names_its_own_operator(self):
+        assert self.mismatch('{1} >= null')[0] == "We cannot apply operator >= to types List and Null."
+        assert self.mismatch('[a=1] < 1')[0] == "We cannot apply operator < to types Record and Number."
+
+    def test_null_on_the_left_asks_the_right_swapped(self):
+        # NullValue.NullableGreaterThan(v) = v.NullableLessThan(null); a structure throws its own operator
+        assert self.mismatch('null > {1}') == ("We cannot apply operator < to types List and Null.", ("<", [1], None))
+
+    def test_arithmetic_and_concatenation_as_written(self):
+        assert self.mismatch('"x" + 1') == ("We cannot apply operator + to types Text and Number.", ("+", "x", 1))
+        assert self.mismatch('1 & "x"') == ("We cannot apply operator & to types Number and Text.", ("&", 1, "x"))
+        # NullValue.Add(v) = v.Add(null): the right operand is named first
+        assert self.mismatch('null + "x"') == ("We cannot apply operator + to types Text and Null.", ("+", "x", None))
+        assert err("{1} + {2}").message == \
+            "We cannot apply operator + to types List and List - consider using operator &."
+
+    def test_and_or_cast_a_non_logical(self):
+        # BinaryOperator.AsNullableBool and LogicalAnd/LogicalOr: CastTypeMismatch to Logical
+        assert err("1 and true").message == "We cannot convert the value 1 to type Logical."
+        assert err("true and 1").message == "We cannot convert the value 1 to type Logical."
+        assert err('null or "a"').message == 'We cannot convert the value "a" to type Logical.'
+        assert evaluate("false and 1") is False

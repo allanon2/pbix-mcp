@@ -183,3 +183,12 @@ def test_mn13_temporal_fold_drops_the_group_reference(monkeypatch):
     expr = ('let d = (x) as date => x in Table.Group(#table({"k","v"}, {{1, error "e"}}), {"k"}, '
             '{{"x", each DateTime.From(d(List.First([v]))) = #datetime(2024, 1, 1, 12, 0, 0)}})')
     assert evaluate(expr).rows[0][1] is False
+
+
+def test_mn9_an_untyped_left_and_false_is_evaluated_not_folded():
+    # MN9 needs the left typed logical or null; List.First([v]) is any, so the extractor computes 1 and false,
+    # and BinaryOperator.LogicalAnd casts 1 to logical (CastTypeMismatch)
+    assert message(one("each List.First([v]) and false")) == "We cannot convert the value 1 to type Logical."
+    assert message(one("each List.First([v]) or true")) == "We cannot convert the value 1 to type Logical."
+    assert message(one('each List.First([v]) and false', rows='{{1, error "e"}}')) == "e"
+    assert one("each List.First([v]) = 1 and false") is False
