@@ -500,9 +500,10 @@ def _text_from(evaluator: Any) -> Function:
     return Function("Text.From", call, 1, 2)
 
 
-def _pad_start(text: Any, count: Any, character: Any = None) -> Optional[str]:
-    """Pads on the left to ``count`` characters (Unicode characters, not UTF-16 units); the padding character must be
-    one character even when the text is long enough."""
+def _pad_start(text: Any, count: Any, character: Any = None, runes: bool = False) -> Optional[str]:
+    """Pads on the left to ``count`` UTF-16 units (an emoji is two, audit K2); the padding character must be one
+    unit even when the text is long enough."""
+    from .text import units
     if text is not None and not isinstance(text, str):
         raise cast_error(text, "Text")
     if count is None or kind_of(count) != "number":
@@ -514,12 +515,19 @@ def _pad_start(text: Any, count: Any, character: Any = None) -> Optional[str]:
     n = _int32(count)
     if n < 0:
         raise MError("Expression.Error", "The 'count' argument is out of range.", count)
+    if runes:                   # rune mode (K2): count every rune; no padding needed returns before the character
+        from .text import check_runes, one_rune
+        check_runes(text, len(text))
+        if len(text) >= n:
+            return text
+        return (" " if character is None else one_rune(character)) * (n - len(text)) + text
     pad = " " if character is None else character
-    if len(pad) != 1:          # checked even when nothing is padded (a Desktop refresh, #105's probe)
+    if len(units(pad)) != 1:          # checked even when nothing is padded (a Desktop refresh, #105's probe)
         raise _error("The value isn't a single-character string.")
-    if len(text) >= n:
+    size = len(units(text))
+    if size >= n:
         return text
-    return pad * (n - len(text)) + text
+    return pad * (n - size) + text
 
 
 DATES: dict[str, Any] = {
@@ -540,7 +548,8 @@ DATES: dict[str, Any] = {
     "DateTime.FixedLocalNow": lambda ev: Function("DateTime.FixedLocalNow", ev.fixed_local_now, 0, 0),
     "List.Dates": Function("List.Dates", _list_dates, 3, 3),
     "Text.From": _text_from,
-    "Text.PadStart": Function("Text.PadStart", _pad_start, 2, 3),
+    "Text.PadStart": lambda ev: Function("Text.PadStart", lambda t, n, c=None: _pad_start(
+        t, n, c, bool(getattr(ev, "count_runes", False))), 2, 3),
     "Int8.Type": INT8_TYPE,
     **{f"Day.{name}": i for i, name in enumerate(DAYS)},
 }

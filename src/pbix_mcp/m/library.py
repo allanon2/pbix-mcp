@@ -758,6 +758,7 @@ from .joins import JOINS; TABLES.update(JOINS)  # noqa: E402,E702  (tier 2: Tabl
 LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
 LIBRARY.update(COVID_LISTS)
+from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.Combine … Comparer.*)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

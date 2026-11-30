@@ -1,0 +1,65 @@
+id	culture	opt	source	value	expected	ours	cause
+588	-	None	a<0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+589	-	IgnoreCase	a<0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+590	en-US	None	a<0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+591	en-US	IgnoreCase	a<0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f9363	en-AU	IgnoreCase	<03f2><0369>	<03f9><0369>	True	False	Windows 10 reweighs: U+03F2 = U+03F9
+f10387	en-AU	IgnoreCase	<0357><0315><0390><00e6>	<0357><0315><0399><0308><0301><00c6>	True	False	Windows 10 reweighs: U+0390 = U+0399 U+0308 U+0301
+f10435	-	IgnoreCase	<035e><0186><200b>S	<035e><0254><200b>s	True	False	Windows 10 reweighs: U+0186 = U+0254
+f11061	en-AU	IgnoreCase	<205b><0195><051b><0148>	<205b><01f6><051a><0147>	True	False	2008 table leaves unweighted: U+051A U+051B
+f312	-	None	<0349><2460><0171><ff41><206a><0330><30fc>	<ff41><206a>	-1	3	2008 table leaves unweighted: U+206A
+f313	-	IgnoreCase	<0349><2460><0171><ff41><206a><0330><30fc>	<ff41><206a>	-1	3	2008 table leaves unweighted: U+206A
+f812	-	None	S<ff71><201f>[<0478><2048>	<0522>	-1	0	2008 table leaves unweighted: U+0522
+f813	-	IgnoreCase	S<ff71><201f>[<0478><2048>	<0522>	-1	0	2008 table leaves unweighted: U+0522
+f1166	-	None	<03cf><ff22><0308><feff>	<03cf><ff22><0308>	0	1	2008 table leaves unweighted: U+03CF
+f1167	-	IgnoreCase	<03cf><ff22><0308><feff>	<03cf><ff22><0308>	0	1	2008 table leaves unweighted: U+03CF
+f2074	-	None	<0308><ff21><0360><010b><ffcc><00ad><ffd9>	<0376>	-1	0	2008 table leaves unweighted: U+0376 U+FFD9
+f2075	-	IgnoreCase	<0308><ff21><0360><010b><ffcc><00ad><ffd9>	<0376>	-1	0	2008 table leaves unweighted: U+0376 U+FFD9
+f2196	en-AU	None	<2008><001f><0130><01cd><feff><0526><01c5>	<feff><0526><01c5>	5	6	2008 table leaves unweighted: U+0526
+f2197	en-AU	IgnoreCase	<2008><001f><0130><01cd><feff><0526><01c5>	<feff><0526><01c5>	5	6	2008 table leaves unweighted: U+0526
+f2246	-	None	<ff15><051b><00ad><30c2><03c3>	<051b>	1	0	2008 table leaves unweighted: U+051B
+f2247	-	IgnoreCase	<ff15><051b><00ad><30c2><03c3>	<051b>	1	0	2008 table leaves unweighted: U+051B
+f3128	en-AU	None	a<0522><2050><fb01><0133><2047><3042>	<0522>	1	0	2008 table leaves unweighted: U+0522
+f3129	en-AU	IgnoreCase	a<0522><2050><fb01><0133><2047><3042>	<0522>	1	0	2008 table leaves unweighted: U+0522
+f4402	en-US	None	<00d8><3040><032d>	<00d8><3040>	-1	0	2008 table leaves unweighted: U+3040
+f4403	en-US	IgnoreCase	<00d8><3040><032d>	<00d8><3040>	-1	0	2008 table leaves unweighted: U+3040
+f4644	en-US	None	<3058><30b7><2059><2460><03a3><0520><ff71>	<0520><ff71>	5	6	2008 table leaves unweighted: U+0520
+f4645	en-US	IgnoreCase	<3058><30b7><2059><2460><03a3><0520><ff71>	<0520><ff71>	5	6	2008 table leaves unweighted: U+0520
+f4812	en-AU	None	<0384><0301><2063><03cf><ff3c>	<03cf><ff3c>	3	4	2008 table leaves unweighted: U+03CF U+2063
+f4813	en-AU	IgnoreCase	<0384><0301><2063><03cf><ff3c>	<03cf><ff3c>	3	4	2008 table leaves unweighted: U+03CF U+2063
+f5434	en-AU	None	<2011><0020><0515><ff53>	<0515><ff53>	2	3	2008 table leaves unweighted: U+0515
+f5435	en-AU	IgnoreCase	<2011><0020><0515><ff53>	<0515><ff53>	2	3	2008 table leaves unweighted: U+0515
+f5628	-	None	s<04da><0527><1e9e><04e5>	<0527>	2	0	2008 table leaves unweighted: U+0527
+f5629	-	IgnoreCase	s<04da><0527><1e9e><04e5>	<0527>	2	0	2008 table leaves unweighted: U+0527
+f6162	-	None	<ff53><0130><01a7><0381><30e9><0443>	<0373>	-1	0	2008 table leaves unweighted: U+0373 U+0381
+f6163	-	IgnoreCase	<ff53><0130><01a7><0381><30e9><0443>	<0373>	-1	0	2008 table leaves unweighted: U+0373 U+0381
+f7068	en-US	None	<ff33><0376><03c3><01ab><0130><01c6><206c>	<0376>	1	0	2008 table leaves unweighted: U+0376 U+206C
+f7069	en-US	IgnoreCase	<ff33><0376><03c3><01ab><0130><01c6><206c>	<0376>	1	0	2008 table leaves unweighted: U+0376 U+206C
+f8114	en-US	None	<001a><0519><ffec><035c>	<0519>	1	0	2008 table leaves unweighted: U+0519
+f8115	en-US	IgnoreCase	<001a><0519><ffec><035c>	<0519>	1	0	2008 table leaves unweighted: U+0519
+f0	-	None	a<0000>b	a<200d>	-1	0	NUL after a value ending in an ignorable
+f1	-	IgnoreCase	a<0000>b	a<200d>	-1	0	NUL after a value ending in an ignorable
+f2	en-AU	None	a<0000>b	a<200d>	-1	0	NUL after a value ending in an ignorable
+f3	en-AU	IgnoreCase	a<0000>b	a<200d>	-1	0	NUL after a value ending in an ignorable
+f6	-	None	a<0000>	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f7	-	IgnoreCase	a<0000>	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f8	en-AU	None	a<0000>	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f9	en-AU	IgnoreCase	a<0000>	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f18	-	None	ab<0000>	b<00ad>	-1	1	NUL after a value ending in an ignorable
+f19	-	IgnoreCase	ab<0000>	b<00ad>	-1	1	NUL after a value ending in an ignorable
+f20	en-AU	None	ab<0000>	b<00ad>	-1	1	NUL after a value ending in an ignorable
+f21	en-AU	IgnoreCase	ab<0000>	b<00ad>	-1	1	NUL after a value ending in an ignorable
+f36	-	None	a<0000><0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f37	-	IgnoreCase	a<0000><0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f38	en-AU	None	a<0000><0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f39	en-AU	IgnoreCase	a<0000><0000>b	a<00ad>	-1	0	NUL after a value ending in an ignorable
+f48	-	None	a<0000>b	a<00ad><00ad>	-1	0	NUL after a value ending in an ignorable
+f49	-	IgnoreCase	a<0000>b	a<00ad><00ad>	-1	0	NUL after a value ending in an ignorable
+f50	en-AU	None	a<0000>b	a<00ad><00ad>	-1	0	NUL after a value ending in an ignorable
+f51	en-AU	IgnoreCase	a<0000>b	a<00ad><00ad>	-1	0	NUL after a value ending in an ignorable
+x434	-	None	<1160><1161>	<1161>	0	1	Windows 10 reweighs: U+1160 = U+1161
+x435	-	IgnoreCase	<1160><1161>	<1161>	0	1	Windows 10 reweighs: U+1160 = U+1161
+x436	-	None	<1160>	<1161>	0	-1	Windows 10 reweighs: U+1160 = U+1161
+x437	-	IgnoreCase	<1160>	<1161>	0	-1	Windows 10 reweighs: U+1160 = U+1161
+x432	-	None	<1160>	<1161>	True	False	Windows 10 reweighs: U+1160 = U+1161
+x433	-	IgnoreCase	<1160>	<1161>	True	False	Windows 10 reweighs: U+1160 = U+1161

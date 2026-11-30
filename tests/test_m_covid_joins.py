@@ -682,3 +682,15 @@ def test_expansion_of_another_column_of_the_projection_is_generic():
     inner = nj(["A", "Z"], ["A"], "LeftOuter")
     t = evaluate(f'Table.ExpandTableColumn(Table.AddColumn({inner}, "x", each #table({{"q"}}, {{{{1}}}})), "x", {{"q"}})')
     assert t.columns == ["k", "n", "q"] and col(t, "k") == ["A", "Z"] and col(t, "q") == [1, 1]
+
+
+def test_distinct_key_only_for_plain_column_criteria():
+    # J26 with comparers (DistinctQuery.TableKeys / TableDistinct.TryGetColumns): a key only when every criterion is
+    # a column access with no comparer.
+    from pbix_mcp.m.table_ops import table_keys
+    src = '#table({"a", "b"}, {{"x", 1}, {"X", 2}})'
+    assert table_keys(evaluate(f'Table.Distinct({src}, "a")')) == [([0], True)]
+    assert table_keys(evaluate(f'Table.Distinct({src}, {{"b", "a", "b"}})')) == [([1, 0], True)]
+    assert table_keys(evaluate(f'Table.Distinct({src}, {{"a", Comparer.OrdinalIgnoreCase}})')) == []
+    assert table_keys(evaluate(f'Table.Distinct({src}, {{{{each [b], Comparer.Ordinal}}}})')) == []
+    assert table_keys(evaluate(f'Table.Distinct({src}, Comparer.Ordinal)')) == []
