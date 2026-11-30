@@ -477,7 +477,9 @@ def _row_count(table: Any) -> int:
     t = _need_table(table, "Table.RowCount")
     while isinstance(t, SortedTable):
         t = t.source
-    return len(t.rows)
+    unread = getattr(t, "row_count_unread", None)  # a count known without reading a row (a LeftOuter nested join)
+    count = unread() if unread is not None else None
+    return len(t.rows) if count is None else count
 
 
 def _column_names(table: Any) -> list[str]:

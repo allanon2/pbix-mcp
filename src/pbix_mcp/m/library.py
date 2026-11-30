@@ -581,6 +581,7 @@ from .tables import TABLES  # noqa: E402
 from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buffer, index, count, expand)
 
 TABLES = {**TABLES, **TABLE_OPS}
+from .joins import JOINS; TABLES.update(JOINS)  # noqa: E402,E702  (tier 2: Table.NestedJoin, Table.Join, ExpandTableColumn)
 
 LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
