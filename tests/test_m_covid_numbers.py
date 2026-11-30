@@ -101,3 +101,23 @@ class TestDecimalPrecision:
     def test_n10_precision_decimal_adds_the_decimals(self):
         assert evaluate("Text.From(List.Sum({9007199254740993, 1}, Precision.Decimal))") == "9007199254740994"
         assert evaluate("Text.From(List.Sum({9007199254740993, 1}))") == "9007199254740992"
+
+    def test_n10_a_fractional_sum_keeps_the_decimal_and_its_scale(self):
+        # DecimalPrecision.Add is New(x.AsDecimal + y.AsDecimal): a Decimal, written with "G" (every digit of its
+        # scale). A double's ToDecimal is exact when whole within a long, else .NET Framework's (decimal)double:
+        # 15 significant digits, trailing zeros dropped, never an exponent (measured on the NUC, CLR 4.0.30319,
+        # 2026-12-01: (decimal)1.5 + (decimal)1.5 = "3.0", 1.25 + 1.75 = "3.00", (decimal)1e20 =
+        # "100000000000000000000", (decimal)1.5e-20 = "0.000000000000000000015", (decimal)123.456789012345678 =
+        # "123.456789012346")
+        def text(items: str) -> str:
+            return evaluate(f"Text.From(List.Sum({{{items}}}, Precision.Decimal))")
+        assert text("1.5, 1.5") == "3.0"
+        assert text("1.25, 1.75") == "3.00"
+        assert text("0.1, 1e15") == "1000000000000000.1"
+        assert text("1e20, 0.5") == "100000000000000000000.5"
+        assert text("1.5e-20, 0") == "0.000000000000000000015"
+        assert text("123.456789012345678 + 0, 1") == "124.456789012346"    # a double: 15 digits
+        assert text("123.456789012345678, 1") == "124.456789012345678"     # a literal's decimal (N4) kept
+        assert text("1, 2") == "3"
+        assert isinstance(evaluate("List.Sum({1.5, 1.5}, Precision.Decimal)"), DoubleDecimal)
+        assert evaluate("List.Sum({1.5, 1.5}, Precision.Decimal)") == 3.0

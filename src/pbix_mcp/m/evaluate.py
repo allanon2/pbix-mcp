@@ -199,6 +199,8 @@ class _Evaluator:
         return n.value
 
     def _Identifier(self, n: ast.Identifier, scope: _Scope) -> Any:
+        if n.predefined and n.name in ("#shared", "#sections"):     # their own expressions in Desktop
+            raise MError("Expression.Error", f"{n.name} isn't supported yet.")
         return self.lookup(n.name, _Scope({}, None) if n.predefined else scope)
 
     def _SectionAccess(self, n: ast.SectionAccess, scope: _Scope) -> Any:
