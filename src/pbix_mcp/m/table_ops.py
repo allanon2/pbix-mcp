@@ -20,8 +20,8 @@ The sort is .NET's introsort (Array.Sort's ArraySortHelper, which Power Query's 
 rows with equal keys come out in its order: it isn't stable (three rows already: {2 x, 2 y, 1 z} sorts z, y, x), and
 which of two values is the left operand of a comparison, which decides whether a list key fails, is its choice too.
 
-Known differences: a binary key is refused rather than ordered; Table.Distinct with a comparer (Comparer.*) isn't
-supported yet, nor in Table.Group (a custom two-parameter comparer is: the rows are sorted by it, then runs
+Known differences: a binary key is refused rather than ordered; a library comparer (Comparer.*) in Table.Group isn't
+supported yet (a custom two-parameter comparer is: the rows are sorted by it, then runs
 grouped); an aggregation by a library function with no given type is refused (its return type isn't kept); an
 optional field of a record type doesn't make its expanded column nullable (the evaluator's record
 types don't keep "optional" yet); an unknown Table.Buffer option holding a list, record, table or function is named by
@@ -348,27 +348,57 @@ def introsort(a: list[Any], compare: Callable[[Any, Any], int]) -> None:
 
 # --- Table.Distinct ---------------------------------------------------------------------------------------------------
 
-def _distinct_columns(table: Table, criteria: Any) -> list[int]:
-    """The columns compared: all of them (null), one (a name) or several (a list of names). A function, or a
-    {selector, comparer} pair, needs a comparer from the library (Comparer.*), which isn't supported yet: any other
-    function is "a custom comparer", which Power Query refuses here."""
+def _distinct_comparer(f: Any) -> Any:
+    """A comparer's equality side: only the library's comparers have one (U2, V7); any other function is "a custom
+    comparer" (U3)."""
+    from .text import Comparer
+    if not isinstance(f, Function):
+        raise _cast(f, "Function")
+    if not isinstance(f, Comparer):
+        raise _error("A custom comparer cannot be used in this context.", f)
+    return f
+
+
+def _distinct_selector(table: Table, selector: Any) -> Any:
+    """A column name (its index) or a key selector (a function of the row); anything else is invalid (U2)."""
+    if isinstance(selector, str):
+        return table.index(selector)
+    if isinstance(selector, Function):
+        return selector
+    raise _error("The specified column selector is invalid.", selector)
+
+
+def _distinct_pair(table: Table, item: Any) -> tuple:
+    if kind_of(item) != "list":
+        raise _cast(item, "List")
+    pair = [force(v) for v in item]
+    if len(pair) != 2:
+        raise _error("The specified column selector is invalid.", pair)
+    return (_distinct_selector(table, pair[0]), _distinct_comparer(pair[1]))
+
+
+def _distinct_criteria(table: Table, criteria: Any) -> list[tuple]:
+    """What two rows are compared by (U2): (selector, comparer) items, the selector a column index, a function of the
+    row, or None (the whole row as a record); the comparer None (equality, V5) or a library comparer (V7)."""
     if criteria is None:
-        return list(range(len(table.columns)))
+        return [(i, None) for i in range(len(table.columns))]
     if isinstance(criteria, str):
-        return [table.index(criteria)]
+        return [(table.index(criteria), None)]
     if isinstance(criteria, Function):
-        raise _error("A custom comparer cannot be used in this context.")
-    if isinstance(criteria, list):
-        items = [force(c) for c in criteria]
-        if items and (isinstance(items[0], list) or len(items) == 2 and isinstance(items[1], Function)):
-            raise _error("A custom comparer cannot be used in this context.")
-        out = []
-        for c in items:
-            if not isinstance(c, str):
-                raise _cast(c, "Text")
-            out.append(table.index(c))
-        return out
-    raise _error("The specified column selector is invalid.")
+        return [(None, _distinct_comparer(criteria))]
+    if not isinstance(criteria, list):
+        raise _cast(criteria, "List")
+    items = [force(c) for c in criteria]
+    if items and kind_of(items[0]) == "list":
+        return [_distinct_pair(table, c) for c in items]
+    if len(items) == 2 and isinstance(items[1], Function):
+        return [_distinct_pair(table, items)]
+    out = []
+    for c in items:
+        if not isinstance(c, str):
+            raise _cast(c, "Text")
+        out.append((table.index(c), None))
+    return out
 
 
 def _bucket(v: Any) -> Any:
@@ -378,16 +408,25 @@ def _bucket(v: Any) -> Any:
     return (kind, v) if kind in _SCALAR_KEYS else (kind,)
 
 
-def _distinct_rows(t: Table, columns: list[int]) -> Table:
+def _distinct_rows(t: Table, criteria: list[tuple]) -> Table:
     from .evaluate import _equal
-    if not columns:                                # no columns compared: every row equals the first
+    if not criteria:                               # no columns compared: every row equals the first (U5)
         return Table(list(t.columns), [list(r) for r in t.rows[:1]], list(t.types))
+
+    def key(row: list[Any], selector: Any) -> Any:
+        if isinstance(selector, int):
+            return force(row[selector])
+        record = row_record(t, row)
+        return record if selector is None else force(selector.invoke([record]))
+
     seen: dict[tuple, list[list[Any]]] = {}
     kept = []
     for row in t.rows:
-        values = [force(row[i]) for i in columns]
-        group = seen.setdefault(tuple(_bucket(v) for v in values), [])
-        if any(all(_equal(a, b) for a, b in zip(values, other)) for other in group):
+        values = [key(row, s) for s, _ in criteria]                       # U7: a key error raises at its row
+        bucket = tuple(_bucket(v) if c is None else c.bucket(v) for v, (_, c) in zip(values, criteria))   # V6
+        group = seen.setdefault(bucket, [])
+        if any(all(_equal(a, b) if c is None else c.equals(a, b) for a, b, (_, c) in zip(values, other, criteria))
+               for other in group):
             continue
         group.append(values)
         kept.append(list(row))
@@ -401,10 +440,10 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
         inner = _distinct(t.source, criteria)
         return SortedTable(inner, t.criteria, t.order)   # the same columns, so the same checked order
     try:
-        columns = _distinct_columns(t, criteria)
+        chosen = _distinct_criteria(t, criteria)
     except MError as inner:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
-    return LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
+    return LazyTable(lambda: _distinct_rows(t, chosen), lambda: t.columns, lambda: t.types)
 
 
 # --- Table.Buffer -----------------------------------------------------------------------------------------------------

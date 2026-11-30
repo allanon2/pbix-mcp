@@ -186,7 +186,8 @@ def value_compare(x: Any, y: Any, strict: bool, ignore_case: bool, culture: Opti
 
 def value_equals(x: Any, y: Any, ignore_case: bool, culture: Optional[str]) -> bool:
     """The comparer's equality side (V5, V7): two kinds are never equal; text by the comparer's text rule; lists
-    and records item by item, field by field, under the same comparer (hyp: the comparer passed down)."""
+    item by item, records field by field (by name), tables row by row as records, all under the same comparer (the
+    comparer is passed down, audit V7)."""
     from .evaluate import _equal
     kx, ky = kind_of(x), kind_of(y)
     if kx != ky:
@@ -199,11 +200,28 @@ def value_equals(x: Any, y: Any, ignore_case: bool, culture: Optional[str]) -> b
     if kx == "list":
         return len(x) == len(y) and all(value_equals(force(i), force(j), ignore_case, culture) for i, j in zip(x, y))
     if kx == "record":
-        return set(x.fields) == set(y.fields) and all(value_equals(x[k], y[k], ignore_case, culture) for k in x.fields)
-    if kx == "table" and (ignore_case or culture is not None):
-        raise MError("Expression.Error", "Comparing tables with a case-insensitive or culture comparer isn't "
-                                         "supported yet.")
+        return set(x.fields) == set(y.fields) and all(value_equals(force(x[k]), force(y[k]), ignore_case, culture)
+                                                      for k in x.fields)
+    if kx == "table":                                # row by row, each row a record (an empty table equals any)
+        from .tables import row_record
+        xs, ys = x.rows, y.rows
+        return len(xs) == len(ys) and all(value_equals(row_record(x, a), row_record(y, b), ignore_case, culture)
+                                          for a, b in zip(xs, ys))
     return _equal(x, y)
+
+
+def value_bucket(v: Any, ignore_case: bool, culture: Optional[str]) -> Any:
+    """A hashable agreeing with ``value_equals`` under the comparer (V6): equal values share it; values sharing it
+    are then compared by ``value_equals`` itself. Text by its upper-cased units when ignoring case; structured
+    values only by their kind."""
+    from .table_ops import _bucket
+    k = kind_of(v)
+    if k == "text":
+        if culture is not None:
+            raise MError("Expression.Error", _CULTURE_TEXT)
+        u = units(v)
+        return ("text", _upper_units(u) if ignore_case else u)
+    return _bucket(v)
 
 
 class Comparer(Function):
@@ -215,6 +233,9 @@ class Comparer(Function):
 
     def equals(self, x: Any, y: Any) -> bool:
         return value_equals(x, y, self.ignore_case, self.culture)
+
+    def bucket(self, v: Any) -> Any:
+        return value_bucket(v, self.ignore_case, self.culture)
 
 
 def _comparer(name: str, culture: Optional[str], ignore_case: bool, strict: bool) -> Comparer:
