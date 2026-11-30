@@ -212,10 +212,17 @@ class TestComparersAndFunctions:
         assert evaluate(f"(try Table.RowCount({missing % 'Inner'}))[Error][Message]") == \
             "The column 'zz' of the table wasn't found."
 
-    def test_cyclic(self):
-        m = ('let a = #table({"k"}, {{"A"}}), r = Table.NestedJoin(a, {"k"}, () => Table.Buffer(r), {"k"}, "n", '
-             'JoinKind.Inner) in (try Table.RowCount(r))[Error][Message]')
+    def test_cyclic_in_a_left_outer_read(self):
+        # J27: a LeftOuter read's own holder: the function reading that read's nested table is a cycle
+        m = ('let r = Table.NestedJoin(#table({"k"}, {{"A"}}), {"k"}, () => Table.Buffer(n0), {"k"}, "n"), '
+             'n0 = r{0}[n] in (try Table.RowCount(n0))[Error][Message]')
         assert evaluate(m) == "A cyclic reference was encountered during evaluation."
+
+    def test_group_join_has_no_cycle_guard(self):
+        # J28: the query's holder has no guard: a self-reading function recurses (the NUC settles the message)
+        m = ('let a = #table({"k"}, {{"A"}}), r = Table.NestedJoin(a, {"k"}, () => Table.Buffer(r), {"k"}, "n", '
+             'JoinKind.Inner) in Table.RowCount(r)')
+        assert err(m).message == "Evaluation nested too deeply."
 
 
 # --- J12: Table.Join --------------------------------------------------------------------------------------------------
@@ -447,3 +454,126 @@ def test_flat_expand_resort_moves_unmatched_rows():
     m = ('Table.ExpandTableColumn(Table.NestedJoin(Table.Sort(#table({"k"}, {{"B"}, {"A"}}), {"k"}), {"k"}, '
          '#table({"r"}, {{"B"}, {"X"}}), {"r"}, "n", JoinKind.LeftOuter), "n", {"r"})')
     assert col(evaluate(m), "k") == ["A", "B"]
+
+
+# --- J25: a filter straight over a nested join ------------------------------------------------------------------------
+
+T1F = '#table({"k", "f"}, {{"A", 1}, {error "x", 0}})'
+
+
+def test_filter_below_changes_the_inner_order():
+    # table1 filtered to {B, C} first: prologue B | C, C | B, (left ends) A: groups B, C
+    m = f'Table.SelectRows({nj(["A", "B", "C"], ["C", "B", "A", "D"], "Inner")}, each [k] <> "A")'
+    assert col(evaluate(m), "k") == ["B", "C"]
+
+
+def test_filter_below_drops_a_key_error_first():
+    m = f'Table.SelectRows(Table.NestedJoin({T1F}, {{"k"}}, {tab("r", ["A"])}, {{"r"}}, "n", JoinKind.%s), %s)'
+    assert len(evaluate(m % ("Inner", "each [f] = 1")).rows) == 1
+    assert evaluate(f'try Table.RowCount({m % ("RightOuter", "each [f] = 1")}) otherwise "e"') == "e"   # not moved
+    assert evaluate(f'try Table.RowCount({m % ("Inner", "each Table.RowCount([n]) > 0 and [f] = 1")}) '
+                    'otherwise "e"') == "e"                     # the leading conjunct reads n: nothing moves
+    # ((R and F) and F) splits breadth-first as F, R, F: F leads, so it moves
+    assert len(evaluate(m % ("Inner", "each Table.RowCount([n]) > 0 and [f] = 1 and [f] = 1")).rows) == 1
+
+
+def test_filter_split_before_and_after():
+    t1 = '#table({"k", "f"}, {{"A", 1}, {"Z", 1}, {"B", 0}})'
+    m = f'Table.SelectRows(Table.NestedJoin({t1}, {{"k"}}, {tab("r", ["A"])}, {{"r"}}, "n"), ' \
+        'each [f] = 1 and Table.RowCount([n]) > 0)'
+    assert col(evaluate(m), "k") == ["A"]
+
+
+def test_filter_below_keeps_the_flat_expansion():
+    t1 = '#table({"k", "f"}, {{"A", 1}, {"Z", 1}, {"B", 1}})'
+    inner = f'Table.SelectRows(Table.NestedJoin({t1}, {{"k"}}, {tab("r", ["B", "A", "C"])}, {{"r"}}, "n"), each [f] = 1)'
+    assert col(evaluate(expand(inner)), "k") == ["A", "B", "Z"]          # still J14's flat order
+    after = inner.replace("each [f] = 1", "each [f] = 1 and Table.RowCount([n]) >= 0")
+    assert col(evaluate(expand(after)), "k") == ["A", "Z", "B"]          # a filter above: the generic path
+
+
+# --- J29: a sort straight over a LeftOuter nested join ----------------------------------------------------------------
+
+def test_sort_below_then_flat_expansion():
+    t1 = '#table({"k", "v"}, {{"Z", 1}, {"A", 1}})'
+    inner = f'Table.NestedJoin({t1}, {{"k"}}, {tab("r", ["A", "Y"])}, {{"r"}}, "n", JoinKind.%s)'
+    # moved below: the flat join gives A then Z (Z unmatched, last), re-sorted by v (all equal): A, Z
+    assert col(evaluate(expand(f'Table.Sort({inner % "LeftOuter"}, {{"v"}})')), "k") == ["A", "Z"]
+    assert col(evaluate(expand(f'Table.Sort({inner % "LeftOuter"}, each [v])')), "k") == ["A", "Z"]
+    # a key reading n, or another kind: the sort stays above, and the generic expansion keeps Z, A
+    assert col(evaluate(expand(f'Table.Sort({inner % "LeftOuter"}, each Table.RowCount([n]) * 0)')), "k") == ["Z", "A"]
+    # FullOuter stays above too: the generic expansion keeps table1's types (the flat join would make k nullable)
+    typed = inner.replace(t1, '#table(type table [k = text, v = number], {{"Z", 1}, {"A", 1}})')
+    t = evaluate(expand(f'Table.Sort({typed % "FullOuter"}, {{"v"}})'))
+    assert col(t, "k") == [None, "A", "Z"] and t.types[0].nullable is False
+    assert evaluate(expand(f'Table.Sort({typed % "LeftOuter"}, {{"v"}})')).types[0].nullable is False
+
+
+# --- J27: a LeftOuter's function table2, invoked per read -------------------------------------------------------------
+
+def test_function_table2_invoked_per_read():
+    from pbix_mcp.m.joins import _nested_join
+    from pbix_mcp.m.values import Function
+    calls = []
+    f = Function("f", lambda: (calls.append(1), Table(["r"], [["A"]]))[1], 0, 0)
+    t = _nested_join(Table(["k"], [["A"], ["B"]]), "k", f, "r", "n")
+    rows = t.rows
+    assert calls == []                                         # the rows alone don't invoke it
+    assert [len(r[1].rows) for r in rows] == [1, 0] and len(calls) == 1      # one read, one invocation
+    assert len(t.rows[0][1].rows) == 1 and len(calls) == 2     # a fresh read invokes it again
+    calls.clear()
+    t = _nested_join(Table(["k"], [["A"]]), "k", f, "r", "n", 0)
+    assert len(t.rows) == 1 and len(t.rows) == 1 and len(calls) == 1         # the group join keeps it
+
+
+# --- J26: keys ----------------------------------------------------------------------------------------------------
+
+def right_outer_rows(t1: str) -> list:
+    t = evaluate(f'Table.NestedJoin({t1}, {{"k"}}, {tab("r", [None, "B"])}, {{"r"}}, "n", JoinKind.RightOuter)')
+    return [col(n, "r") for n in col(t, "n")]
+
+
+def test_a_key_is_the_group_identity():
+    # flat rows: (null row, null), (no row, B); with k a key both group under k = null
+    assert right_outer_rows('Table.Distinct(#table({"k"}, {{null}, {"A"}}))') == [[None, "B"]]
+    assert right_outer_rows('#table({"k"}, {{null}, {"A"}})') == [[None], ["B"]]
+    assert right_outer_rows('Table.SelectRows(Table.Sort(Table.Distinct(#table({"k"}, {{null}, {"A"}})), {"k"}), '
+                            'each true)') == [[None, "B"]]
+    g = 'Table.Group(#table({"k", "v"}, {{null, 1}, {"A", 2}}), {"k"}, {{"c", each Table.RowCount(_)}}%s)'
+    assert right_outer_rows(g % "") == [[None, "B"]]
+    assert right_outer_rows(g % ", GroupKind.Local") == [[None], ["B"]]
+
+
+def test_keys_carried():
+    from pbix_mcp.m.table_ops import table_keys
+    d1 = 'Table.Distinct(#table({"k", "v"}, {}), {"k"})'
+    d2 = 'Table.Distinct(#table({"r", "w"}, {}), {"r"})'
+    assert table_keys(evaluate(f'Table.NestedJoin({d1}, "k", {d2}, "r", "n", JoinKind.Inner)')) == [([0], True)]
+    assert table_keys(evaluate(f'Table.NestedJoin({d1}, "k", {d2}, "r", "n", JoinKind.RightOuter)')) == []
+    assert table_keys(evaluate(f'Table.Join({d1}, "k", {d2}, "r")')) == [([2], True), ([0], False)]
+    assert table_keys(evaluate(f'Table.Join({d1}, "k", {d2}, "r", JoinKind.LeftOuter)')) == [([2], False), ([0], False)]
+    d1b = 'Table.Distinct(#table({"k", "v"}, {}))'
+    d2b = 'Table.Distinct(#table({"r", "w"}, {}))'
+    assert table_keys(evaluate(f'Table.Join({d1b}, "k", {d2}, "r")')) == [([0, 1], True)]
+    assert table_keys(evaluate(f'Table.Join({d1b}, "k", {d2b}, "r")')) == [([0, 1, 2, 3], True)]
+
+
+# --- J30: SortMerge compares strictly ---------------------------------------------------------------------------------
+
+def test_sort_merge_strict_comparison():
+    m = 'Table.Join(#table({"k"}, {%s}), "k", #table({"r"}, {{1}}), "r", JoinKind.Inner, JoinAlgorithm.SortMerge)'
+    e = evaluate(f'(try Table.RowCount({m % "{1}, {\"a\"}"}))[Error]')
+    assert e["Message"] == "We cannot apply operator < to types Text and Number."
+    assert evaluate(f'(try Table.RowCount({m % "{null}, {1}"}))[Error][Message]') == \
+        "We cannot apply operator < to types Number and Null."
+    assert len(evaluate(m % "{1}, {1}, {2}").rows) == 2
+
+
+def test_filter_below_needs_field_reads_of_a_translatable_condition():
+    m = f'Table.SelectRows(Table.NestedJoin({T1F}, {{"k"}}, {tab("r", ["A"])}, {{"r"}}, "n", JoinKind.Inner), %s)'
+    # a bare row use isn't a table1 column read: nothing moves, the key error is read
+    assert evaluate(f'try Table.RowCount({m % "each _ <> null and [f] = 1"}) otherwise "e"') == "e"
+    # an untranslatable condition (``as``) is one opaque conjunct: nothing moves
+    assert evaluate(f'try Table.RowCount({m % "each ([f] as number) = 1"}) otherwise "e"') == "e"
+    # the row as Table.RowCount's argument counts as safe: the conjunct moves, the error row is dropped first
+    assert len(evaluate(m % "each (if false then Table.RowCount(_) > 0 else true) and [f] = 1").rows) == 1

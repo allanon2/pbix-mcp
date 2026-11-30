@@ -170,6 +170,18 @@ def _key_kind(key: Any, columns: list[str]) -> str:
     return "computed" if refs else "constant"
 
 
+def table_keys(t: Table) -> list[tuple[list[int], bool]]:
+    """A table's keys as (columns, primary) pairs: Table.Distinct's and a global Table.Group's (and a join's), kept
+    by sorts and filters (pivot-studio #105, audit J26); other steps don't carry them yet."""
+    while True:
+        if isinstance(t, SortedTable):
+            t = t.source
+        elif getattr(t, "keys_from", None) is not None:
+            t = t.keys_from                        # type: ignore[attr-defined]
+        else:
+            return list(getattr(t, "table_keys", ()))
+
+
 def below_sorts(t: Table) -> Table:
     """The table under any sorts a query rewrite moves across (not one under a projection)."""
     while isinstance(t, SortedTable) and not t.projected:
@@ -227,7 +239,9 @@ def _sort(table: Any, criteria: Any) -> Table:
         raise _error("The specified sort criteria is invalid.", criteria) from inner
     if not order:
         raise _error("'Table.Sort' requires at least one sort criterion.", t)
-    return SortedTable(t, criteria, order)
+    below = getattr(t, "sort_below", None)         # a LeftOuter nested join sorts table1 below it (J29)
+    moved = below(criteria, order) if below is not None else None
+    return moved if moved is not None else SortedTable(t, criteria, order)
 
 
 def _sort_rows(source: Table, order: list[tuple[Any, bool]]) -> Table:
@@ -404,7 +418,9 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
         columns = _distinct_columns(t, criteria)
     except MError as inner:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
-    return LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
+    out = LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
+    out.table_keys = table_keys(t) or [(columns, True)]   # type: ignore[attr-defined]  # a key on the columns compared
+    return out
 
 
 # --- Table.Buffer -----------------------------------------------------------------------------------------------------
@@ -583,7 +599,13 @@ def _select_rows(table: Any, condition: Any) -> Table:
         raise _cast(condition, "Function")
     if isinstance(t, SortedTable) and not t.projected:
         return SortedTable(_select_rows(t.source, condition), t.criteria, t.order)
-    return LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
+    below = getattr(t, "select_rows_below", None)  # a nested join runs a filter's table1 part below it (J25)
+    moved = below(condition) if below is not None else None
+    if moved is not None:
+        return moved
+    out = LazyTable(lambda: _selected_rows(t, condition), lambda: t.columns, lambda: t.types)
+    out.keys_from = t                              # type: ignore[attr-defined]
+    return out
 
 
 # --- Table.Group ------------------------------------------------------------------------------------------------------
@@ -745,8 +767,11 @@ def _group(table: Any, key: Any, aggregated: Any, kind: Any = None, comparer: An
 
     def types() -> list[MType]:
         return [t.types[i] for i in cols] + [_agg_type(fn, given) for _, fn, given in aggregations]
-    return LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer),
-                     lambda: list(names), types)
+    out = LazyTable(lambda: _grouped_rows(source, cols, is_list, aggregations, adjacent, comparer),
+                    lambda: list(names), types)
+    if not adjacent:                               # a global group's key columns are its key (J26)
+        out.table_keys = [(list(range(len(cols))), True)]   # type: ignore[attr-defined]
+    return out
 
 
 # --- Table.FromColumns ------------------------------------------------------------------------------------------------

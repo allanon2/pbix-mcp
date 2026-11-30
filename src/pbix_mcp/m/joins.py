@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from . import ast
 from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_cell, _expand_record_column,
-                        _is_number, lax_compare)
+                        _is_number, _kind_name, lax_compare, table_keys)
 from .tables import row_record
 from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force
 
@@ -223,6 +224,17 @@ def _anti_semi(nl: int, nr: int, lkey: Callable, rkey: Callable, kind: int) -> P
     return out
 
 
+def _strict_compare(a: Any, b: Any) -> int:
+    """J30: SortMerge compares keys strictly: two values of different kinds (null against a value too), or a list,
+    record, table or function, fail as the ``<`` operator does; values of one kind compare as a sort does."""
+    from .values import kind_of
+    ka, kb = kind_of(a), kind_of(b)
+    if ka != kb or ka in ("list", "record", "table", "function", "type"):
+        raise _error(f"We cannot apply operator < to types {_kind_name(ka)} and {_kind_name(kb)}.",
+                     Record.of({"Operator": "<", "Left": a, "Right": b}))
+    return lax_compare(a, b)
+
+
 def _sort_merge(nl: int, nr: int, lkey: Callable, rkey: Callable, kind: int) -> Pairs:
     """J12 SortMerge: both sides are taken as sorted by key; runs of equal keys (by the sort's comparison) are
     joined as a pairwise hash inner join; a lower run is outer (kept with nulls) or dropped."""
@@ -230,7 +242,7 @@ def _sort_merge(nl: int, nr: int, lkey: Callable, rkey: Callable, kind: int) -> 
 
     def compare(a: list[Any], b: list[Any]) -> int:
         for x, y in zip(a, b):
-            c = lax_compare(x, y)
+            c = _strict_compare(x, y)
             if c:
                 return c
         return 0
@@ -326,16 +338,22 @@ def _flat_row(left: Table, a: Optional[int], right: Table, rcols: list[Optional[
 
 class _Right:
     """J11: table2 given as a function is invoked (no arguments) when its rows are first needed; its key columns
-    are checked then (``cols``). A read that reaches itself is a cyclic reference."""
+    are checked then (``cols``). The query's own holder (the group join, J14, the type) invokes it once and keeps the
+    table, with no re-entry guard (J28); a LeftOuter read makes a holder of its own each time (J27), which calls a
+    re-entrant read a cyclic reference."""
 
-    def __init__(self, value: Any, names: list[str]):
-        self.value, self.names = value, names
+    def __init__(self, value: Any, names: list[str], guard: bool = False):
+        self.value, self.names, self.guard = value, names, guard
         self.table: Optional[Table] = value if isinstance(value, Table) else None
         self.busy = False
 
+    def current(self) -> Any:
+        """What a query rewritten from this one is given: the table once invoked, else still the function."""
+        return self.value if self.table is None else self.table
+
     def get(self) -> Table:
         if self.table is None:
-            if self.busy:
+            if self.busy and self.guard:
                 raise _error("A cyclic reference was encountered during evaluation.")
             self.busy = True
             try:
@@ -350,14 +368,32 @@ class _Right:
         return [t.index(n) for n in self.names]
 
 
-class NestedJoinTable(LazyTable):
-    """A Table.NestedJoin result: a Table.ExpandTableColumn of its new column straight over it is a flat join (J14)."""
+def _primary_key(keys: list[tuple[list[int], bool]]) -> Optional[list[int]]:
+    """J26: the table's primary key, else its first key, else none."""
+    for cols, primary in keys:
+        if primary:
+            return cols
+    return keys[0][0] if keys else None
 
-    def __init__(self, left: Table, lcols: list[int], right: _Right, kind: int, name: str,
+
+class NestedJoinTable(LazyTable):
+    """A Table.NestedJoin result: a Table.ExpandTableColumn of its new column straight over it is a flat join (J14);
+    a Table.SelectRows or Table.Sort straight over it may run below it (J25, J29)."""
+
+    def __init__(self, left: Table, lcols: list[int], right: Any, names: list[str], kind: int, name: str,
                  comparers: Optional[list[Any]]):
-        self.left, self.lcols, self.right, self.kind, self.name, self.comparers = \
-            left, lcols, right, kind, name, comparers
+        self.left, self.lcols, self.kind, self.name, self.comparers = left, lcols, kind, name, comparers
+        self.names = names
+        self.right = _Right(right, names)
         super().__init__(self._read, lambda: [*left.columns, name], self._types)
+        if kind in (INNER, LEFT_OUTER, LEFT_SEMI):             # J5: table1's keys survive these kinds
+            self.table_keys = table_keys(left)
+
+    @property
+    def rows(self) -> list[list[Any]]:  # type: ignore[override]
+        if self.kind == LEFT_OUTER:                            # J27: every read is a fresh enumeration
+            return self._read().rows
+        return self._get().rows
 
     def _nested_type(self) -> MType:
         t = self.right.get()
@@ -370,6 +406,35 @@ class NestedJoinTable(LazyTable):
         """J5: a LeftOuter's row count is table1's, known without reading a row."""
         return len(self.left.rows) if self.kind == LEFT_OUTER else None
 
+    def _again(self, left: Table) -> "NestedJoinTable":
+        return NestedJoinTable(left, self.lcols, self.right.current(), self.names, self.kind, self.name,
+                               self.comparers)
+
+    def select_rows_below(self, condition: Function) -> Optional[Table]:
+        """J25: over Inner, LeftOuter, LeftAnti and LeftSemi, the condition's leading conjuncts (split breadth-first
+        on ``and``) that read only table1's columns filter table1 below the join; the rest filter above it."""
+        if self.kind not in (INNER, LEFT_OUTER, LEFT_ANTI, LEFT_SEMI):
+            return None
+        parts = _split(condition, self.left.columns)
+        if parts is None or not parts[0]:
+            return None
+        before, after = parts
+        from .table_ops import _select_rows
+        joined: Table = self._again(_select_rows(self.left, condition.rebody(_and(before))))  # type: ignore[attr-defined]
+        return _select_rows(joined, condition.rebody(_and(after))) if after else joined  # type: ignore[attr-defined]
+
+    def sort_below(self, criteria: Any, order: list[tuple[Any, bool]]) -> Optional[Table]:
+        """J29: a LeftOuter sorted only by table1's columns is table1 sorted, then joined."""
+        if self.kind != LEFT_OUTER:
+            return None
+        for key, _ in order:
+            if isinstance(key, int):
+                if key >= len(self.left.columns):
+                    return None
+            elif isinstance(key, tuple) or _split(key, self.left.columns, whole=True) is None:
+                return None
+        return self._again(SortedTable(self.left, criteria, order))
+
     def _read(self) -> Table:
         _refuse(self.comparers)
         return self._index_rows() if self.kind == LEFT_OUTER else self._group_rows()
@@ -377,7 +442,8 @@ class NestedJoinTable(LazyTable):
     def _index_rows(self) -> Table:
         """J7: one row per table1 row in its order; its key cells read now; the nested table is table2's rows whose
         keys equal it, in table2's order, read (and failing) only when it is read; no match is an empty table."""
-        left, right = self.left, self.right
+        left = self.left
+        right = _Right(self.right.current(), self.names, guard=True)       # J27: this read's own
         rows = []
         for i in range(len(left.rows)):
             row = _row(left.rows, i)
@@ -386,32 +452,81 @@ class NestedJoinTable(LazyTable):
         return Table([*left.columns, self.name], rows, [ANY] * (len(left.columns) + 1))
 
     def _group_rows(self) -> Table:
-        """J8: the flat join (J9) grouped by table1's row, groups in the order a row first appears; table2's
-        unmatched rows are one group under an all-null table1 row (J8b); a table1 row whose flat row has no table2
-        side gets a nested table of one all-null row (J8c). Grouping reads every scalar-typed table1 cell (J8d)."""
+        """J8: the flat join (J9) grouped (Global, first seen) by table1's identity -- its primary or first key
+        (J26), else a row index -- and every scalar-typed table1 column (J8d; type any is not scalar); table2's
+        unmatched rows share the all-null group (J8b); a table1 row whose flat row has no table2 side gets a nested
+        table of one all-null row (J8c). Each group takes its first row's table1 cells."""
         left = self.left
         right = self.right.get()
         pairs = _flat(left, self.lcols, right, self.right.cols(), self.kind)
-        order: list[Optional[int]] = []
-        groups: dict[Optional[int], list[Optional[int]]] = {}
+        ident = _primary_key(table_keys(left))
+        grouping = [j for j, t in enumerate(left.types) if (ident is not None and j in ident) or t.kind in _SCALAR]
+        groups = _Groups()
+        found: list[tuple[Optional[int], list[Optional[int]]]] = []
+        index: dict[int, int] = {}
         for a, b in pairs:
-            if a not in groups:
-                groups[a] = []
-                order.append(a)
-            groups[a].append(b)
-        scalar = [j for j, t in enumerate(left.types) if t.kind in _SCALAR]
+            cells = [None] * len(grouping) if a is None else [force(left.rows[a][j]) for j in grouping]
+            key = cells if ident is not None else [a, *cells]
+            g = groups.find(key, True)
+            assert g is not None
+            if id(g) not in index:
+                index[id(g)] = len(found)
+                found.append((a, []))
+            found[index[id(g)]][1].append(b)
         width = len(right.columns)
         rows = []
-        for a in order:
-            if a is None:
-                cells = [None] * len(left.columns)
-            else:
-                cells = list(left.rows[a])
-                for j in scalar:
-                    force(cells[j])
-            nested = [[None] * width if b is None else list(right.rows[b]) for b in groups[a]]
+        for a, bs in found:
+            cells = [None] * len(left.columns) if a is None else list(left.rows[a])
+            nested = [[None] * width if b is None else list(right.rows[b]) for b in bs]
             rows.append([*cells, Table(list(right.columns), nested, list(right.types))])
         return Table([*left.columns, self.name], rows, [ANY] * (len(left.columns) + 1))
+
+
+def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[list[Any], list[Any]]]:
+    """J25/J29: a one-parameter M function whose body translates (else None), as its breadth-first ``and``
+    conjuncts: the leading ones whose every row read is a field of ``columns`` (a whole-row use counts only as
+    Table.RowCount's or List.Count's argument), then the rest. ``whole``: None unless every conjunct is before."""
+    from .table_ops import _refs
+    node = getattr(fn, "node", None)
+    if not isinstance(fn, Function) or node is None or len(node.parameters) != 1 or not hasattr(fn, "rebody"):
+        return None
+    param = node.parameters[0].name
+    if _refs(node.body, param) is None:            # untranslatable: one opaque whole-row conjunct, never before
+        return None
+    queue, conjuncts = [node.body], []
+    while queue:
+        n = queue.pop(0)
+        if isinstance(n, ast.Binary) and n.op == "and":
+            queue += [n.left, n.right]
+        else:
+            conjuncts.append(n)
+    before: list[Any] = []
+    after: list[Any] = []
+    for c in conjuncts:
+        (before if not after and _reads_only(c, param, columns) else after).append(c)
+    if whole and (after or not before):
+        return None
+    return before, after
+
+
+def _reads_only(node: Any, param: str, columns: list[str]) -> bool:
+    if isinstance(node, ast.FieldAccess) and (node.target is None or isinstance(node.target, ast.Identifier)
+                                              and node.target.name == param and not node.target.predefined):
+        return node.name in columns
+    if isinstance(node, ast.Identifier):
+        return node.name != param or node.predefined
+    if isinstance(node, ast.Invoke) and isinstance(node.function, ast.Identifier) and \
+            node.function.name in ("Table.RowCount", "List.Count"):
+        return all(_reads_only(a, param, columns) or isinstance(a, ast.Identifier) and a.name == param
+                   for a in node.arguments)
+    return all(_reads_only(c, param, columns) for c in node.children())
+
+
+def _and(parts: list[Any]) -> Any:
+    out = parts[0]
+    for p in parts[1:]:
+        out = ast.Binary("and", out, p)
+    return out
 
 
 def _matches(right: _Right, key: list[Any]) -> Table:
@@ -456,7 +571,7 @@ def _nested_join(table1: Any, key1: Any, table2: Any, key2: Any, new_name: Any, 
         names.append(item)
     if new_name in left.columns:                                   # J4e
         raise _error(f"The column '{new_name}' already exists in the table.")
-    return NestedJoinTable(left, lcols, _Right(table2, names), kind, new_name, _comparers(comparers, len(lcols)))
+    return NestedJoinTable(left, lcols, table2, names, kind, new_name, _comparers(comparers, len(lcols)))
 
 
 # --- Table.Join (J12) -------------------------------------------------------------------------------------------------
@@ -495,7 +610,35 @@ def _join(table1: Any, key1: Any, table2: Any, key2: Any, join_kind: Any = None,
     def types() -> list[MType]:
         all_types = _flat_types(left, list(right.types), kind)
         return all_types[:len(left.columns)] + [all_types[len(left.columns) + j] for j in extra]
-    return LazyTable(read, lambda: [*left.columns, *(right.columns[j] for j in extra)], types)
+    out = LazyTable(read, lambda: [*left.columns, *(right.columns[j] for j in extra)], types)
+    out.table_keys = _join_keys(table_keys(left), lcols, table_keys(right), rcols, kind,  # type: ignore[attr-defined]
+                                [left.columns.index(c) if c in left.columns else len(left.columns) + extra.index(j)
+                                 for j, c in enumerate(right.columns)])
+    return out
+
+
+def _join_keys(lkeys: list, lcols: list[int], rkeys: list, rcols: list[int], kind: int, rmap: list[int]) -> list:
+    """J26: Table.Join's keys. When table1 has a key on exactly its join columns, table2's keys (primary only for
+    Inner), and the other way round (only one stays primary); else, when both have keys, every pair combined."""
+    def same(cols: list[int], join: list[int]) -> bool:
+        return len(cols) == len(join) and all(c in join for c in cols)
+    out: list[tuple[list[int], bool]] = []
+    pr = pl = -1
+    if any(same(c, lcols) for c, _ in lkeys):
+        for cols, primary in rkeys:
+            if primary and kind == INNER:
+                pr = len(out)
+            out.append(([rmap[c] for c in cols], primary and kind == INNER))
+    if any(same(c, rcols) for c, _ in rkeys):
+        for cols, primary in lkeys:
+            if primary and kind == INNER:
+                pl = len(out)
+            out.append((list(cols), primary and kind == INNER))
+    if out:
+        if pr != -1 and pl != -1:
+            out[pl] = (out[pl][0], False)
+        return out
+    return [([*lc, *(rmap[c] for c in rc)], lp and rp and kind == INNER) for lc, lp in lkeys for rc, rp in rkeys]
 
 
 # --- Table.ExpandTableColumn (J13-J19) --------------------------------------------------------------------------------

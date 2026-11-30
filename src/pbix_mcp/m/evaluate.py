@@ -10,6 +10,7 @@ the call. What the library holds is ``library.LIBRARY``; a name outside it is an
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import math
 from typing import Any, Callable, Optional
@@ -284,7 +285,10 @@ class _Evaluator:
             if returns is not None and not _conforms(result, returns):
                 raise MError("Expression.Error", f"The function returns {returns.kind}, not {kind_of(result)}.")
             return result
-        return Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns)
+        fn = Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns)
+        # A query rewrite's part of the body as a function in the same scope (a filter split around a join, J25).
+        fn.rebody = lambda body: self._Function(dataclasses.replace(n, body=body), scope)  # type: ignore[attr-defined]
+        return fn
 
     def _ErrorRaise(self, n: ast.ErrorRaise, scope: _Scope) -> Any:
         v = self.eval(n.value, scope)
