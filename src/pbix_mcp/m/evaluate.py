@@ -21,6 +21,41 @@ from .values import ANY, CellError, Function, MError, MType, Record, Table, Thun
 
 Resolver = Callable[[str], Any]
 
+RUNES_ATTRIBUTE = "CountSupplementaryCodePoints"
+
+
+def runes_attribute(tree: ast.Section) -> Optional[bool]:
+    """The section's ``[CountSupplementaryCodePoints = …]`` (K2): its first field of that name must be a literal; null
+    or no such field says nothing (the host's default stands), a logical sets the mode, anything else fails the
+    document (Power Query raises it as an engine error, not an M error)."""
+    for f in (tree.attributes.fields if tree.attributes is not None else []):
+        if f.name == RUNES_ATTRIBUTE:
+            v = f.value
+            if isinstance(v, ast.Literal) and v.kind == "null":
+                return None
+            if isinstance(v, ast.Literal) and v.kind == "logical":
+                return bool(v.value)
+            raise MError("Expression.Error", f"Module '{tree.name}' contains an invalid value for attribute "
+                                             f"'{RUNES_ATTRIBUTE}'.")
+    return None
+
+
+def section_counts_runes(text: Optional[str]) -> Optional[bool]:
+    """``runes_attribute`` of a section document given as text (a pbix's Section1.m), read from its header alone (the
+    attributes, ``section`` and its name), so a member the parser can't read doesn't hide it. None: no section."""
+    from .check import tokenize
+    if not text:
+        return None
+    toks = tokenize(text)
+    for i, t in enumerate(toks):
+        if text[t.start:t.end] == "section":
+            end = next((u.end for u in toks[i + 1:] if text[u.start:u.end] == ";"), None)
+            if end is None:
+                return None
+            tree = compile_document(text[:end])
+            return runes_attribute(tree) if isinstance(tree, ast.Section) else None
+    return None
+
 
 def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, culture: str = "en-US",
              files: Optional[Callable[[str], bytes]] = None,
@@ -33,10 +68,10 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
     ev = _Evaluator(resolve, culture, files, python)
     # Text counts UTF-16 units unless the document says [CountSupplementaryCodePoints = true] (rune mode; audit K2)
     ev.count_runes = count_runes
-    if isinstance(tree, ast.Section) and tree.attributes is not None:
-        for f in tree.attributes.fields:
-            if f.name == "CountSupplementaryCodePoints":
-                ev.count_runes = ev.eval(f.value, _Scope({}, None)) is True
+    if isinstance(tree, ast.Section):
+        runes = runes_attribute(tree)
+        if runes is not None:
+            ev.count_runes = runes
     if isinstance(tree, ast.Section):
         scope = _Scope({}, None)
         for m in tree.members:
