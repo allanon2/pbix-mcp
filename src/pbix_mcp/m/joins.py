@@ -504,6 +504,7 @@ def _reorder(t: Table, order: list[int]) -> Table:
         return Table([t.columns[i] for i in order], [keep_row(r, [r[i] for i in order]) for r in t.rows],
                      [t.types[i] for i in order])
     out = LazyTable(read, lambda: [t.columns[i] for i in order], lambda: [t.types[i] for i in order])
+    out.reorder_of = (t, order)                    # type: ignore[attr-defined]  # an expansion passes through (J34)
     return carry_keys(out, t, [order.index(i) for i in range(len(order))])
 
 
@@ -694,6 +695,16 @@ def _expand_table_column(table: Any, column: Any, column_names: Any, new_names: 
     fields = _texts_of(column_names)
     if isinstance(t, NestedJoinTable) and column == t.name:
         return _flat_expand(t, fields, names)
+    inner, order = getattr(t, "reorder_of", (None, None))
+    if isinstance(inner, NestedJoinTable) and order[at] == len(inner.left.columns):
+        # J34: a projection over a nested join passes the expansion to it, then projects again with the fields
+        # in the expanded column's place (columns after it in the inner table shift by fields - 1)
+        nested, extra = order[at], len(fields) - 1
+        def moved(c: int) -> int:
+            return c + extra if c > nested else c
+        new = [moved(order[i]) if i < at else nested + i - at if i <= at + extra else moved(order[i - extra])
+               for i in range(len(order) + extra)]
+        return _reorder(_flat_expand(inner, fields, names), new)
     return _generic_expand(t, at, fields, names)
 
 

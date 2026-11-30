@@ -659,3 +659,26 @@ def test_join_with_a_nested_join_on_the_left():
     assert col(col(t, "n")[0], "r") == [None]                # nested over the joined row: k null matches r null
     t = evaluate(m % "Inner")
     assert col(t, "n") == [None]                             # an Inner nested join stays whole: the cell is null
+
+
+# --- J34: an expansion through the projection a rewrite leaves over a nested join --------------------------------------
+
+def test_expansion_through_the_add_column_projection():
+    inner = nj(["A", "Z", "B"], ["B", "A", "C"], "LeftOuter")
+    t = evaluate(f'Table.ExpandTableColumn(Table.AddColumn({inner}, "x", each 1), "n", {{"r", "s"}})')
+    assert t.columns == ["k", "r", "s", "x"]
+    assert col(t, "k") == ["A", "B", "Z"] and col(t, "r") == ["A", "B", None] and col(t, "x") == [1, 1, 1]
+    g = f'Table.ExpandTableColumn(Table.AddColumn({inner}, "x", each Table.RowCount([n])), "n", {{"r"}})'
+    assert col(evaluate(g), "k") == ["A", "Z", "B"]                     # added above: no projection, generic
+
+
+def test_expansion_through_the_join_projection():
+    inner = nj(["A", "Z", "B"], ["B", "A", "C"], "LeftOuter")
+    t = evaluate(f'Table.ExpandTableColumn(Table.Join({inner}, "k", {tab("z", ["A", "Z", "B"])}, "z"), "n", {{"r"}})')
+    assert t.columns == ["k", "r", "z"] and col(t, "k") == ["A", "B", "Z"]
+
+
+def test_expansion_of_another_column_of_the_projection_is_generic():
+    inner = nj(["A", "Z"], ["A"], "LeftOuter")
+    t = evaluate(f'Table.ExpandTableColumn(Table.AddColumn({inner}, "x", each #table({{"q"}}, {{{{1}}}})), "x", {{"q"}})')
+    assert t.columns == ["k", "n", "q"] and col(t, "k") == ["A", "Z"] and col(t, "q") == [1, 1]
