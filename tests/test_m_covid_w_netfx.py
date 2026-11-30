@@ -1,9 +1,9 @@
 """Date.From's text steps W13 (the exact step on the culture's long and short date patterns) and W14 (.NET's lenient
 parse, a missing year being the machine clock's year) against .NET Framework 4 itself, measured on Windows on
 2026-12-01: 15,558 texts x {en-US, en-AU} hit ParseExact's edges (one or two digits, exact widths, white space,
-names, two-digit years) and TryParse's fallback (no year, no day, times). Every exact success, every text whose year
-came from the clock, and one in twelve of the rest are pinned in ``fixtures/m_dateparse_netfx4.jsonl``; the whole
-set matched with no exception. The expected values are .NET's own output, never the fork's."""
+names, two-digit years) and TryParse's fallback (no year, no day, times). One case per (culture, text shape with its
+digit-run lengths, both outcomes), every exact success, every text whose year came from the clock, and one in twelve
+of the rest (2,572) are pinned in ``fixtures/m_dateparse_netfx4.jsonl``; the whole set matched with no exception. The expected values are .NET's own output, never the fork's."""
 import datetime as dt
 import json
 import pathlib
