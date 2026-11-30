@@ -76,3 +76,14 @@ def test_mr3_a_failing_section_member_does_not_translate():
     r = evaluate('section S; Bad = error "e"; K = each [v] + Bad; J = each [v] + 1;')
     assert translates(r["K"]) is None
     assert translates(r["J"]) is True
+
+
+def test_j25_a_whole_row_use_outside_a_count_stays_above():
+    # J25: a whole-row use counts as table1's only as Table.RowCount's or List.Count's argument (NJQ 525-547,
+    # QueryExpression AllAccess); List.First(_) reads the whole row, so its conjunct can't move, and nothing after a
+    # conjunct that can't move moves either
+    from pbix_mcp.m.joins import _split
+    before, after = _split(evaluate("each List.First(_) = 0 and [f] = 2"), ["k", "f"])
+    assert (len(before), len(after)) == (0, 2)
+    before, after = _split(evaluate("each [f] = 2 and List.First(_) = 0"), ["k", "f"])
+    assert (len(before), len(after)) == (1, 1)
