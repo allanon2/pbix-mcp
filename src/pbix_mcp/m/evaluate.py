@@ -24,12 +24,47 @@ from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, T
 Resolver = Callable[[str], Any]
 _monotonic = time.monotonic          # the elapsed-time clock DateTime.LocalNow adds to the base (tests replace it)
 
+RUNES_ATTRIBUTE = "CountSupplementaryCodePoints"
+
+
+def runes_attribute(tree: ast.Section) -> Optional[bool]:
+    """The section's ``[CountSupplementaryCodePoints = …]`` (K2): its first field of that name must be a literal; null
+    or no such field says nothing (the host's default stands), a logical sets the mode, anything else fails the
+    document (Power Query raises it as an engine error, not an M error)."""
+    for f in (tree.attributes.fields if tree.attributes is not None else []):
+        if f.name == RUNES_ATTRIBUTE:
+            v = f.value
+            if isinstance(v, ast.Literal) and v.kind == "null":
+                return None
+            if isinstance(v, ast.Literal) and v.kind == "logical":
+                return bool(v.value)
+            raise MError("Expression.Error", f"Module '{tree.name}' contains an invalid value for attribute "
+                                             f"'{RUNES_ATTRIBUTE}'.")
+    return None
+
+
+def section_counts_runes(text: Optional[str]) -> Optional[bool]:
+    """``runes_attribute`` of a section document given as text (a pbix's Section1.m), read from its header alone (the
+    attributes, ``section`` and its name), so a member the parser can't read doesn't hide it. None: no section."""
+    from .check import tokenize
+    if not text:
+        return None
+    toks = tokenize(text)
+    for i, t in enumerate(toks):
+        if text[t.start:t.end] == "section":
+            end = next((u.end for u in toks[i + 1:] if text[u.start:u.end] == ";"), None)
+            if end is None:
+                return None
+            tree = compile_document(text[:end])
+            return runes_attribute(tree) if isinstance(tree, ast.Section) else None
+    return None
+
 
 def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, culture: str = "en-US",
              files: Optional[Callable[[str], bytes]] = None,
              python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
              now_utc: Optional[dt.datetime] = None, time_zone: Optional[dt.tzinfo] = None,
-             throw_on_volatile_functions: bool = False) -> Any:
+             throw_on_volatile_functions: bool = False, count_runes: bool = False) -> Any:
     """The value of an M expression. A section document evaluates to a record of its members. ``files`` reads a
     file File.Contents names (the caller's mapping; it raises sources.UnmappedSource for one it doesn't map).
     ``python`` runs a Python.Execute script (python.Runner; without one the step raises python.ScriptNotRun).
@@ -39,6 +74,12 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
     setting under which LocalNow and FixedLocalNow are errors (W24; a Desktop refresh leaves it off)."""
     tree = compile_document(source) if isinstance(source, str) else source
     ev = _Evaluator(resolve, culture, files, python, now_utc, time_zone, throw_on_volatile_functions)
+    # Text counts UTF-16 units unless the document says [CountSupplementaryCodePoints = true] (rune mode; audit K2)
+    ev.count_runes = count_runes
+    if isinstance(tree, ast.Section):
+        runes = runes_attribute(tree)
+        if runes is not None:
+            ev.count_runes = runes
     if isinstance(tree, ast.Section):
         scope = _Scope({}, None)
         for m in tree.members:

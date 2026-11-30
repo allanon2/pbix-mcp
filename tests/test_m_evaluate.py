@@ -266,7 +266,11 @@ class TestTables:
             # #105's covid batch (audit W)
             "Date.From", "DateTime.LocalNow", "DateTime.FixedLocalNow", "Duration.Days",
             # #105's covid batch (pbix_mcp.m.covid_lists)
-            "List.Contains", "List.First", "List.Select", "Table.TransformColumns", "Table.TransformColumnNames"}
+            "List.Contains", "List.First", "List.Select", "Table.TransformColumns", "Table.TransformColumnNames",
+            # #105's covid batch (pbix_mcp.m.text)
+            "Text.Combine", "Text.Start", "Text.Trim", "Text.Contains", "Text.Replace", "Replacer.ReplaceText",
+            "Comparer.Ordinal", "Comparer.OrdinalIgnoreCase", "Comparer.FromCulture",
+            "Comparer.Equals", "Replacer.ReplaceValue", "Table.ReplaceValue"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",

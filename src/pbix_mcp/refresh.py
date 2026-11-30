@@ -157,7 +157,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             if not texts:
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
             cache[name] = _append([evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture,
-                                            files=files, python=python) for t in texts], name)
+                                            files=files, python=python, count_runes=meta.count_runes)
+                                   for t in texts], name)
         return cache[name]
 
     try:
@@ -169,7 +170,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         missing = _unimplemented(tree, meta)
         if missing:
             return StepPreview("unsupported", names=missing)
-        value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, python=python)
+        value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, python=python,
+                         count_runes=meta.count_runes)
     except UnmappedSource as e:
         return StepPreview("unmapped", path=e.path)
     except ScriptNotRun as e:
@@ -228,7 +230,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
             read = compile_document if own else referenced_document
             cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
-                                                 python=python) for t in texts], name)
+                                                 python=python, count_runes=meta.count_runes) for t in texts], name)
         return cache[name, own]
 
     for name in names:
@@ -659,6 +661,18 @@ def _typed(value: Any, amo: int, table: str, column: str) -> Any:
 
 # --- the model's metadata ------------------------------------------------------
 
+def _counts_runes(work_dir: str) -> bool:
+    """Whether the pbix's section document (its DataMashup's Section1.m) says ``[CountSupplementaryCodePoints = true]``
+    (audit K2/K17): its queries then count text in runes, else in UTF-16 units. Whether Desktop's own refresh, which
+    evaluates the model's partitions, carries the attribute over is not settled (hyp: taken as it does)."""
+    from pbix_mcp import server
+    from pbix_mcp.m.evaluate import section_counts_runes
+    text = server._read_datamashup_m_code(work_dir)
+    if text is None or text.startswith(("[No Section1.m found.", "[Could not parse inner DataMashup ZIP]")):
+        return False
+    return section_counts_runes(text) is True
+
+
 class _Metadata:
     """What a refresh reads from the model's metadata."""
 
@@ -679,6 +693,7 @@ class _Metadata:
                 conn.close()
         finally:
             os.unlink(tmp.name)
+        self.count_runes = _counts_runes(info["work_dir"])
 
     def _read(self, conn: sqlite3.Connection) -> None:
         conn.row_factory = sqlite3.Row

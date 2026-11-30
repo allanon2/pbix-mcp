@@ -336,6 +336,11 @@ DECLARED_RETURNS: dict[str, MType] = {
     "Date.From": MType("date", True), "DateTime.LocalNow": MType("datetime"), "DateTime.FixedLocalNow": MType("datetime"),
     "Duration.Days": _INT32, "Table.ExpandTableColumn": _TABLE, "Table.Join": _TABLE, "Table.NestedJoin": _TABLE,
     "Table.RemoveRowsWithErrors": _TABLE, "Table.SelectRowsWithErrors": _TABLE,
+    # the covid batch's text functions (resolved at the merge, 2026-12-01)
+    "Comparer.Equals": MType("logical"), "Comparer.FromCulture": MType("function"), "Comparer.Ordinal": MType("number"),
+    "Comparer.OrdinalIgnoreCase": MType("number"), "Text.Combine": MType("text"), "Text.Replace": MType("text", True),
+    "Replacer.ReplaceText": MType("text", True), "Text.Start": MType("text", True), "Text.Trim": MType("text", True),
+    "Text.Contains": ANY, "Replacer.ReplaceValue": ANY, "Table.ReplaceValue": _TABLE,
 }
 NOT_DECLARED = frozenset({"Python.Execute"})
 
