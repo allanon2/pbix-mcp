@@ -362,7 +362,8 @@ def _exact_tokens(pattern: str) -> list[tuple[str, str]]:
 def _try_parse_exact(text: str, culture: str) -> Optional[dt.date]:
     """W13: DateTime.TryParseExact(text, {LongDatePattern, ShortDatePattern}, culture): the whole text must follow one
     pattern with no extra white space; d and M take one or two digits, dd and MM two, yyyy four, a month or day name
-    is matched without case, and a day name must be the date's own weekday."""
+    is matched without case, and a day name must be the date's own weekday (measured against .NET Framework 4 on
+    15,558 texts, tests/test_m_covid_w_netfx.py)."""
     c = dtparse.CULTURE_DATA[culture]
     for pattern in (c.long_date, c.short_date):
         got = _match_exact(text, _exact_tokens(pattern), c)
