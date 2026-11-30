@@ -130,9 +130,13 @@ def _parse_datetime(text: str, culture: str) -> tuple[dt.datetime, bool]:
         raise _error(str(e)) from None
     if value is None:
         raise _error("We couldn't parse the input provided as a DateTime value.", "DataFormat.Error")
+    return value, bool(value.hour or value.minute) or _time_marks(text, culture)
+
+
+def _time_marks(text: str, culture: str) -> bool:
+    """Whether the text holds the culture's time separator, AM or PM designator (an empty designator never counts)."""
     c, low = dtparse.CULTURE_DATA[culture], text.lower()
-    timed = bool(value.hour or value.minute) or c.time_sep in low or c.am.lower() in low or c.pm.lower() in low
-    return value, timed
+    return any(mark and mark.lower() in low for mark in (c.time_sep, c.am, c.pm))
 
 
 def datetime_from_text(text: str, culture: str) -> dt.datetime | None:
@@ -280,22 +284,181 @@ def to_datetime(v: Any, culture: str) -> Any:
     raise _error(f"We cannot convert a value of type {kind_of(v)} to type DateTime.")
 
 
-def to_date(v: Any, culture: str) -> Any:
-    """Date.From. Text with a time of day is an error ("11/20/2015 10:59" fails in a Desktop refresh, #104)."""
-    if isinstance(v, str):
-        if v == "":
+_NOT_DATE = "We couldn't convert to Date."
+_MS_PER_DAY = 86_400_000
+_ASCII_DIGITS = frozenset("0123456789")
+
+
+def ole_date(n: Any) -> dt.date:
+    """A number as Date.From reads it, an OLE Automation date (W7-W9): only inside the open range -657435 to 2958466
+    (NaN and the infinities fail too), the day count rounded to the nearest millisecond half away from zero, then
+    the fraction below zero still the time of day; the date part kept."""
+    x = float(n)
+    if not -657435.0 < x < 2958466.0:
+        raise MError("DataFormat.Error", _NOT_DATE, n)
+    ms = int(x * _MS_PER_DAY + (0.5 if x >= 0 else -0.5))
+    if ms < 0:
+        ms += 2 * ((-ms) % _MS_PER_DAY)
+    try:
+        return (_OLE_EPOCH + dt.timedelta(milliseconds=ms)).date()
+    except OverflowError:
+        raise MError("DataFormat.Error", _NOT_DATE, n) from None
+
+
+def _null_text(s: str) -> bool:
+    """W11: empty, U+0020 spaces only, or the word null in any case padded by U+0020 spaces alone."""
+    t = s.strip(" ")
+    return t == "" or len(t) == 4 and t.lower() == "null"
+
+
+def _fast_iso_date(s: str) -> Optional[dt.date]:
+    """W12: the whole text by its length: yyyy-MM-dd, yyyyMMdd, yyyy-MM (day 1), yyyy (1 January), ASCII digits
+    only; None for any other text and for an impossible date (which goes on to the culture's parse)."""
+    n = len(s)
+    if n == 10 and s[4] == "-" and s[7] == "-":
+        parts = (s[:4], s[5:7], s[8:])
+    elif n == 8:
+        parts = (s[:4], s[4:6], s[6:])
+    elif n == 7 and s[4] == "-":
+        parts = (s[:4], s[5:], "01")
+    elif n == 4:
+        parts = (s, "01", "01")
+    else:
+        return None
+    if not all(ch in _ASCII_DIGITS for p in parts for ch in p):
+        return None
+    try:
+        return dt.date(*(int(p) for p in parts))
+    except ValueError:
+        return None
+
+
+# W17: .NET's neutral cultures the fork can name: the language of the cultures it holds (en-US, en-AU).
+NEUTRAL_CULTURES = {"en": "en"}
+
+
+def _exact_tokens(pattern: str) -> list[tuple[str, str]]:
+    """A .NET custom date pattern as (kind, text) runs: a repeated letter is a field, quoted text and any other
+    character a literal."""
+    out, i = [], 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch in "'\"":
+            j = pattern.index(ch, i + 1)
+            out.append(("lit", pattern[i + 1:j]))
+            i = j + 1
+        elif ch in "dMy":
+            j = i
+            while j < len(pattern) and pattern[j] == ch:
+                j += 1
+            out.append(("field", pattern[i:j]))
+            i = j
+        else:
+            out.append(("lit", ch))
+            i += 1
+    return out
+
+
+def _try_parse_exact(text: str, culture: str) -> Optional[dt.date]:
+    """W13: DateTime.TryParseExact(text, {LongDatePattern, ShortDatePattern}, culture): the whole text must follow one
+    pattern with no extra white space; d and M take one or two digits, dd and MM two, yyyy four, a month or day name
+    is matched without case, and a day name must be the date's own weekday."""
+    c = dtparse.CULTURE_DATA[culture]
+    for pattern in (c.long_date, c.short_date):
+        got = _match_exact(text, _exact_tokens(pattern), c)
+        if got is not None:
+            return got
+    return None
+
+
+def _match_exact(text: str, tokens: list[tuple[str, str]], c: Any) -> Optional[dt.date]:
+    pos, year, month, day, weekday = 0, None, None, None, None
+    for kind, tok in tokens:
+        if kind == "lit":
+            if not text.startswith(tok, pos):
+                return None
+            pos += len(tok)
+            continue
+        letter, n = tok[0], len(tok)
+        if letter in "dM" and n >= 3:
+            names = {("d", 3): c.abbr_days, ("d", 4): c.days, ("M", 3): c.abbr_months, ("M", 4): c.months}[letter, min(n, 4)]
+            low = text[pos:].lower()
+            best = max((i for i, name in enumerate(names) if name and low.startswith(name.lower())),
+                       key=lambda i: len(names[i]), default=None)
+            if best is None:
+                return None
+            pos += len(names[best])
+            if letter == "d":
+                weekday = best
+            else:
+                month = best + 1
+            continue
+        lo, hi = (1, 2) if n == 1 and letter in "dM" else (n, n) if letter in "dM" else (4, 4) if n >= 3 else (2, 2)
+        j = pos
+        while j < len(text) and j - pos < hi and text[j] in _ASCII_DIGITS:
+            j += 1
+        if j - pos < lo:
             return None
-        try:
-            d, timed = _parse_datetime(v, culture)
-        except MError as e:
-            if e.reason != "DataFormat.Error":
-                raise                     # a refusal keeps its reason
-            timed = True                  # Desktop's message names the Date type
-        if timed:
-            raise _error("We couldn't parse the input provided as a Date value.", "DataFormat.Error")
-        return d.date()
-    d = to_datetime(v, culture)
-    return None if d is None else d.date()
+        value, pos = int(text[pos:j]), j
+        if letter == "d":
+            day = value
+        elif letter == "M":
+            month = value
+        elif n >= 3:
+            year = value
+        else:
+            if c.two_digit_year_max is None:
+                return None
+            year = c.two_digit_year_max // 100 * 100 + value
+            if year > c.two_digit_year_max:
+                year -= 100
+    if pos != len(text) or None in (year, month, day):
+        return None
+    try:
+        d = dt.date(year, month, day)
+    except ValueError:
+        return None
+    if weekday is not None and (d.weekday() + 1) % 7 != weekday:   # .NET's DayOfWeek: 0 is Sunday
+        return None
+    return d
+
+
+def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
+    """Date.From of a value, in a resolved culture; Table.TransformColumnTypes' date conversion is the same function
+    (W1-W18). A datetimezone is read in ``zone``, the engine's time zone (None: the machine's)."""
+    if v is None:
+        return None
+    kind = kind_of(v)
+    if kind == "date":
+        return v                                          # W3
+    if kind == "datetime":
+        return v.date()                                   # W5: truncated
+    if kind == "datetimezone":
+        return (v.astimezone(zone) if zone is not None else v.astimezone()).date()   # W6: the offset isn't kept
+    if kind == "number":
+        return ole_date(v)                                # W7-W9
+    if kind != "text":
+        raise MError("DataFormat.Error", _NOT_DATE, v)    # W10
+    if _null_text(v):
+        return None                                       # W11
+    fast = _fast_iso_date(v)
+    if fast is not None:
+        return fast                                       # W12
+    if culture in NEUTRAL_CULTURES.values():              # W17: the culture's parse throws for a neutral culture
+        raise MError("Expression.Error", f"Culture '{culture}' is a neutral culture. It cannot be used to convert "
+                                         "to or from text.")
+    exact = _try_parse_exact(v, culture)
+    if exact is not None:
+        return exact                                      # W13
+    try:
+        d, timed = _parse_datetime(v, culture)            # W13, W14
+    except MError as e:
+        if e.reason != "DataFormat.Error" and not _time_marks(v, culture):
+            raise                     # a refusal keeps its reason
+        timed = True                  # unread, or rejected for its time marks whatever it reads as (W15)
+    if timed:
+        raise MError("DataFormat.Error", "We couldn't parse the input provided as a Date value.", v)   # W16
+    return d.date()
 
 
 def to_logical(v: Any, culture: str) -> Any:
@@ -444,7 +607,7 @@ def _transform_column_types(evaluator: Any) -> Function:
                     if isinstance(cell, CellError):
                         continue
                     try:
-                        r[i] = conv(cell, name)
+                        r[i] = to_date(cell, name, evaluator.time_zone) if conv is to_date else conv(cell, name)
                     except MError as e:
                         r[i] = CellError(e)
             types[i] = t

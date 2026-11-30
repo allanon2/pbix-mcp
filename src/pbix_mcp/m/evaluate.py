@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import time
 from typing import Any, Callable, Optional
 
 from . import ast
@@ -20,16 +21,23 @@ from .check import compile_document
 from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
 
 Resolver = Callable[[str], Any]
+_monotonic = time.monotonic          # the elapsed-time clock DateTime.LocalNow adds to the base (tests replace it)
 
 
 def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, culture: str = "en-US",
              files: Optional[Callable[[str], bytes]] = None,
-             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> Any:
+             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
+             now_utc: Optional[dt.datetime] = None, time_zone: Optional[dt.tzinfo] = None,
+             throw_on_volatile_functions: bool = False) -> Any:
     """The value of an M expression. A section document evaluates to a record of its members. ``files`` reads a
     file File.Contents names (the caller's mapping; it raises sources.UnmappedSource for one it doesn't map).
-    ``python`` runs a Python.Execute script (python.Runner; without one the step raises python.ScriptNotRun)."""
+    ``python`` runs a Python.Execute script (python.Runner; without one the step raises python.ScriptNotRun).
+    ``now_utc`` (an aware datetime; default the real clock) is the evaluation's fixed instant: FixedLocalNow is it,
+    LocalNow it plus the time elapsed since; ``time_zone`` (default the machine's) is the engine's zone, which they
+    and Date.From of a datetimezone read in (W6, W20-W23). ``throw_on_volatile_functions`` is the host's folding
+    setting under which LocalNow and FixedLocalNow are errors (W24; a Desktop refresh leaves it off)."""
     tree = compile_document(source) if isinstance(source, str) else source
-    ev = _Evaluator(resolve, culture, files, python)
+    ev = _Evaluator(resolve, culture, files, python, now_utc, time_zone, throw_on_volatile_functions)
     if isinstance(tree, ast.Section):
         scope = _Scope({}, None)
         for m in tree.members:
@@ -74,11 +82,39 @@ class _Scope:
 
 class _Evaluator:
     def __init__(self, resolve: Optional[Resolver], culture: str, files: Optional[Callable[[str], bytes]] = None,
-                 python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None):
+                 python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
+                 now_utc: Optional[dt.datetime] = None, time_zone: Optional[dt.tzinfo] = None,
+                 throw_on_volatile_functions: bool = False):
+        self.throw_on_volatile_functions = throw_on_volatile_functions
         self.resolve = resolve
         self.culture = culture
         self.files = files
         self.python = python
+        if now_utc is None:
+            now_utc = dt.datetime.now(dt.timezone.utc)
+        elif now_utc.utcoffset() is None:
+            raise ValueError("now_utc must be an aware datetime")
+        self.now_utc = now_utc.astimezone(dt.timezone.utc)
+        self.time_zone = time_zone
+        self._started = _monotonic()
+
+    def _local(self, utc: dt.datetime) -> dt.datetime:
+        zoned = utc.astimezone(self.time_zone) if self.time_zone is not None else utc.astimezone()
+        return zoned.replace(tzinfo=None)
+
+    def _volatile(self) -> None:
+        if self.throw_on_volatile_functions:              # W24
+            raise MError("Expression.Error", "We don't support volatile functions in this context.")
+
+    def fixed_local_now(self) -> dt.datetime:
+        """W21: the evaluation's fixed instant, in the engine's zone."""
+        self._volatile()
+        return self._local(self.now_utc)
+
+    def local_now(self) -> dt.datetime:
+        """W20, W23: the clock read again at each call, started at the fixed instant."""
+        self._volatile()
+        return self._local(self.now_utc + dt.timedelta(seconds=_monotonic() - self._started))
 
     def thunk(self, node: ast.Node, scope: _Scope) -> Thunk:
         return Thunk(lambda: self.eval(node, scope))
@@ -455,6 +491,10 @@ def _binary(op: str, left: Any, right: Any) -> Any:
         return add_duration(right, left)               # duration + x is x moved
     if op == "-" and kl == kr and kl in ("date", "datetime", "datetimezone"):
         return left - right
+    if op == "-" and kl == "date":                     # W29
+        from .dates import _KIND_NAME
+        raise MError("Expression.Error", f"We cannot apply operator - to types Date and {_KIND_NAME[kr]}.",
+                     Record.of({"Operator": "-", "Left": left, "Right": right}))
     raise MError("Expression.Error", f"The operator {op} can't be applied to {kl} and {kr} values.")
 
 

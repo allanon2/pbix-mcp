@@ -424,6 +424,33 @@ def _total_days(v: Any) -> Optional[float]:
     return v / dt.timedelta(days=1)
 
 
+_DAY_TICKS = 864_000_000_000
+
+
+def _days(v: Any) -> Optional[int]:
+    """Duration.Days (W30, W31): the whole days of a duration's 100 ns ticks, truncated toward zero, so the days part
+    takes the duration's sign (-1 day -12 hours is -1, -12 hours is 0)."""
+    if v is None:
+        return None
+    if kind_of(v) != "duration":
+        raise cast_error(v, "Duration")
+    ticks = (v.days * 86_400 + v.seconds) * 10_000_000 + v.microseconds * 10
+    whole = abs(ticks) // _DAY_TICKS
+    return -whole if ticks < 0 else whole
+
+
+def _date_from(evaluator: Any) -> Function:
+    def call(value: Any, culture: Any = None) -> Any:
+        from .library import NEUTRAL_CULTURES, _culture, to_date
+        if culture is not None and not isinstance(culture, str):
+            raise cast_error(culture, "Text")             # W1
+        neutral = NEUTRAL_CULTURES.get(culture.lower()) if isinstance(culture, str) else None
+        # W2: the culture is resolved before the value's kind is looked at; W17: a neutral one resolves too
+        name = neutral if neutral is not None else _culture(culture, evaluator.culture)
+        return to_date(value, name, evaluator.time_zone)
+    return Function("Date.From", call, 1, 2)
+
+
 def _list_dates(start: Any, count: Any, step: Any) -> list[Any]:
     """``count`` dates from ``start``, ``step`` apart: item i is start + step × i while i < count (so a fractional
     count (so a fractional
@@ -502,6 +529,11 @@ DATES: dict[str, Any] = {
     "Date.EndOfWeek": _week_function("Date.EndOfWeek"),
     "Date.ToText": _date_to_text,
     "Duration.TotalDays": Function("Duration.TotalDays", _total_days, 1, 1),
+    "Duration.Days": Function("Duration.Days", _days, 1, 1),
+    "Date.From": _date_from,
+    # W19-W23: the evaluator's clock, read in its time zone
+    "DateTime.LocalNow": lambda ev: Function("DateTime.LocalNow", ev.local_now, 0, 0),
+    "DateTime.FixedLocalNow": lambda ev: Function("DateTime.FixedLocalNow", ev.fixed_local_now, 0, 0),
     "List.Dates": Function("List.Dates", _list_dates, 3, 3),
     "Text.From": _text_from,
     "Text.PadStart": Function("Text.PadStart", _pad_start, 2, 3),
