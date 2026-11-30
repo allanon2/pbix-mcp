@@ -25,6 +25,7 @@ from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Any, Callable, Optional, TypeVar
 
 from . import dtparse
+from .covid_lists import COVID_LISTS
 from .values import ANY, CellError, Function, MError, MType, Record, Table, force, keep_row, kind_of
 
 # The cultures conversions know (#104's probes for en-US; en-AU's from the same probes with an explicit "en-AU"
@@ -753,6 +754,7 @@ from .joins import JOINS; TABLES.update(JOINS)  # noqa: E402,E702  (tier 2: Tabl
 
 LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
+LIBRARY.update(COVID_LISTS)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

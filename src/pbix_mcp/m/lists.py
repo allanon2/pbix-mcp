@@ -139,12 +139,23 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
         if precision not in (PRECISION_DOUBLE, PRECISION_DECIMAL):
             raise _error("The value for a 'Precision.Type' enumeration was not one of the allowed values: "
                          "'Precision.Double, Precision.Decimal'.", precision)
-    decimal = precision == PRECISION_DECIMAL
-    started, doubles, total = False, False, None
+    acc = SumAccumulator(precision)
     for item in items:
-        v = force(item)                            # an error item fails the sum when reached
+        acc.add(force(item))                       # an error item fails the sum when reached
+    return acc.value()
+
+
+class SumAccumulator:
+    """List.Sum's accumulator: values added one by one as they arrive (Table.Group's rewrite pushes them, MR9)."""
+
+    def __init__(self, precision: Any = None):
+        self.decimal = precision == PRECISION_DECIMAL
+        self.started, self.doubles, self.total = False, False, None
+
+    def add(self, v: Any) -> None:
         if v is None:
-            continue
+            return
+        decimal, started, doubles, total = self.decimal, self.started, self.doubles, self.total
         if not started:
             started, doubles = True, _is_number(v)
             total = (Decimal(0) if decimal else 0.0) if doubles else _zero(v)
@@ -156,14 +167,18 @@ def _list_sum(items: Any, precision: Any = None) -> Any:
             total += _as_double(v)
         else:
             total = _add(total, v)
-    if not started:
-        return None
-    if isinstance(total, Decimal):                 # the evaluator has no decimal numbers: the nearest double, which
-        if len(total.normalize().as_tuple().digits) > 15:   # reads back as the same digits up to 15 of them
-            raise _error("List.Sum: a Precision.Decimal result of more than 15 significant digits isn't supported "
-                         "yet (the evaluator has no decimal numbers).")
-        return _number(float(total))
-    return _number(total) if doubles else total
+        self.started, self.doubles, self.total = started, doubles, total
+
+    def value(self) -> Any:
+        started, doubles, total = self.started, self.doubles, self.total
+        if not started:
+            return None
+        if isinstance(total, Decimal):             # the evaluator has no decimal numbers: the nearest double, which
+            if len(total.normalize().as_tuple().digits) > 15:   # reads back as the same digits up to 15 of them
+                raise _error("List.Sum: a Precision.Decimal result of more than 15 significant digits isn't "
+                             "supported yet (the evaluator has no decimal numbers).")
+            return _number(float(total))
+        return _number(total) if doubles else total
 
 
 # --- List.Numbers -----------------------------------------------------------------------------------------------------

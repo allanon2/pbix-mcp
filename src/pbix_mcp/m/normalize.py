@@ -1,0 +1,484 @@
+"""Power Query's query normalizer, as Table.Group's accumulator rewrite uses it (pivot-studio #105, the covid batch;
+the rule ids are the audit's MN1-MN20, section M.N).
+
+A pure AST-to-AST pass over an M-defined function of one parameter. ``expression_of`` gives the function's expression
+as Power Query hands it over: every name the function's body takes from outside (a step, a library function, a
+literal) is a constant node holding its value (MN1, MN2). ``normalize`` then runs up to four rounds of constant
+folding, inlining and nested-function collapsing (MN3), stopping early when a round changes nothing or the
+expression has grown by more than 500 nodes. ``convertible`` is the shape test the rewriter runs after it (MR3).
+
+Known differences: the folding rules that rewrite a comparison or a logical against a constant keeping the other side
+(MN9's identity cases, MN13), and List.Sum/List.Product of a literal list (MN14), aren't ported: see the audit.
+"""
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass, fields, replace
+from typing import Any, Callable, Optional
+
+from . import ast
+from .values import Function, MError, Record
+
+MAX_ROUNDS = 4             # MN3
+COMPLEXITY_LIMIT = 500     # MN3, MN17
+
+# Library functions Power Query treats as volatile (opaque): never folded, never inlined (MN7). None of them is in
+# the fork's library today; their names are listed so one added later stays unfolded.
+OPAQUE = frozenset({"Number.Random", "Number.RandomBetween", "DateTime.LocalNow", "DateTime.FixedLocalNow",
+                    "DateTimeZone.LocalNow", "DateTimeZone.FixedLocalNow", "DateTimeZone.UtcNow",
+                    "DateTimeZone.FixedUtcNow"})
+
+_PRIMITIVE = (type(None), bool, int, float, str, bytes)
+
+
+@dataclass(eq=False)
+class Const(ast.Node):
+    """A constant expression: a value folded in or taken from the function's closure (MN1)."""
+    value: Any
+
+    def __eq__(self, other: Any) -> bool:
+        if not isinstance(other, Const):
+            return False
+        a, b = self.value, other.value
+        if a is b:
+            return True
+        return type(a) is type(b) and not isinstance(a, (list, Record, Function, ast.Node)) and a == b
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+@dataclass(eq=False)
+class Hole(ast.Node):
+    """A placeholder the rewriter puts where an accumulator's result goes (MR6)."""
+    index: int
+
+
+_fresh = itertools.count()
+
+
+# --- the generic walk -------------------------------------------------------------------------------------------------
+
+_SKIP = {"parameters", "return_type", "type", "start", "end"}
+
+
+def _map(node: ast.Node, f: Callable[[ast.Node], ast.Node]) -> ast.Node:
+    """``node`` with ``f`` applied to each expression directly under it (types and parameters are left alone)."""
+    changes = {}
+    for fl in fields(node):
+        if fl.name in _SKIP or (isinstance(node, ast.Binary) and fl.name == "right" and node.op in ("as", "is")):
+            continue
+        v = getattr(node, fl.name)
+        if isinstance(v, ast.Node):
+            nv = f(v)
+            if nv is not v:
+                changes[fl.name] = nv
+        elif isinstance(v, list) and any(isinstance(x, ast.Node) for x in v):
+            nv = [f(x) if isinstance(x, ast.Node) else x for x in v]
+            if any(a is not b for a, b in zip(nv, v)):
+                changes[fl.name] = nv
+    return replace(node, **changes) if changes else node
+
+
+def _binds(node: ast.Node) -> list[str]:
+    """The names a node declares for what is under it."""
+    if isinstance(node, ast.Function):
+        return [p.name for p in node.parameters]
+    if isinstance(node, ast.Let):
+        return [b.name for b in node.bindings]
+    if isinstance(node, ast.RecordExpr):
+        return [f.name for f in node.fields]
+    return []
+
+
+def complexity(node: ast.Node) -> int:
+    """The number of expression nodes (MN17)."""
+    return 1 + sum(complexity(c) for c in _children(node))
+
+
+def _children(node: ast.Node) -> list[ast.Node]:
+    out: list[ast.Node] = []
+    _map(node, lambda c: (out.append(c), c)[1])
+    return out
+
+
+# --- MN1, MN2: the function's expression ------------------------------------------------------------------------------
+
+def expression_of(fn: Function) -> Optional[ast.Function]:
+    """An M-defined function's expression with its closure's names and its literals as constants (MN1, MN2); None
+    for a library function, which has no expression."""
+    if fn.node is None or fn.closure is None:
+        return None
+    ev, scope = fn.closure
+    return _substitute(fn.node, ev, scope, frozenset())
+
+
+def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.Node:
+    if isinstance(node, ast.Literal):
+        return Const(ev.eval(node, scope))
+    if isinstance(node, ast.FieldAccess) and node.target is None:       # [x] in an each reads _ (MN2)
+        node = replace(node, target=ast.Identifier("_"))
+    if isinstance(node, ast.FieldProjection) and node.target is None:
+        node = replace(node, target=ast.Identifier("_"))
+    if isinstance(node, ast.Identifier) and (node.predefined or node.name not in bound):
+        try:
+            return Const(ev.lookup(node.name, scope))                   # MN1: the closure's value
+        except MError:
+            return node                                                  # MN1: a failing name stays a name
+    inner = bound | frozenset(_binds(node))
+    return _map(node, lambda c: _substitute(c, ev, scope, inner))
+
+
+# --- MN4-MN15: constant folding ---------------------------------------------------------------------------------------
+
+def _evaluate(ev: Any, node: ast.Node) -> Any:
+    from .evaluate import _Scope
+    return ev.eval(node, _Scope({}, None))
+
+
+def _is_const(node: ast.Node) -> bool:
+    return isinstance(node, Const)
+
+
+def _opaque(value: Any) -> bool:
+    return isinstance(value, Function) and value.name in OPAQUE
+
+
+def fold(node: ast.Node, ev: Any) -> ast.Node:
+    """One constant-folding pass, bottom up (MN4-MN15)."""
+    node = _map(node, lambda c: fold(c, ev))
+    if isinstance(node, ast.Binary):
+        return _fold_binary(node, ev)
+    if isinstance(node, ast.Unary) and _is_const(node.operand):               # MN6
+        return _try_const(ev, node)
+    if isinstance(node, ast.Invoke):
+        return _fold_invoke(node, ev)
+    if isinstance(node, ast.ItemAccess) and _is_const(node.target) and _is_const(node.index):    # MN10
+        return _try_const(ev, replace(node, optional=False))
+    if isinstance(node, ast.ListExpr) and all(_is_const(x) for x in node.items):                  # MN11
+        return Const([x.value for x in node.items])
+    if isinstance(node, ast.RecordExpr) and all(_is_const(f.value) for f in node.fields) \
+            and len({f.name for f in node.fields}) == len(node.fields):                           # MN11
+        return Const(Record.of({f.name: f.value.value for f in node.fields}))
+    if isinstance(node, ast.FieldAccess) and _is_const(node.target) and isinstance(node.target.value, Record):  # MN12
+        rec = node.target.value
+        if node.name in rec.fields:
+            try:
+                return Const(rec[node.name])
+            except MError:
+                return node
+        return Const(None) if node.optional else node
+    if isinstance(node, ast.If) and _is_const(node.condition) and isinstance(node.condition.value, bool):  # MN13
+        return node.then if node.condition.value else node.otherwise
+    return node
+
+
+def _try_const(ev: Any, node: ast.Node) -> ast.Node:
+    try:
+        return Const(_evaluate(ev, node))
+    except MError:
+        return node                                  # an error leaves the expression as written (MN5, MN6, MN10)
+
+
+_ASSOCIATIVE = ("+", "*", "&")
+
+
+def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
+    op, left, right = node.op, node.left, node.right
+    if op in ("as", "is"):
+        return node
+    if _is_const(left) and _is_const(right):                                      # MN5
+        folded = _try_const(ev, node)
+        if folded is not node:
+            return folded
+    if _is_const(right):
+        if op == "and" and right.value is False:                                  # MN9
+            return Const(False)
+        if op == "or" and right.value is True:
+            return Const(True)
+    elif _is_const(left):
+        if op == "??":                                                            # MN8
+            return right if left.value is None else left
+        if op == "and" and left.value is False:                                   # MN9
+            return Const(False)
+        if op == "or" and left.value is True:
+            return Const(True)
+    if isinstance(left, ast.If) and _is_const(left.then) and _is_const(left.otherwise) and _is_const(right):  # MN13
+        a = _try_const(ev, ast.Binary(op, left.then, right))
+        b = _try_const(ev, ast.Binary(op, left.otherwise, right))
+        if _is_const(a) and _is_const(b) and isinstance(a.value, bool) and isinstance(b.value, bool):
+            if a.value:
+                return Const(True) if b.value else left.condition
+            return ast.Unary("not", left.condition) if b.value else Const(False)
+    if op in _ASSOCIATIVE:                                                        # MN15
+        if isinstance(right, ast.Binary) and right.op == op and _is_const(left) and _is_const(right.left):
+            combined = _try_const(ev, ast.Binary(op, left, right.left))
+            if _is_const(combined):
+                return ast.Binary(op, combined, right.right)
+        if isinstance(left, ast.Binary) and left.op == op and _is_const(left.right) and _is_const(right):
+            combined = _try_const(ev, ast.Binary(op, left.right, right))
+            if _is_const(combined):
+                return ast.Binary(op, left.left, combined)
+    return node
+
+
+def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
+    if not _is_const(node.function) or not isinstance(node.function.value, Function) or _opaque(node.function.value):
+        return node
+    fn = node.function.value
+    if fn.node is None and fn.name == "List.Contains" and len(node.arguments) == 2 \
+            and _is_const(node.arguments[0]) and isinstance(node.arguments[0].value, list) \
+            and not node.arguments[0].value:                                       # MN13: nothing to find
+        return Const(False)
+    if all(_is_const(a) for a in node.arguments):                                 # MN7
+        try:
+            return Const(fn.invoke([a.value for a in node.arguments]))
+        except MError:
+            pass
+    if fn.node is None and fn.name == "List.Sum" and len(node.arguments) == 1:   # MN14
+        members = _as_list_expression(node.arguments[0], 10)
+        if members is not None:
+            return _expand_sum(members)
+    return node                                      # MN16's rewriters: none is in the fork's library
+
+
+def _as_list_expression(node: ast.Node, most: int) -> Optional[list]:
+    """A list literal, or a constant list, of at most ``most`` members (MN14)."""
+    if isinstance(node, ast.ListExpr) and not any(isinstance(x, ast.Range) for x in node.items):
+        return list(node.items) if len(node.items) <= most else None
+    if isinstance(node, Const) and isinstance(node.value, list) and len(node.value) <= most:
+        from .values import force
+        return [Const(force(x)) for x in node.value]
+    return None
+
+
+def _expand_sum(members: list) -> ast.Node:
+    """List.Sum({a, b, ...}) as additions: a null constant skipped, any other member read as 0 when null; the sum
+    null when every non-constant member is null and no constant member is non-null (MN14)."""
+    total = all_null = None
+    constant = False
+    for item in members:
+        if _is_const(item):
+            if item.value is None:
+                continue
+            term, test, constant = item, None, True
+        else:
+            test = ast.Binary("=", item, Const(None))
+            term = ast.If(test, Const(0), item)
+        total = term if total is None else ast.Binary("+", total, term)
+        all_null = test if all_null is None else (ast.Binary("and", all_null, test) if test is not None else all_null)
+    if total is None:
+        return Const(None)
+    return total if constant else ast.If(all_null, Const(None), total)
+
+
+# --- MN17, MN18: inlining ---------------------------------------------------------------------------------------------
+
+def _simple(node: ast.Node) -> bool:
+    """MN18: a name, a constant, a field of a simple expression, an empty list or record."""
+    if isinstance(node, (ast.Identifier, Const)):
+        return True
+    if isinstance(node, ast.FieldAccess):
+        return node.target is not None and _simple(node.target)
+    if isinstance(node, ast.ListExpr):
+        return not node.items
+    if isinstance(node, ast.RecordExpr):
+        return not node.fields
+    return False
+
+
+class _Inliner:
+    def __init__(self, limit: int):
+        self.limit, self.used = limit, 0
+
+    def visit(self, node: ast.Node, env: dict) -> ast.Node:
+        if isinstance(node, ast.Identifier):
+            value = env.get(node.name)
+            return value if value is not None else node
+        if isinstance(node, ast.Invoke):
+            return self.invoke(node, env)
+        if isinstance(node, ast.Function):
+            return self.function(node, env, None)
+        names = _binds(node)
+        if names:                                       # let variables and record fields are not inlined (MN18)
+            inner = {**env, **{n: None for n in names}}
+            return _map(node, lambda c: self.visit(c, inner))
+        return _map(node, lambda c: self.visit(c, env))
+
+    def function(self, node: ast.Function, env: dict, args: Optional[list]) -> ast.Function:
+        params = list(node.parameters)
+        inner = dict(env)
+        for i, p in enumerate(params):
+            if args is not None:
+                inner[p.name] = args[i]
+            elif p.name in env:                         # a parameter that would capture a name being inlined
+                fresh = f"{p.name}#{next(_fresh)}"
+                params[i] = replace(p, name=fresh)
+                inner[p.name] = ast.Identifier(fresh)
+            else:
+                inner[p.name] = None
+        body = self.visit(node.body, inner)
+        if body is node.body and params == list(node.parameters):
+            return node
+        return replace(node, parameters=params, body=body)
+
+    def invoke(self, node: ast.Invoke, env: dict) -> ast.Node:
+        args = [self.visit(a, env) for a in node.arguments]
+        if all(_simple(a) for a in args):
+            target = node.function if isinstance(node.function, ast.Function) else None
+            if target is None and _is_const(node.function) and isinstance(node.function.value, Function) \
+                    and not _opaque(node.function.value):
+                target = expression_of(node.function.value)
+            if target is not None:
+                required = sum(1 for p in target.parameters if not p.optional)
+                if required <= len(args) <= len(target.parameters):
+                    cost = complexity(target)
+                    if self.used + cost <= self.limit:                   # MN17
+                        self.used += cost
+                        args = args + [Const(None)] * (len(target.parameters) - len(args))
+                        return self.function(target, env, args).body
+        fn = self.visit(node.function, env)
+        if fn is node.function and all(a is b for a, b in zip(args, node.arguments)):
+            return node
+        return replace(node, function=fn, arguments=args)
+
+
+def inline(node: ast.Node, limit: int) -> ast.Node:
+    return _Inliner(limit).visit(node, {})
+
+
+# --- MN19: collapsing nested functions --------------------------------------------------------------------------------
+
+def collapse(node: ast.Node, ev: Any) -> ast.Node:
+    """Every function inside the outer one becomes a constant function; one that reads names declared around it
+    becomes a constant function of those names, invoked with them (MN19)."""
+    return _Collapser(ev).visit(node, [])
+
+
+class _Collapser:
+    def __init__(self, ev: Any):
+        self.ev = ev
+
+    def visit(self, node: ast.Node, scopes: list) -> ast.Node:
+        if isinstance(node, ast.Identifier) and not node.predefined:
+            for depth in range(len(scopes) - 1, -1, -1):
+                names, refs = scopes[depth]
+                if node.name in names:
+                    scopes[-1][1].setdefault(node.name, depth + 1)
+                    break
+            return node
+        names = _binds(node)
+        if not names and not isinstance(node, ast.Function):
+            return _map(node, lambda c: self.visit(c, scopes))
+        scopes.append((set(names), {}))
+        out = _map(node, lambda c: self.visit(c, scopes))
+        _, refs = scopes.pop()
+        outer = [n for n, d in refs.items() if d <= len(scopes)]
+        if scopes:
+            for n in outer:
+                scopes[-1][1].setdefault(n, refs[n])
+        if not isinstance(node, ast.Function) or not scopes:
+            return out
+        if outer:
+            out = ast.Function([ast.Parameter(n) for n in outer], None, out)
+        value = self._compile(out)
+        if outer:
+            return ast.Invoke(Const(value), [ast.Identifier(n) for n in outer])
+        return Const(value)
+
+    def _compile(self, node: ast.Function) -> Function:
+        from .evaluate import _Scope
+        scope = _Scope({}, None)
+        fn = self.ev._Function(node, scope)
+        fn.closure = (self.ev, scope)
+        return fn
+
+
+# --- MN3: the rounds --------------------------------------------------------------------------------------------------
+
+def normalize(node: ast.Function, ev: Any) -> ast.Function:
+    """Up to four rounds of folding, inlining and collapsing, stopping when a round changes nothing or the
+    expression has grown by more than 500 nodes (MN3)."""
+    grown = 0
+    for _ in range(MAX_ROUNDS):
+        if grown > COMPLEXITY_LIMIT:
+            break
+        before = node
+        node = fold(node, ev)
+        node = inline(node, min(COMPLEXITY_LIMIT - grown, COMPLEXITY_LIMIT))
+        node = collapse(node, ev)
+        if node == before:
+            break
+        grown += complexity(node) - complexity(before)
+    return node
+
+
+# --- MR3: the shape the rewriter converts -----------------------------------------------------------------------------
+
+def convertible(fn: ast.Function) -> bool:
+    """A normalized function of one parameter whose body is only binaries, constants, field accesses, ifs,
+    invocations, unaries and the parameter itself (MR3)."""
+    if len(fn.parameters) != 1:
+        return False
+    param = fn.parameters[0].name
+
+    def ok(n: ast.Node) -> bool:
+        if isinstance(n, Const):
+            return True
+        if isinstance(n, ast.Identifier):
+            return n.name == param and not n.predefined
+        if isinstance(n, ast.Binary):
+            return ok(n.left) and (n.op in ("as", "is") or ok(n.right))
+        if isinstance(n, ast.Unary):
+            return ok(n.operand)
+        if isinstance(n, ast.FieldAccess):
+            return n.target is not None and ok(n.target)
+        if isinstance(n, ast.If):
+            return ok(n.condition) and ok(n.then) and ok(n.otherwise)
+        if isinstance(n, ast.Invoke):
+            return ok(n.function) and all(ok(a) for a in n.arguments)
+        return False
+    return ok(fn.body)
+
+
+# --- a printer for tests ----------------------------------------------------------------------------------------------
+
+def show(node: ast.Node) -> str:
+    """Compact M-like text of a (normalized) expression: a constant is ``<value>``, a function constant ``<name>``."""
+    if isinstance(node, Const):
+        v = node.value
+        if isinstance(v, Function):
+            return f"<{v.name}>" if v.node is None else f"<fn {show(v.node)}>"
+        if isinstance(v, list):
+            return "<{" + ", ".join(repr(x) for x in v) + "}>"
+        if isinstance(v, Record):
+            return "<[" + ", ".join(f"{k}={v[k]!r}" for k in v.fields) + "]>"
+        return f"<{v!r}>"
+    if isinstance(node, Hole):
+        return f"#{node.index}"
+    if isinstance(node, ast.Identifier):
+        return node.name.split("#")[0] + ("'" if "#" in node.name else "")     # a renamed parameter: name'
+    if isinstance(node, ast.Literal):
+        return repr(node.value)
+    if isinstance(node, ast.Binary):
+        right = node.right if isinstance(node.right, ast.Node) else node.right
+        return f"({show(node.left)} {node.op} {show(right) if not node.op in ('as', 'is') else '?'})"
+    if isinstance(node, ast.Unary):
+        return f"({node.op} {show(node.operand)})"
+    if isinstance(node, ast.FieldAccess):
+        t = "" if node.target is None else show(node.target)
+        return f"{t}[{node.name}]" + ("?" if node.optional else "")
+    if isinstance(node, ast.ItemAccess):
+        return f"{show(node.target)}{{{show(node.index)}}}"
+    if isinstance(node, ast.Invoke):
+        return f"{show(node.function)}(" + ", ".join(show(a) for a in node.arguments) + ")"
+    if isinstance(node, ast.If):
+        return f"if {show(node.condition)} then {show(node.then)} else {show(node.otherwise)}"
+    if isinstance(node, ast.Function):
+        return "(" + ", ".join(show(ast.Identifier(p.name)) for p in node.parameters) + f") => {show(node.body)}"
+    if isinstance(node, ast.Let):
+        return "let " + ", ".join(f"{b.name} = {show(b.value)}" for b in node.bindings) + f" in {show(node.body)}"
+    if isinstance(node, ast.ListExpr):
+        return "{" + ", ".join(show(x) for x in node.items) + "}"
+    if isinstance(node, ast.RecordExpr):
+        return "[" + ", ".join(f"{f.name} = {show(f.value)}" for f in node.fields) + "]"
+    return type(node).__name__
