@@ -202,6 +202,13 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
             return Const(False)
         if op == "or" and left.value is True:
             return Const(True)
+    if isinstance(left, ast.If) and _is_const(left.then) and _is_const(left.otherwise) and _is_const(right):  # MN13
+        a = _try_const(ev, ast.Binary(op, left.then, right))
+        b = _try_const(ev, ast.Binary(op, left.otherwise, right))
+        if _is_const(a) and _is_const(b) and isinstance(a.value, bool) and isinstance(b.value, bool):
+            if a.value:
+                return Const(True) if b.value else left.condition
+            return ast.Unary("not", left.condition) if b.value else Const(False)
     if op in _ASSOCIATIVE:                                                        # MN15
         if isinstance(right, ast.Binary) and right.op == op and _is_const(left) and _is_const(right.left):
             combined = _try_const(ev, ast.Binary(op, left, right.left))
@@ -218,12 +225,50 @@ def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
     if not _is_const(node.function) or not isinstance(node.function.value, Function) or _opaque(node.function.value):
         return node
     fn = node.function.value
+    if fn.node is None and fn.name == "List.Contains" and len(node.arguments) == 2 \
+            and _is_const(node.arguments[0]) and isinstance(node.arguments[0].value, list) \
+            and not node.arguments[0].value:                                       # MN13: nothing to find
+        return Const(False)
     if all(_is_const(a) for a in node.arguments):                                 # MN7
         try:
             return Const(fn.invoke([a.value for a in node.arguments]))
         except MError:
             pass
+    if fn.node is None and fn.name == "List.Sum" and len(node.arguments) == 1:   # MN14
+        members = _as_list_expression(node.arguments[0], 10)
+        if members is not None:
+            return _expand_sum(members)
     return node                                      # MN16's rewriters: none is in the fork's library
+
+
+def _as_list_expression(node: ast.Node, most: int) -> Optional[list]:
+    """A list literal, or a constant list, of at most ``most`` members (MN14)."""
+    if isinstance(node, ast.ListExpr) and not any(isinstance(x, ast.Range) for x in node.items):
+        return list(node.items) if len(node.items) <= most else None
+    if isinstance(node, Const) and isinstance(node.value, list) and len(node.value) <= most:
+        from .values import force
+        return [Const(force(x)) for x in node.value]
+    return None
+
+
+def _expand_sum(members: list) -> ast.Node:
+    """List.Sum({a, b, ...}) as additions: a null constant skipped, any other member read as 0 when null; the sum
+    null when every non-constant member is null and no constant member is non-null (MN14)."""
+    total = all_null = None
+    constant = False
+    for item in members:
+        if _is_const(item):
+            if item.value is None:
+                continue
+            term, test, constant = item, None, True
+        else:
+            test = ast.Binary("=", item, Const(None))
+            term = ast.If(test, Const(0), item)
+        total = term if total is None else ast.Binary("+", total, term)
+        all_null = test if all_null is None else (ast.Binary("and", all_null, test) if test is not None else all_null)
+    if total is None:
+        return Const(None)
+    return total if constant else ast.If(all_null, Const(None), total)
 
 
 # --- MN17, MN18: inlining ---------------------------------------------------------------------------------------------

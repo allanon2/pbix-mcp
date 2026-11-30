@@ -139,3 +139,28 @@ def test_mr12_a_step_predicate_is_a_constant():
 
 def test_mr3_an_accumulation_inside_a_let_is_not_rewritten():
     assert one("each let s = List.Sum(List.Select([v], (x) => null)) in s") is None   # plain: nothing kept
+
+
+def test_mr9_list_sum_fails_at_the_push_of_a_text_value():
+    # the accumulator is chosen and added to at each push: "a" fails before the error cell is reached
+    cell = one("each List.Sum([v])", '{{1, "a"}, {1, error "e"}}')
+    assert isinstance(cell, CellError) and cell.error.message != "e"
+    assert message(one("each List.Sum([v])", '{{1, error "e"}, {1, "a"}}')) == "e"
+
+
+def test_mn14_an_expanded_sum_is_rewritten():
+    assert message(one("each List.Sum({List.Sum(List.Select([v], (x) => null))})")) == NULL_CAST
+
+
+def test_mn13_an_if_comparison_dropping_the_group_is_a_constant():
+    assert one("each (if List.Sum([v]) > 1 then 1 else 2) > 0", '{{1, error "e"}}') is True
+
+
+def test_mr4_list_sum_keeps_its_precision():
+    assert one("each List.Sum([v], Precision.Decimal)", "{{1, 0.1}, {1, 0.2}}") == 0.3
+    assert one("each List.Sum([v])", "{{1, 0.1}, {1, 0.2}}") == 0.1 + 0.2
+
+
+def test_mr9_an_error_cell_after_numbers_is_its_own_error():
+    assert message(one("each List.Sum([v])", '{{1, 1}, {1, error "e"}, {1, 2}}')) == "e"
+    assert message(one("each List.Sum([v])", '{{1, null}, {1, error "e"}}')) == "e"

@@ -45,10 +45,11 @@ def test_mn6_constant_unary_folds():
 
 def test_mn7_constant_invocation_runs():
     assert n("each List.Sum({1, 2}) + [v]") == "(_) => (<3> + _[v])"
+    assert n("each List.First({4, 5}) + [v]") == "(_) => (<4> + _[v])"
 
 
 def test_mn7_failing_invocation_stays():
-    assert n('each List.Sum({"a"}) + [v]') == "(_) => (<List.Sum>(<{'a'}>) + _[v])"
+    assert n('each List.Select({1}, 1) + [v]') == "(_) => (<List.Select>(<{1}>, <1>) + _[v])"
 
 
 def test_mn8_coalesce_with_a_constant_left():
@@ -147,3 +148,32 @@ def test_mr3_the_shapes_that_convert(text, ok):
         assert expr is None
         return
     assert convertible(normalize(expr, fn.closure[0])) is ok
+
+
+def test_mn14_list_sum_of_a_literal_list_expands():
+    s = "<List.Sum>(_[v])"
+    assert n("each List.Sum({List.Sum([v]), null, 2})") == f"(_) => (if ({s} = <None>) then <0> else {s} + <2>)"
+    assert n('each List.Sum({"a"}) + [v]') == "(_) => (<'a'> + _[v])"     # the failed call (MN7), then MN14
+    assert n("each List.Sum({List.Sum([v]), List.Sum([w])})").startswith(
+        f"(_) => if (({s} = <None>) and (<List.Sum>(_[w]) = <None>)) then <None> else (if")
+    assert n("each List.Sum({})") == "(_) => <None>"
+
+
+def test_mn14_more_than_ten_members_stay():
+    items = ", ".join(["[v]"] * 11)
+    assert n(f"each List.Sum({{{items}}})").startswith("(_) => <List.Sum>({")
+
+
+def test_mn13_an_if_of_constants_compared_with_a_constant():
+    c = "(<List.Sum>(_[v]) > <1>)"
+    assert n("each (if List.Sum([v]) > 1 then 1 else 2) > 0") == "(_) => <True>"
+    assert n("each (if List.Sum([v]) > 1 then 1 else 2) = 1") == f"(_) => {c}"
+    assert n("each (if List.Sum([v]) > 1 then 1 else 2) = 2") == f"(_) => (not {c})"
+    assert n("each (if List.Sum([v]) > 1 then 1 else 2) = 3") == "(_) => <False>"
+    assert n("each (if List.Sum([v]) > 1 then 1 else 2) + 3") == \
+        f"(_) => (if {c} then <1> else <2> + <3>)"
+
+
+def test_mn13_list_contains_of_an_empty_constant_list():
+    assert n("each List.Contains({}, List.Sum([v]))") == "(_) => <False>"
+    assert n("each List.Contains({1}, List.Sum([v]))") == "(_) => <List.Contains>(<{1}>, <List.Sum>(_[v]))"

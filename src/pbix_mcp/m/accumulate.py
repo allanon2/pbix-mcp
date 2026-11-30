@@ -170,7 +170,10 @@ class _Accumulator:
         self.acc, self.columns = acc, columns
         self.at = None if acc.source is None else columns.index(acc.source)
         self.error: Optional[MError] = None
-        self.first, self.has_first, self.items, self.count = None, False, [], 0
+        self.first, self.has_first, self.count = None, False, 0
+        if acc.terminal == "List.Sum":
+            from .lists import SumAccumulator
+            self.sum = SumAccumulator(acc.args[1].value)
 
     def push(self, row: list) -> None:
         if self.error is not None:               # the first error stops the accumulation (MR9)
@@ -195,7 +198,7 @@ class _Accumulator:
             if not self.has_first:               # kept unread: an error cell raises when the result is read
                 self.first, self.has_first = ref, True
         elif name == "List.Sum":
-            self.items.append(_read(ref))        # each value read as it is pushed
+            self.sum.add(_read(ref))             # read and added as it is pushed: a text value fails here
         else:                                    # Table.RowCount
             self.count += 1
 
@@ -206,8 +209,7 @@ class _Accumulator:
         if name == "List.First":
             return _read(self.first) if self.has_first else args[1].value
         if name == "List.Sum":
-            from .library import LIBRARY
-            return LIBRARY["List.Sum"].invoke([self.items, args[1].value])
+            return self.sum.value()
         return self.count
 
 
