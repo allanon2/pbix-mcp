@@ -292,7 +292,11 @@ class _Evaluator:
             if returns is not None and not _conforms(result, returns):
                 raise MError("Expression.Error", f"The function returns {returns.kind}, not {kind_of(result)}.")
             return result
-        return Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns)
+        return Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns,
+                        closure=(self, scope))
+
+    def _Const(self, n: Any, scope: _Scope) -> Any:
+        return n.value                                 # a normalizer's constant (normalize.Const)
 
     def _ErrorRaise(self, n: ast.ErrorRaise, scope: _Scope) -> Any:
         v = self.eval(n.value, scope)

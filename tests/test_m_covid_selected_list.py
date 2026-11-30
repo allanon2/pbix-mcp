@@ -38,7 +38,7 @@ READERS = {
     "rmul": lambda x: 2 * x,
     "eq": lambda x: x == EXPECTED,
     "ne": lambda x: x != EXPECTED,
-    "lt": lambda x: x < [3, 5],
+    "lt": lambda x: x < [3, 4],
     "le": lambda x: x <= EXPECTED,
     "gt": lambda x: x > [3, 4, 5],
     "ge": lambda x: x >= [9],

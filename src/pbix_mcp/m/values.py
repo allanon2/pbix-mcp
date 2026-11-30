@@ -138,6 +138,7 @@ class Function:
     max_args: int = 0
     node: Any = None                    # an M-defined function's AST (``ast.Function``); None for the library's
     returns: Optional["MType"] = None   # its declared return type, when it has one
+    closure: Any = field(default=None, compare=False, repr=False)  # an M-defined one's (evaluator, scope)
 
     def invoke(self, args: list[Any]) -> Any:
         if not self.min_args <= len(args) <= self.max_args:
