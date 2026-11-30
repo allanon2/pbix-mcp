@@ -176,14 +176,25 @@ class _Evaluator:
         raise MError("Expression.Error", f"Can't project the fields of a {kind_of(target)} value.")
 
     def _ItemAccess(self, n: ast.ItemAccess, scope: _Scope) -> Any:
+        from .dates import _KIND_NAME, _int32, cast_error
         target, index = self.eval(n.target, scope), self.eval(n.index, scope)
-        if isinstance(target, list) and _is_whole(index):
-            if 0 <= index < len(target):
-                return force(target[int(index)])
-        elif isinstance(target, Table) and _is_whole(index):
+        if not (_is_number(index) or isinstance(index, Record)):      # M50: checked first, even with ?
+            raise MError("Expression.Error", f"We cannot apply an index of type {_KIND_NAME[kind_of(index)]}.")
+        if not isinstance(target, Table):
+            if target is None and n.optional:                          # M51: null{i}? is null
+                return None
+            if not isinstance(target, list):                           # M54
+                raise cast_error(target, "List")
+            i = _int32(index)                                          # M52: a record is a cast error
+            if i < 0:
+                raise MError("Expression.Error", "The index cannot be negative.",
+                             Record.of({"Value": target, "Index": index}))
+            if i < len(target):
+                return force(target[i])                                # M53: only the hit item is read
+        elif _is_whole(index):
             if 0 <= index < len(target.rows):
                 return _row_record(target, target.rows[int(index)])
-        elif isinstance(target, Table) and isinstance(index, Record):
+        elif isinstance(index, Record):
             keys = [(target.index(k), index[k]) for k in index.fields]
             matches = [row for row in target.rows if all(_equal(force(row[i]), v) for i, v in keys)]
             if len(matches) > 1:
