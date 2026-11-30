@@ -167,7 +167,7 @@ class TestContains:
         assert evaluate('Text.Contains("STRAßE", "straße", Comparer.OrdinalIgnoreCase)') is True
         assert evaluate('Text.Contains("ﬁ", "fi", Comparer.OrdinalIgnoreCase)') is False
         assert evaluate('Text.Contains("ÉCOLE", "école", Comparer.OrdinalIgnoreCase)') is True
-        # U+1FB3's full upper-casing is two characters; its simple one is U+1FBC (Windows' table: unsettled)
+        # U+1FB3's full upper-casing is two characters; its simple one is U+1FBC (Windows' table agrees: K31, measured)
         assert evaluate('Text.Contains("\u1fbc", "\u1fb3", Comparer.OrdinalIgnoreCase)') is True
 
     @pytest.mark.parametrize("comparer", ["(x, y) => 0", "each 0", "List.Sum"])

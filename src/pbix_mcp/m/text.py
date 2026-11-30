@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from ._casing_data import UPPER
 from .dates import _int32, cast_error
 from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
 
@@ -143,19 +144,11 @@ def _trim(text: Any, trim: Any = None, runes: bool = False) -> Optional[str]:
 
 
 # --- Comparer.Ordinal, Comparer.OrdinalIgnoreCase, Comparer.FromCulture ----------------------------------------
-def _upper_unit(c: str) -> str:
-    """One UTF-16 unit upper-cased by a simple (one-to-one) mapping: never a multi-character fold, so ß stays ß
-    (K31). Python's full mapping gives several characters for some; then its titlecase is tried, else the unit
-    itself. Which singles Windows maps is its NLS table's: unsettled."""
-    u = c.upper()
-    if len(u) == 1:
-        return u
-    t = c.title()
-    return t if len(t) == 1 else c
-
-
 def _upper_units(u: str) -> str:
-    return u.upper() if u.isascii() else "".join(_upper_unit(c) for c in u)
+    """UTF-16 units upper-cased as .NET Framework's ordinal ignore-case comparison does it on Windows: one unit to
+    one unit, by Windows' own table (``_casing_data``, measured from .NET Framework), never Unicode's as Python ships
+    it: ß, µ, ı, ſ, ς and the titlecase digraphs (ǅ) stay themselves; Georgian and Cherokee lower case too (K31)."""
+    return u.upper() if u.isascii() else u.translate(UPPER)
 
 
 _CULTURE_TEXT = ("Comparer.FromCulture's culture-sensitive comparison isn't supported yet: it needs Windows' "
