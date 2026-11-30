@@ -156,6 +156,16 @@ _CULTURE_TEXT = ("Comparer.FromCulture's culture-sensitive comparison isn't supp
                  "collation tables.")
 
 
+def _culture_text(fn: Any, *args: Any) -> Any:
+    """A culture-sensitive text operation by Windows' NLS weights (K32, culture_match); only the invariant culture,
+    en-US and en-AU are checked against .NET Framework, so other cultures are refused rather than guessed."""
+    from . import culture_match
+    try:
+        return fn(*args)
+    except ValueError:
+        raise MError("Expression.Error", _CULTURE_TEXT) from None
+
+
 def _mismatch(x: Any, y: Any) -> MError:
     from .table_ops import _kind_name
     return MError("Expression.Error", f"We cannot apply operator < to types {_kind_name(kind_of(x))} and "
@@ -193,9 +203,10 @@ def value_equals(x: Any, y: Any, ignore_case: bool, culture: Optional[str]) -> b
     if kx != ky:
         return False
     if kx == "text":
-        if culture is not None:
-            raise MError("Expression.Error", _CULTURE_TEXT)
         a, b = units(x), units(y)
+        if culture is not None:                      # linguistic equality (K32)
+            from .culture_match import equals
+            return _culture_text(equals, a, b, culture, ignore_case)
         return (_upper_units(a) == _upper_units(b)) if ignore_case else a == b
     if kx == "list":
         return len(x) == len(y) and all(value_equals(force(i), force(j), ignore_case, culture) for i, j in zip(x, y))
@@ -217,9 +228,10 @@ def value_bucket(v: Any, ignore_case: bool, culture: Optional[str]) -> Any:
     from .table_ops import _bucket
     k = kind_of(v)
     if k == "text":
-        if culture is not None:
-            raise MError("Expression.Error", _CULTURE_TEXT)
         u = units(v)
+        if culture is not None:                      # equal sort keys (K32, V6)
+            from .culture_match import hash_key
+            return ("text", _culture_text(hash_key, u, culture, ignore_case))
         return ("text", _upper_units(u) if ignore_case else u)
     return _bucket(v)
 
@@ -281,10 +293,10 @@ def _contains(text: Any, substring: Any, comparer: Any = None) -> Optional[bool]
     if not isinstance(comparer, Comparer):                 # K29
         raise MError("Expression.Error", "The specified comparer does not support culture sensitive comparisons.",
                      comparer)
-    if comparer.culture is not None:                       # K32: linguistic matching, not ported
-        raise MError("Expression.Error", "Text.Contains with Comparer.FromCulture isn't supported yet: "
-                                         "culture-sensitive matching needs Windows' collation tables.", comparer)
     a, b = units(text), units(substring)                   # always UTF-16 units, lone surrogates as is (K33)
+    if comparer.culture is not None:                       # K30/K32: the culture's linguistic IndexOf
+        from .culture_match import index_of
+        return _culture_text(index_of, a, b, comparer.culture, comparer.ignore_case) >= 0
     if comparer.ignore_case:                               # per-unit simple upper-casing (K31)
         a, b = _upper_units(a), _upper_units(b)
     return b in a

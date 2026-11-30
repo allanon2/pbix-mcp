@@ -175,10 +175,9 @@ class TestContains:
         assert msg(f'Text.Contains("abc", "a", {comparer})') == \
             "The specified comparer does not support culture sensitive comparisons."
 
-    def test_culture_comparer_refused_not_guessed(self):                        # K32 (unsupported)
-        e = err('Text.Contains("abc", "a", Comparer.FromCulture("en-US", true))')
-        assert e.message == ("Text.Contains with Comparer.FromCulture isn't supported yet: culture-sensitive "
-                             "matching needs Windows' collation tables.")
+    def test_culture_comparer_matches_linguistically(self):                     # K30, K32
+        assert evaluate('Text.Contains("abc", "B", Comparer.FromCulture("en-US", true))') is True
+        assert evaluate('Text.Contains("abc", "B", Comparer.FromCulture("en-US"))') is False
         assert msg("Comparer.FromCulture(1)") == TO_TEXT_1
         assert msg('Comparer.FromCulture("en-US", 1)') == "We cannot convert the value 1 to type Logical."
 
