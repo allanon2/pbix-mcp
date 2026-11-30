@@ -131,6 +131,8 @@ def _records(cp: int, ignore_case: bool = False) -> tuple:
         return ((_EASTASIA_SPECIAL, aw, dw, cw, b""),)
     if len(p) % 2:
         return ((0xF3, key, _MIN_DW, _MIN_CW, b""),)
+    if p[0] == 0xFD and len(p) == 4:   # an ideograph: one weight of four bytes (one diacritic, one case weight)
+        return ((0xFD, p, d[0] if d else _MIN_DW, c[0] if c else _MIN_CW, e),)
     n = len(p) // 2
     return tuple((p[2 * j], p[2 * j + 1], d[j] if j < len(d) else _MIN_DW, c[j] if j < len(c) else _MIN_CW,
                   e if j == 0 else b"") for j in range(n))
@@ -231,3 +233,118 @@ def _nul_aligned(piece: str, value: str, ic: bool) -> bool:
         return True
     a, b = piece.split(_NUL), value.split(_NUL)
     return len(a) == len(b) and all(_key(x, ic) == _key(y, ic) for x, y in zip(a, b))
+
+
+# --- ordering (CompareInfo.Compare): the sort key's bytes, level by level ---------------------------------------
+_KANA_SM = 0x22
+
+
+def _vowel(aw: int) -> int:
+    """The kana a cho-on mark lengthens after a kana of weight ``aw``: its row's vowel (ア 02 .. オ 06 in rows of
+    eight: カー weighs as カア, キー as キイ, measured keys)."""
+    return 2 + (aw - 2) % 8
+
+
+def sort_key(s: str, culture: str, ignore_case: bool) -> tuple:
+    """Windows' sort key of ``s`` as its levels' bytes (primary, diacritic, case, East Asian, punctuation), which
+    order as .NET Framework's ``CompareInfo.Compare`` does: primary weights concatenated; one diacritic and one case
+    weight per primary weight, trailing minimum ones left out; the kana level from each kana's own weights (a mix of
+    hiragana and katakana is encoded otherwise by Windows: not measured enough to port); punctuation as (0xFFFF minus
+    the primary weights before it, two bytes) then its weight and case."""
+    _check_culture(culture)
+    ic = bool(ignore_case)
+    prim, dia, case, east, marks, spec = bytearray(), [], [], [], [], bytearray()
+    last: Optional[tuple] = None        # the last unit's primary records, when it had weights
+    for ch in _units(s):
+        recs = _records(ord(ch), ic)
+        if not recs:
+            continue
+        sm0 = recs[0][0]
+        if sm0 == _NONSPACE_MARK:
+            if dia:
+                dia[-1] = (dia[-1] + recs[0][2]) & 0xFF
+            else:
+                dia.append(recs[0][2])
+            continue
+        if sm0 == _PUNCTUATION:
+            pos = 0xFFFF - len(prim) // 2
+            spec += bytes((pos >> 8, pos & 0xFF, recs[0][1], recs[0][3]))
+            last = recs         # a cho-on mark after it repeats it as a primary weight (measured: "‑ー" = 06 85)
+            continue
+        if sm0 == _EASTASIA_SPECIAL:
+            _sm, aw, dw, cw, _ex = recs[0]
+            if last is not None and len(last) == 1 and last[0][0] == 0xFD and aw == 0:
+                prim += bytes((0x05, last[0][1][2]))      # 々 after an ideograph FD FF hh ll: 05 hh (measured keys)
+                dia.append(dw)
+                case.append(_MIN_CW)
+            elif last is not None and len(last) == 1 and isinstance(last[0][1], int):
+                lsm, law = last[0][0], last[0][1]
+                if lsm == _KANA_SM:
+                    w = (lsm, _vowel(law)) if aw == 1 else (lsm, law)
+                    marks.append(b"\x03\x05" if aw == 1 else b"\x03\x04")   # measured keys: 03 05 cho-on, 03 04 repeat
+                    prev = _east(last[0][4]) if last[0][4] else (b"", b"", b"")
+                    east.append((b"", prev[1], prev[2]))      # it is katakana (and wide) as the kana before it
+                else:
+                    w = (lsm, law)
+                prim += bytes(w)
+                dia.append(dw if aw != 1 else _MIN_DW)
+                case.append(_MIN_CW)
+            else:
+                prim += b"\xff\xff"      # with nothing before it: FF FF, and no diacritic or case weight
+            last = None
+            continue
+        for sm, aw, dw, cw, ex in recs:
+            prim += aw if isinstance(aw, bytes) else bytes((sm, aw))
+            dia.append(dw)
+            case.append(cw)
+            if ex:
+                east.append(_east(ex))
+        last = recs
+    while dia and dia[-1] == _MIN_DW:
+        dia.pop()
+    while case and case[-1] == _MIN_CW:
+        case.pop()
+    ea = b""
+    if east or marks:   # the kana level: small kana, FF, cho-on / repeat marks, 02, katakana, FF, width, FF
+        # per kana: c4 when it is katakana (wide), else e4 in the katakana part and c5 in the width part, the trailing
+        # ones left out (measured: "あア" katakana part e4 c4, "あｱ" width part c5 c4)
+        kata = b"".join(b"\xc4" if e[1] else b"\xe4" for e in east).rstrip(b"\xe4")
+        width = b"".join(b"\xc4" if e[2] else b"\xc5" for e in east).rstrip(b"\xc5")
+        ea = b"".join(e[0] for e in east) + b"\xff" + b"".join(marks) + b"\x02" + kata + b"\xff" + width + b"\xff"
+    return (bytes(prim), bytes(dia), bytes(case), ea, bytes(spec))
+
+
+def _east(ex: bytes) -> tuple:
+    """A kana's own East Asian weights from its one-unit key (small, FF, 02, katakana, FF, width, FF): its three
+    parts."""
+    small, rest = ex.split(b"\xff", 1)
+    kata, width = rest[1:].split(b"\xff")[:2]
+    return (small, kata, width)
+
+
+def compare(a: str, b: str, culture: str, ignore_case: bool) -> int:
+    """``Math.Sign(CompareInfo.Compare(a, b, ignore_case ? IgnoreCase : None))`` for ``culture``: 0 exactly when
+    ``equals``; otherwise by the sort keys' levels in order."""
+    if equals(a, b, culture, ignore_case):
+        return 0
+    x, y = sort_key(a, culture, ignore_case), sort_key(b, culture, ignore_case)
+    if x[:2] == y[:2] and x[2] != y[2]:
+        return _case_order(_units(a), _units(b), culture, bool(ignore_case), x[2], y[2])
+    if x == y:
+        x, y = _key(_units(a), bool(ignore_case)), _key(_units(b), bool(ignore_case))
+        x, y = repr(x), repr(y)
+    return -1 if x < y else 1
+
+
+def _case_order(a: str, b: str, culture: str, ic: bool, ca: bytes, cb: bytes) -> int:
+    """Two texts that differ first by case. Measured (.NET Framework, 803 such pairs): while both are ASCII, the first
+    case difference counts, as in the sort key; from the first unit that isn't ASCII on, the comparison starts again,
+    and a case difference there wins over one before it ("Dådå" < "dåDå", "tqaÑå" > "tqAñå", "ßëBе" < "ßËbе")."""
+    k = 0
+    while k < len(a) and k < len(b) and a[k] < "\x80" and b[k] < "\x80":
+        k += 1
+    if k < len(a) and k < len(b) and 0 < k:
+        ta, tb = sort_key(a[k:], culture, ic)[2], sort_key(b[k:], culture, ic)[2]
+        if ta != tb:
+            return -1 if ta < tb else 1
+    return -1 if ca < cb else 1

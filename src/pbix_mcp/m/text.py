@@ -183,9 +183,10 @@ def value_compare(x: Any, y: Any, strict: bool, ignore_case: bool, culture: Opti
     if kx != ky:
         return -1 if _KIND_RANK[kx] < _KIND_RANK[ky] else 1
     if kx == "text":
-        if culture is not None:
-            raise MError("Expression.Error", _CULTURE_TEXT)
         a, b = units(x), units(y)
+        if culture is not None:                      # CompareInfo.Compare's order (K32)
+            from .culture_match import compare
+            return _culture_text(compare, a, b, culture, ignore_case)
         if ignore_case:
             a, b = _upper_units(a), _upper_units(b)
         return (a > b) - (a < b)

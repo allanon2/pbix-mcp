@@ -55,7 +55,7 @@ class TestLaxCultureComparer:                                                   
         assert evaluate('Comparer.FromCulture("en-US")(1, "a")') == -1
         assert evaluate('Comparer.FromCulture("en-US")(null, 1)') == -1
         assert evaluate('Comparer.FromCulture("en-AU", true)(#date(2024, 1, 1), 5)') == -1
-        assert err('Comparer.FromCulture("en-US")("a", "b")').message.startswith(
+        assert err('Comparer.FromCulture("fr-FR")("a", "b")').message.startswith(
             "Comparer.FromCulture's culture-sensitive comparison isn't supported yet")
         assert err('Comparer.FromCulture("en-US")({1}, 1)').message == \
             "We cannot apply operator < to types List and Number."

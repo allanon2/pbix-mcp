@@ -5,8 +5,10 @@ overrides); a name .NET doesn't know gives no culture, and using it raises ``Dat
 is not supported." with the name as the detail. ``""`` is the invariant culture. Names are matched ignoring case, as
 .NET's lookup does. The list is .NET Framework's own (``_culture_data``, measured on Windows).
 
-Not settled: names .NET's constructor takes without listing them among all cultures (alternate sort names such as
-``de-DE_phoneb``) are taken as unknown here.
+Alternate sort names (``de-DE_phoneb``) aren't among all cultures, but .NET's constructor takes them: measured on
+Windows 10.0.26300 under .NET Framework 4.8 (2026-12-01), the ones whose culture has a real English name, which
+Power Query's "Unknown " check lets through, are ``ALTERNATE_SORTS`` (any case; ``de-de-phoneb`` with a hyphen too).
+``ja-JP_unicod``, ``ko-KR_unicod``, ``zh-HK_stroke`` and made-up suffixes give "Unknown Locale (…)": unsupported.
 """
 from __future__ import annotations
 
@@ -15,10 +17,14 @@ from .values import MError
 
 _BY_LOWER: dict[str, bool] = {name.lower(): neutral for name, neutral in CULTURES.items()}
 
+ALTERNATE_SORTS = frozenset(n.lower() for n in (
+    "de-DE_phoneb", "de-de-phoneb", "es-ES_tradnl", "hu-HU_technl", "ka-GE_modern", "zh-CN_stroke", "zh-SG_stroke",
+    "zh-TW_pronun", "zh-HK_radstr", "zh-MO_radstr", "zh-MO_stroke", "zh-TW_radstr", "ja-JP_radstr", "x-IV_mathan"))
+
 
 def known(name: str) -> bool:
     """Whether .NET Framework knows the culture ``name`` (any case; ``""`` is the invariant culture)."""
-    return name.lower() in _BY_LOWER
+    return name.lower() in _BY_LOWER or name.lower() in ALTERNATE_SORTS
 
 
 def neutral(name: str) -> bool:
