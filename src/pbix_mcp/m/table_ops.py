@@ -113,14 +113,37 @@ class SortedTable(LazyTable):
 
 
 # What Power Query's query-expression builder translates (Binary, Constant, FieldAccess, If, Invocation, Unary,
-# Identifier), after constant folding and inlining (hyp for let, list and record bodies: folded or inlined when
-# their parts are). Anything else makes the whole sort order untranslatable.
+# Identifier), after the normalizer (audit M.N): a list or record literal only once folded to a constant (MN11), a
+# let never (MN18: never inlined, it stays a let), a nested function once collapsed to a constant (MN19). Anything
+# else makes the whole sort order untranslatable.
 _OPAQUE_BINARY = ("as", "is", "meta", "??")
 
 
+def normalized(fn: Any) -> Any:
+    """A one-parameter M function's expression after the normalizer (MN1-MN19), as the query-expression builder
+    converts it; None for a library function or one of another arity."""
+    from .normalize import expression_of, normalize
+    expr = expression_of(fn) if isinstance(fn, Function) else None
+    if expr is None or len(expr.parameters) != 1:
+        return None
+    try:
+        return normalize(expr, fn.closure[0])
+    except MError:
+        return None
+
+
+def translates(fn: Any) -> Any:
+    """A one-parameter M function as the query-expression builder sees it: None when its normalized body (MN1-MN19)
+    doesn't translate, else whether that body reads the parameter."""
+    norm = normalized(fn)
+    return None if norm is None else _refs(norm.body, norm.parameters[0].name)
+
+
 def _refs(node: Any, param: str) -> Any:
-    """Whether ``node`` translates (None when it doesn't), and if so whether it reads the parameter."""
-    if isinstance(node, ast.Literal) or isinstance(node, ast.TypeExpr):
+    """Whether a normalized body ``node`` translates (None when it doesn't), and if so whether it reads the
+    parameter."""
+    from .normalize import Const
+    if isinstance(node, (ast.Literal, ast.TypeExpr, Const)):
         return False
     if isinstance(node, ast.Identifier):
         return node.name == param and not node.predefined   # another name is a value inlined as a constant
@@ -136,15 +159,7 @@ def _refs(node: Any, param: str) -> Any:
         parts = [node.condition, node.then, node.otherwise]
     elif isinstance(node, ast.Invoke):
         parts = [node.function, *node.arguments]
-    elif isinstance(node, ast.Let):
-        parts = [b.value for b in node.bindings] + [node.body]
-    elif isinstance(node, (ast.ListExpr, ast.RecordExpr)):
-        items = node.items if isinstance(node, ast.ListExpr) else [f.value for f in node.fields]
-        if any(not isinstance(i, ast.Node) or isinstance(i, ast.Range) for i in items):
-            return None
-        out = [_refs(i, param) for i in items]
-        return None if None in out or any(out) else False      # folded only when constant
-    else:
+    else:                                          # a let (MN18), a list or record not folded (MN11), ...
         return None
     out = [_refs(p, param) for p in parts]
     return None if None in out else any(out)
@@ -161,7 +176,7 @@ def _key_kind(key: Any, columns: list[str]) -> str:
         return "untranslatable"
     param = node.parameters[0].name
     body = node.body
-    refs = _refs(body, param)
+    refs = translates(key)
     if refs is None:
         return "untranslatable"
     if isinstance(body, ast.FieldAccess) and not body.optional and body.name in columns and (

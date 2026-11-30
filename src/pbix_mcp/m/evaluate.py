@@ -543,12 +543,12 @@ def _binary(op: str, left: Any, right: Any) -> Any:
             return dt.datetime.combine(left, right)
         raise MError("Expression.Error", f"The operator & can't be applied to {kl} and {kr} values.")
     if kl == kr == "number":
-        if op == "+":
-            return left + right
-        if op == "-":
-            return left - right
-        if op == "*":
-            return left * right
+        if op in ("+", "-", "*"):                      # N7: the doubles' result; a decimal operand gives its double
+            r = left + right if op == "+" else left - right if op == "-" else left * right
+            if type(r) is int and abs(r) > 2 ** 53:    # past 2^53 the exact int isn't the doubles' result
+                a, b = float(left), float(right)
+                r = a + b if op == "+" else a - b if op == "-" else a * b
+            return r
         if op == "/":
             if right == 0:   # IEEE 754, as the specification's division table
                 if left == 0 or math.isnan(left):

@@ -16,7 +16,7 @@ import math
 from typing import Any, Optional
 
 from . import dtparse
-from .values import Function, MError, MType, Record, force, kind_of
+from .values import DoubleDecimal, Function, MError, MType, Record, decimal_text, force, kind_of
 
 INT8_TYPE = MType("number", facet="Int8.Type")
 DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")   # Day.Type: 0 is Sunday
@@ -46,6 +46,10 @@ def number_source(v: float) -> str:
     """A number's M source (DoubleNumberValue.ToString): a whole number past 15 digits as the decimal .NET converts
     the double to (15 significant digits), else .NET's round-trip "R" text (15 digits, or 17 when 15 don't give
     the number back; an exponent from 1E+15 or below 1E-05)."""
+    if isinstance(v, DoubleDecimal):                 # N9: a decimal kind's source is its decimal
+        return decimal_text(v.decimal)
+    if float(v).is_integer() and -2.0 ** 63 <= v < 2.0 ** 63:   # N9: a whole double within a long converts exactly
+        return str(int(v))
     if float(v).is_integer() and abs(v) > 999999999999999.0 and abs(v) < 7.9228162514264337593543950335e28:
         from decimal import Decimal
         d = Decimal(float(v))

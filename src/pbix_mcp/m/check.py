@@ -1221,11 +1221,8 @@ def _balanced(operands: list, op: str) -> tuple:
 
 def _number_value(token: str):
     """A valid number literal's value: an int for a whole decimal or hexadecimal number, else a float."""
-    if len(token) > 2 and token[1] in "xX":
-        return int(token[2:], 16) % 2 ** 64      # Power Query accumulates hex in an unsigned 64-bit value (#356)
-    if "." in token or "e" in token or "E" in token:
-        return float(token)
-    return int(token)
+    from .values import number_literal
+    return number_literal(token)                 # N2-N4 (#356)
 
 
 def _literal_tree(token: str) -> tuple:

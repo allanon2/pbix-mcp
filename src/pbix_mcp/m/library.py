@@ -26,7 +26,8 @@ from typing import Any, Callable, Optional, TypeVar
 
 from . import dtparse
 from .covid_lists import COVID_LISTS
-from .values import ANY, CellError, Function, MError, MType, Record, Table, force, keep_row, kind_of
+from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_text, force,
+                     keep_row, kind_of)
 
 # The cultures conversions know (#104's probes for en-US; en-AU's from the same probes with an explicit "en-AU"
 # culture, #189). en-AU's numbers read as en-US's do; its dates are day first.
@@ -246,6 +247,8 @@ def to_text(v: Any, culture: str) -> Any:
         return "true" if v else "false"
     if isinstance(v, int):
         return str(v)
+    if isinstance(v, DoubleDecimal):               # N9: a decimal kind writes its decimal
+        return decimal_text(v.decimal)
     if isinstance(v, float) and math.isfinite(v):
         if v.is_integer():
             # In full when the double is exactly its shortest digits (1e21, 2e21); others aren't measured.

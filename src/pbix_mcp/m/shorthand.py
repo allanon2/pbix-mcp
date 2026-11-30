@@ -38,7 +38,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Any, Optional
 
 from . import ast, dtparse, library
-from .values import Function, MError, kind_of
+from .values import DoubleDecimal, Function, MError, kind_of
 
 
 class ShorthandUnsupported(Exception):
@@ -65,20 +65,6 @@ def _culture(culture: str) -> dtparse.DateCulture:
 # --- which expressions are constants ------------------------------------------------------------------------------
 
 _NOT_CONSTANT = object()
-
-
-class DoubleDecimal(float):
-    """A number literal of more than 15 significant digits: Power Query keeps its decimal beside the double, and
-    writes the decimal (its digits and scale, as .NET's decimal "G")."""
-    decimal: Decimal
-
-    def __new__(cls, value: float, d: Decimal) -> "DoubleDecimal":
-        obj = super().__new__(cls, value)
-        obj.decimal = d
-        return obj
-
-    def __neg__(self) -> "DoubleDecimal":
-        return DoubleDecimal(-float(self), -self.decimal)
 
 
 def constant_value(node: Any, units: str, culture: str = "en-US") -> Any:
@@ -122,7 +108,7 @@ _DECIMAL_MAX = Decimal("79228162514264337593543950335")
 def _number_literal(token: str, value: Any) -> Any:
     """A number literal's value: over 15 significant digits (counted on the decimal .NET reads, at most 28 places) a
     DoubleDecimal; past a decimal's range a double."""
-    if len(token) > 2 and token[1] in "xX":
+    if len(token) > 2 and token[1] in "xX" or isinstance(value, DoubleDecimal):
         return value
     if len(token) <= 9 and "e" not in token.lower():
         return value

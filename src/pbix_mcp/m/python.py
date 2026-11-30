@@ -28,7 +28,7 @@ import math
 import uuid
 from typing import Any, Callable, Optional
 
-from .values import ANY, MError, MType, Record, Table, force, kind_of
+from .values import ANY, DoubleDecimal, MError, MType, Record, Table, force, kind_of
 
 Runner = Callable[[str, "dict[str, bytes]"], "dict[str, bytes]"]
 TEXT_TYPE = MType("text")
@@ -138,6 +138,8 @@ def _cell_text(v: Any, mtype: MType) -> str:
     if kind == "number":
         if mtype.facet == "Currency.Type":
             return "Microsoft.OleDb.Currency"
+        if mtype.facet == "Int64.Type" and isinstance(v, DoubleDecimal) and v.decimal == int(v.decimal):
+            return str(int(v.decimal))                 # N11: ToInt64 of a decimal kind is its decimal
         if mtype.facet == "Int64.Type" and float(v).is_integer():
             return str(int(v))
         return _dotnet_r(float(v))
