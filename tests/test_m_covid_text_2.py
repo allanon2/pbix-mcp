@@ -63,8 +63,7 @@ class TestLaxCultureComparer:                                                   
     def test_culture_names(self):                                               # C5 (as far as known)
         assert evaluate('Comparer.FromCulture("") is function') is True
         assert evaluate('Comparer.FromCulture("EN-us") is function') is True
-        assert err('Comparer.FromCulture("fr-FR")').message == \
-            "Comparer.FromCulture: the culture 'fr-FR' isn't supported yet."
+        assert evaluate('Comparer.FromCulture("fr-FR") is function') is True        # C5: .NET knows it
 
 
 class TestComparerEquals:                                                       # V5, V7

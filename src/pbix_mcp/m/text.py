@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from . import cultures
 from ._casing_data import UPPER
 from .dates import _int32, cast_error
 from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
@@ -225,17 +226,14 @@ def _comparer(name: str, culture: Optional[str], ignore_case: bool, strict: bool
 ORDINAL = _comparer("Comparer.Ordinal", None, False, True)
 ORDINAL_IGNORE_CASE = _comparer("Comparer.OrdinalIgnoreCase", None, True, True)
 
-# C5: names .NET resolves case-insensitively; only the cultures the fork knows are taken ("" is the invariant one).
-_KNOWN_CULTURES = {"en-us", "en-au"}
 
 
 def _from_culture(culture: Any, ignore_case: Any = None) -> Comparer:
     culture = _text(culture)
     if ignore_case is not None and not isinstance(ignore_case, bool):
         raise cast_error(ignore_case, "Logical")
-    if culture != "" and culture.lower() not in _KNOWN_CULTURES:
-        # C5 needs .NET's list of culture names to tell an unknown one (DataFormat.Error) from a real one: refused.
-        raise MError("Expression.Error", f"Comparer.FromCulture: the culture '{culture}' isn't supported yet.")
+    if not cultures.known(culture):       # C5: the CultureInfo is made when the comparer is built
+        raise cultures.unsupported(culture)
     return _comparer("Comparer.FromCulture", culture, bool(ignore_case), False)
 
 
