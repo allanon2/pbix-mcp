@@ -11,7 +11,7 @@ from typing import Any, Callable, Optional
 
 from . import ast
 from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_cell, _expand_record_column,
-                        _is_number, _kind_name, _refs, carry_keys, lax_compare, table_keys)
+                        _is_number, _kind_name, carry_keys, lax_compare, table_keys, translates)
 from .tables import row_record
 from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, keep_row
 
@@ -429,7 +429,7 @@ class NestedJoinTable(LazyTable):
         the nested column is a second nested join of the same join under the new name."""
         from .tables import _add_column
         node = generator.node
-        if node is None or len(node.parameters) != 1 or _refs(node.body, node.parameters[0].name) is None:
+        if node is None or len(node.parameters) != 1 or translates(generator) is None:
             return None
         param, body, w = node.parameters[0].name, node.body, len(self.left.columns)
         if _reads_only(body, param, self.left.columns):
@@ -512,12 +512,11 @@ def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[l
     """J25/J29: a one-parameter M function whose body translates (else None), as its breadth-first ``and``
     conjuncts: the leading ones whose every row read is a field of ``columns`` (a whole-row use counts only as
     Table.RowCount's or List.Count's argument), then the rest. ``whole``: None unless every conjunct is before."""
-    from .table_ops import _refs
     node = getattr(fn, "node", None)
     if not isinstance(fn, Function) or node is None or len(node.parameters) != 1 or not hasattr(fn, "rebody"):
         return None
     param = node.parameters[0].name
-    if _refs(node.body, param) is None:            # untranslatable: one opaque whole-row conjunct, never before
+    if translates(fn) is None:                     # untranslatable: one opaque whole-row conjunct, never before
         return None
     queue, conjuncts = [node.body], []
     while queue:

@@ -503,7 +503,7 @@ class TestRewrites:
         assert [r[0] for r in rows(f'Table.Group(Table.Sort({T17}, each 1), "v", {{}})')] == list(range(17))
         u = '#table({"k", "v"}, {{2, 1}, {1, 2}, {2, 3}})'
         assert rows(f'Table.Group(Table.Sort({u}, {{{{each let x = -[k] in x, Order.Descending}}}}), {{"k"}}, '
-                    '{"n", each List.Sum([v])})') == [[1, 2], [2, 4]]          # let inlined: computed, sort kept
+                    '{"n", each List.Sum([v])})') == [[2, 4], [1, 2]]          # a let never translates (audit MN18)
 
     def test_a_missing_field_is_computed(self):
         e = err(f'Table.Group(Table.Sort({T}, {{{{each [zz], Order.Ascending}}}}), "k", {{"n", each 1}})')
