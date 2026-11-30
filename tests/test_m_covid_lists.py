@@ -525,3 +525,12 @@ class TestTableItemAccess:
         assert err("{1}{5}").detail == [1]
         assert isinstance(err('#table({"a"}, {{1}}){5}').detail, Table)
         assert evaluate('#table({"a"}, {{1}}){5}?') is None
+
+
+def test_m7_m36_a_wrong_argument_count_as_value_exception_words_it():
+    # ValueException.InvalidArguments(function, args): Exact when Min = Max, else between Min and Max;
+    # detail [Pattern = null, Arguments = the arguments]
+    e = err('List.Contains({1}, 1, {(x, y) => x, Comparer.Ordinal})')
+    assert e.message == "1 arguments were passed to a function which expects 2."
+    assert e.detail["Pattern"] is None and list(e.detail["Arguments"]) == [1]
+    assert err("List.First()").message == "0 arguments were passed to a function which expects between 1 and 2."
