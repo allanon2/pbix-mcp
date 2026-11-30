@@ -35,6 +35,7 @@ def test_key_lookup_reads_the_row():
     'Table.RenameColumns(t, {"Column1", "c"})',
     'Table.Buffer(t)',
     'Table.AddIndexColumn(t, "i")',
+    'Table.TransformColumnTypes(t, {"Column1", type number})',
 ])
 def test_steps_over_it_keep_the_row_an_error(step):
     assert evaluate(f'let t = {BAD} in try ({step}){{1}} otherwise "e"') == "e"

@@ -17,6 +17,11 @@ _COLUMNS_ERROR = ("The columns parameter must be null, specify the number of col
                   "or specify a table type.")
 
 
+def _keys(out: Table, src: Table, mapping: Any = None) -> Table:
+    from .table_ops import carry_keys             # J26: a step's keys (table_ops imports this module)
+    return carry_keys(out, src, mapping)
+
+
 def _error(message: str, reason: str = "Expression.Error") -> MError:
     return MError(reason, message)
 
@@ -97,7 +102,7 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     if len(set(columns)) != len(columns):
         dup = next(c for c in columns if columns.count(c) > 1)
         raise _error(f"The field '{dup}' already exists in the record.")
-    return Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types))
+    return _keys(Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types)), t)
 
 
 def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -111,7 +116,8 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             continue
         drop.add(c)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
-    return Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows], [t.types[i] for i in keep])
+    return _keys(Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows],
+                       [t.types[i] for i in keep]), t, [keep.index(i) if i in keep else None for i in range(len(t.columns))])
 
 
 def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
@@ -131,7 +137,8 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
     rows = [keep_row(r, [None if i is None else r[i] for i in idx]) for r in t.rows]
-    return Table(names, rows, [ANY if i is None else t.types[i] for i in idx])
+    return _keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t,
+                 [idx.index(i) if i in idx else None for i in range(len(t.columns))])
 
 
 def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) -> Table:
@@ -144,6 +151,10 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
         raise _error("Table.AddColumn needs a function to compute the column.")
     if column_type is not None and not isinstance(column_type, MType):
         raise _error("Table.AddColumn's column type must be a type.")
+    below = getattr(t, "add_column_below", None)   # a nested join may add it below itself (J31)
+    moved = below(name, generator, column_type) if below is not None else None
+    if moved is not None:
+        return moved
     rows = []
     for r in t.rows:
         cell: Any
@@ -152,7 +163,7 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
         except MError as e:
             cell = CellError(e)
         rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
-    return Table([*t.columns, name], rows, [*t.types, column_type or ANY])
+    return _keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t)
 
 
 def _promote_headers(table: Any, options: Any = None, default_culture: str = "en-US") -> Table:
@@ -175,7 +186,7 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
         if culture not in CULTURES:
             raise _error(f"Table.PromoteHeaders: the culture {culture!r} isn't supported yet.")
     if not t.rows:
-        return Table(list(t.columns), [], list(t.types))
+        return _keys(Table(list(t.columns), [], list(t.types)), t)
     first = []
     for i, cell in enumerate(t.rows[0]):
         v = force(cell)
@@ -194,7 +205,7 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
             counter += 1
             candidate = f"{name}_{counter}"
         names.append(candidate)
-    return Table(names, [list(r) for r in t.rows[1:]], [ANY] * len(names))
+    return _keys(Table(names, [list(r) for r in t.rows[1:]], [ANY] * len(names)), t)
 
 
 _SCALARS = ("number", "text", "logical", "date", "datetime", "datetimezone", "time", "duration")

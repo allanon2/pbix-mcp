@@ -577,3 +577,85 @@ def test_filter_below_needs_field_reads_of_a_translatable_condition():
     assert evaluate(f'try Table.RowCount({m % "each ([f] as number) = 1"}) otherwise "e"') == "e"
     # the row as Table.RowCount's argument counts as safe: the conjunct moves, the error row is dropped first
     assert len(evaluate(m % "each (if false then Table.RowCount(_) > 0 else true) and [f] = 1").rows) == 1
+
+
+# --- J26: each registered step's keys, seen through the group join's null-key merge -----------------------------------
+
+D = 'Table.Distinct(#table({"k", "v"}, {{null, 1}, {"A", 2}}), {"k"})'          # key {k}
+DKV = 'Table.Distinct(#table({"k", "v"}, {{null, 1}, {"A", 2}}))'                # key {k, v}
+MERGED, SPLIT = [[None, "B"]], [[None], ["B"]]
+
+
+def merged(t1: str, key: str = "k") -> list:
+    t = evaluate(f'Table.NestedJoin({t1}, {{"{key}"}}, {tab("r", [None, "B"])}, {{"r"}}, "n", JoinKind.RightOuter)')
+    return [col(n, "r") for n in col(t, "n")]
+
+
+@pytest.mark.parametrize("step, key, expected", [
+    (D, "k", MERGED),
+    (f'Table.AddColumn({D}, "x", each 1)', "k", MERGED),
+    (f'Table.AddIndexColumn({D}, "i", 0, 1, type any)', "k", MERGED),
+    (f'Table.Buffer({D})', "k", MERGED),
+    (f'Table.Buffer({D}, [BufferMode = BufferMode.Delayed])', "k", MERGED),
+    (f'Table.RemoveColumns({D}, {{"v"}})', "k", MERGED),
+    (f'Table.RemoveColumns({DKV}, {{"v"}})', "k", SPLIT),
+    (f'Table.SelectColumns({D}, {{"k"}})', "k", MERGED),
+    (f'Table.SelectColumns(Table.AddColumn({D}, "x", each 1), {{"x", "k"}})', "k", MERGED),
+    (f'Table.SelectColumns({DKV}, {{"k"}})', "k", SPLIT),
+    (f'Table.RenameColumns({D}, {{"k", "k2"}})', "k2", MERGED),
+    ('Table.PromoteHeaders(Table.Distinct(#table({"a", "b"}, {{"k", "v"}, {null, 1}, {"A", 2}}), {"a"}))', "k", MERGED),
+    (f'Table.TransformColumnTypes({D}, {{"v", type any}})', "k", MERGED),
+    (f'Table.TransformColumnTypes({D}, {{"k", type any}})', "k", SPLIT),
+    ('Table.ExpandRecordColumn(Table.Distinct(#table({"rec", "k"}, {{[a = 1, b = 1], null}, {[a = 2, b = 2], "A"}}), '
+     '{"k"}), "rec", {"a", "b"})', "k", MERGED),      # the key moves from 1 to 2 (a wrong 1 would be a, not null)
+    ('Table.ExpandRecordColumn(Table.Distinct(#table({"k", "rec"}, {{null, [a = null]}, {"A", [a = 2]}}), {"rec"}), '
+     '"rec", {"a"})', "k", SPLIT),                    # the key on rec is dropped (kept on a, null would merge)
+    (f'Table.RemoveRowsWithErrors({D})', "k", MERGED),
+    ('Table.SelectRowsWithErrors(Table.Distinct(#table({"k", "v"}, {{null, error "x"}, {"A", 2}}), {"k"}))', "k", MERGED),
+    (f'Table.Combine({{{D}}})', "k", SPLIT),
+    ('Table.ExpandTableColumn(Table.Distinct(#table({"k", "n0"}, {{null, #table({"x"}, {{1}})}}), {"k"}), "n0", {"x"})',
+     "k", SPLIT),
+])
+def test_step_keys(step, key, expected):
+    assert merged(step, key) == expected
+
+
+def test_flat_expansion_keys():
+    from pbix_mcp.m.table_ops import table_keys
+    nj2 = (f'Table.NestedJoin({D}, {{"k"}}, Table.Distinct(#table({{"r", "w"}}, {{}}), {{"r"}}), {{"r"}}, "n", '
+           'JoinKind.Inner)')
+    assert table_keys(evaluate(f'Table.ExpandTableColumn({nj2}, "n", {{"w", "r"}})')) == [([3], True), ([0], False)]
+    assert table_keys(evaluate(f'Table.ExpandTableColumn({nj2}, "n", {{"w"}})')) == [([0], False)]
+
+
+# --- J31: Table.AddColumn straight over a nested join -----------------------------------------------------------------
+
+def test_add_column_below_is_a_table1_column():
+    t1 = '#table({"k", "v"}, {{"A", error "e"}})'
+    m = f'Table.AddColumn(Table.NestedJoin({t1}, {{"k"}}, {tab("r", ["A"])}, {{"r"}}, "n", JoinKind.Inner), "x", ' \
+        'each [v] + 1%s)'
+    assert evaluate(f'try Table.RowCount({m % ", type number"}) otherwise "e"') == "e"   # a scalar table1 column: read
+    t = evaluate(m % "")
+    assert t.columns == ["k", "v", "n", "x"] and len(t.rows) == 1
+    after = m.replace("each [v] + 1%s", "each Table.RowCount([n])")
+    assert evaluate(f"Table.ColumnNames({after})") == ["k", "v", "n", "x"]
+
+
+def test_add_column_copy_of_the_nested_column_is_a_nested_join():
+    inner = nj(["A", "Z", "B"], ["B", "A", "C"], "LeftOuter")
+    m = f'Table.ExpandTableColumn(Table.AddColumn({inner}, "m", each [n]), "m", {{"r"}})'
+    assert col(evaluate(m), "k") == ["A", "B", "Z"]                     # J14's flat order over the copy
+    g = f'Table.ExpandTableColumn(Table.AddColumn({inner}, "m", each [n]?), "m", {{"r"}})'
+    assert col(evaluate(g), "k") == ["A", "Z", "B"]                     # not exactly [n]: added above
+
+
+# --- J33: a LeftOuter nested join as Table.Join's left side ----------------------------------------------------------
+
+def test_join_with_a_nested_join_on_the_left():
+    inner = 'Table.NestedJoin(#table({"k"}, {{"A"}}), {"k"}, #table({"r"}, {{"A"}, {null}}), {"r"}, "n", JoinKind.%s)'
+    m = f'Table.Join({inner}, "k", #table({{"z"}}, {{{{"B"}}}}), "z", JoinKind.RightOuter)'
+    t = evaluate(m % "LeftOuter")
+    assert t.columns == ["k", "n", "z"] and col(t, "z") == ["B"]
+    assert col(col(t, "n")[0], "r") == [None]                # nested over the joined row: k null matches r null
+    t = evaluate(m % "Inner")
+    assert col(t, "n") == [None]                             # an Inner nested join stays whole: the cell is null

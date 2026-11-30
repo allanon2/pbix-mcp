@@ -179,7 +179,22 @@ def table_keys(t: Table) -> list[tuple[list[int], bool]]:
         elif getattr(t, "keys_from", None) is not None:
             t = t.keys_from                        # type: ignore[attr-defined]
         else:
-            return list(getattr(t, "table_keys", ()))
+            keys = getattr(t, "table_keys", ())
+            return list(keys() if callable(keys) else keys)   # a callable: keys read when asked (J26)
+
+
+def carry_keys(out: Table, src: Table, mapping: Optional[list[Optional[int]]] = None) -> Table:
+    """J26: ``out`` keeps ``src``'s keys, each column through ``mapping`` (an old index to its new one, None where
+    the step drops the column: a key using it is dropped). No mapping: the columns keep their places."""
+    def keys() -> list[tuple[list[int], bool]]:
+        out_keys = []
+        for cols, primary in table_keys(src):
+            new = list(cols) if mapping is None else [mapping[c] if c < len(mapping) else None for c in cols]
+            if None not in new:
+                out_keys.append((new, primary))
+        return out_keys
+    out.table_keys = keys                          # type: ignore[attr-defined]
+    return out
 
 
 def below_sorts(t: Table) -> Table:
@@ -419,7 +434,7 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
     except MError as inner:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
     out = LazyTable(lambda: _distinct_rows(t, columns), lambda: t.columns, lambda: t.types)
-    out.table_keys = table_keys(t) or [(columns, True)]   # type: ignore[attr-defined]  # a key on the columns compared
+    out.table_keys = lambda: table_keys(t) or [(columns, True)]   # type: ignore[attr-defined]  # a key on the columns compared
     return out
 
 
@@ -451,10 +466,10 @@ def _buffer(table: Any, options: Any = None) -> Table:
             mode = int(value)
 
     def read() -> Table:
-        return Table(list(t.columns), [keep_row(r, list(r)) for r in t.rows], list(t.types))
+        return carry_keys(Table(list(t.columns), [keep_row(r, list(r)) for r in t.rows], list(t.types)), t)
     if mode == BUFFER_EAGER:
         return read()
-    return LazyTable(read)
+    return carry_keys(LazyTable(read), t)
 
 
 # --- Table.AddIndexColumn ---------------------------------------------------------------------------------------------
@@ -483,7 +498,7 @@ def _add_index_column(table: Any, name: Any, initial: Any = None, increment: Any
             if value.is_integer() and abs(value) <= 2 ** 53:
                 value = int(value)
         rows.append(keep_row(r, [*r, value]))
-    return Table([*t.columns, name], rows, [*t.types, column_type or MType("number", False)])
+    return carry_keys(Table([*t.columns, name], rows, [*t.types, column_type or MType("number", False)]), t)
 
 
 # --- Table.RowCount ---------------------------------------------------------------------------------------------------
@@ -565,7 +580,8 @@ def _expand_record_column(table: Any, column: Any, field_names: Any, new_names: 
             raise _error(f"The field '{dup}' already exists in the record.", Record.of({"Name": dup, "Value": None}))
     rows = [[*r[:at], *_expand_cell(r[at], fields), *r[at + 1:]] for r in t.rows]
     types = [*t.types[:at], *_field_types(t.types[at], fields), *t.types[at + 1:]]
-    return Table([*t.columns[:at], *names, *t.columns[at + 1:]], rows, types)
+    shift: list[Optional[int]] = [c if c < at else None if c == at else c + len(names) - 1 for c in range(len(t.columns))]
+    return carry_keys(Table([*t.columns[:at], *names, *t.columns[at + 1:]], rows, types), t, shift)
 
 
 # --- Table.SelectRows -------------------------------------------------------------------------------------------------

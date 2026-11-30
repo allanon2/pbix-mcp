@@ -11,9 +11,9 @@ from typing import Any, Callable, Optional
 
 from . import ast
 from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_cell, _expand_record_column,
-                        _is_number, _kind_name, lax_compare, table_keys)
+                        _is_number, _kind_name, _refs, carry_keys, lax_compare, table_keys)
 from .tables import row_record
-from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force
+from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, keep_row
 
 # J2: JoinKind's M numbers (LeftSemi and RightSemi exported too).
 INNER, LEFT_OUTER, RIGHT_OUTER, FULL_OUTER, LEFT_ANTI, RIGHT_ANTI, LEFT_SEMI, RIGHT_SEMI = range(8)
@@ -387,7 +387,7 @@ class NestedJoinTable(LazyTable):
         self.right = _Right(right, names)
         super().__init__(self._read, lambda: [*left.columns, name], self._types)
         if kind in (INNER, LEFT_OUTER, LEFT_SEMI):             # J5: table1's keys survive these kinds
-            self.table_keys = table_keys(left)
+            self.table_keys = lambda: table_keys(left)
 
     @property
     def rows(self) -> list[list[Any]]:  # type: ignore[override]
@@ -422,6 +422,22 @@ class NestedJoinTable(LazyTable):
         from .table_ops import _select_rows
         joined: Table = self._again(_select_rows(self.left, condition.rebody(_and(before))))  # type: ignore[attr-defined]
         return _select_rows(joined, condition.rebody(_and(after))) if after else joined  # type: ignore[attr-defined]
+
+    def add_column_below(self, name: str, generator: Function, column_type: Any) -> Optional[Table]:
+        """J31: a translatable generator reading only table1's columns is added to table1 below the join (the new
+        column then a table1 column the group join reads, J8d), the columns put back in place; one that is exactly
+        the nested column is a second nested join of the same join under the new name."""
+        from .tables import _add_column
+        node = generator.node
+        if node is None or len(node.parameters) != 1 or _refs(node.body, node.parameters[0].name) is None:
+            return None
+        param, body, w = node.parameters[0].name, node.body, len(self.left.columns)
+        if _reads_only(body, param, self.left.columns):
+            return _reorder(self._again(_add_column(self.left, name, generator, column_type)), [*range(w), w + 1, w])
+        if isinstance(body, ast.FieldAccess) and not body.optional and body.name == self.name and (
+                body.target is None or isinstance(body.target, ast.Identifier) and body.target.name == param):
+            return NestedJoinTable(self, self.lcols, self.right.current(), self.names, self.kind, name, self.comparers)
+        return None
 
     def sort_below(self, criteria: Any, order: list[tuple[Any, bool]]) -> Optional[Table]:
         """J29: a LeftOuter sorted only by table1's columns is table1 sorted, then joined."""
@@ -480,6 +496,15 @@ class NestedJoinTable(LazyTable):
             nested = [[None] * width if b is None else list(right.rows[b]) for b in bs]
             rows.append([*cells, Table(list(right.columns), nested, list(right.types))])
         return Table([*left.columns, self.name], rows, [ANY] * (len(left.columns) + 1))
+
+
+def _reorder(t: Table, order: list[int]) -> Table:
+    """A projection putting ``t``'s column ``order[i]`` at ``i`` (a rewrite putting the columns back), keys too."""
+    def read() -> Table:
+        return Table([t.columns[i] for i in order], [keep_row(r, [r[i] for i in order]) for r in t.rows],
+                     [t.types[i] for i in order])
+    out = LazyTable(read, lambda: [t.columns[i] for i in order], lambda: [t.types[i] for i in order])
+    return carry_keys(out, t, [order.index(i) for i in range(len(order))])
 
 
 def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[list[Any], list[Any]]]:
@@ -600,6 +625,14 @@ def _join(table1: Any, key1: Any, table2: Any, key2: Any, join_kind: Any = None,
         raise _error(f'A join operation cannot result in a table with duplicate column names ("{overlap[0]}").',
                      MType("table", False, None, tuple(zip(right.columns, right.types))))
     extra = [j for j, c in enumerate(right.columns) if c not in left.columns]   # a shared key column is table1's
+    if isinstance(left, NestedJoinTable) and left.kind == LEFT_OUTER and len(left.left.columns) not in lcols:
+        # J33: a LeftOuter nested join as the left side joins its table1 first, then nests over the joined rows
+        inner = _join(left.left, [left.columns[i] for i in lcols], right, [right.columns[j] for j in rcols],
+                      join_kind, algorithm, comparers)
+        nested = NestedJoinTable(inner, left.lcols, left.right.current(), left.names, LEFT_OUTER, left.name,
+                                 left.comparers)
+        w, width = len(left.left.columns), len(inner.columns)
+        return _reorder(nested, [*range(w), width, *range(w, width)])
 
     def read() -> Table:
         _refuse(checked)
@@ -611,8 +644,8 @@ def _join(table1: Any, key1: Any, table2: Any, key2: Any, join_kind: Any = None,
         all_types = _flat_types(left, list(right.types), kind)
         return all_types[:len(left.columns)] + [all_types[len(left.columns) + j] for j in extra]
     out = LazyTable(read, lambda: [*left.columns, *(right.columns[j] for j in extra)], types)
-    out.table_keys = _join_keys(table_keys(left), lcols, table_keys(right), rcols, kind,  # type: ignore[attr-defined]
-                                [left.columns.index(c) if c in left.columns else len(left.columns) + extra.index(j)
+    out.table_keys = lambda: _join_keys(table_keys(left), lcols, table_keys(right), rcols, kind,  # type: ignore
+                                        [left.columns.index(c) if c in left.columns else len(left.columns) + extra.index(j)
                                  for j, c in enumerate(right.columns)])
     return out
 
@@ -692,6 +725,20 @@ def _flat_expand(nj: NestedJoinTable, fields: list[str], names: list[str]) -> Ta
         rtypes = [known[f] if f in known else MType("null", True) for f in fields]
         return _flat_types(left, rtypes, nj.kind)
     flat = LazyTable(read, lambda: list(columns), types)
+
+    def keys() -> list[tuple[list[int], bool]]:   # J26: the flat join's keys, then the projection to the fields
+        right = nj.right.get()
+        w1, w2 = len(left.columns), len(right.columns)
+        joined = _join_keys(table_keys(source), nj.lcols, table_keys(right), nj.right.cols(), nj.kind,
+                            [w1 + j for j in range(w2)])
+        where = {w1 + right.columns.index(f): w1 + i for i, f in reversed(list(enumerate(fields))) if f in right.columns}
+        out = []
+        for cols, primary in joined:
+            new = [c if c < w1 else where.get(c) for c in cols]
+            if None not in new:
+                out.append((new, primary))
+        return out
+    flat.table_keys = keys                         # type: ignore[attr-defined]
     if resort:
         return SortedTable(flat, left.criteria, left.order)    # type: ignore[union-attr]
     return flat
@@ -753,7 +800,7 @@ def _remove_rows_with_errors(table: Any, columns: Any = None) -> Table:
     def read() -> Table:
         kept = [list(r) for r in t.rows if not isinstance(r, ErrorRow) and not _has_error(r, cols)]
         return Table(list(t.columns), kept, list(t.types))
-    return LazyTable(read, lambda: t.columns, lambda: t.types)
+    return carry_keys(LazyTable(read, lambda: t.columns, lambda: t.types), t)     # J26: the input's keys
 
 
 def _select_rows_with_errors(table: Any, columns: Any = None) -> Table:
@@ -764,7 +811,7 @@ def _select_rows_with_errors(table: Any, columns: Any = None) -> Table:
     def read() -> Table:
         kept = [list(_row(t.rows, i)) for i in range(len(t.rows)) if _has_error(_row(t.rows, i), cols)]
         return Table(list(t.columns), kept, list(t.types))
-    return LazyTable(read, lambda: t.columns, lambda: t.types)
+    return carry_keys(LazyTable(read, lambda: t.columns, lambda: t.types), t)
 
 
 def _fn(name: str, call: Callable[..., Any], lo: int, hi: int) -> Function:
