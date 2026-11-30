@@ -46,3 +46,24 @@ def test_sort_key_kinds_after_the_normalizer():
     assert _key_kind(evaluate("each List.Select({1, 2}, (y) => y > 1){0} + [v]"), cols) == "computed"   # MN19, MN7
     # MN19: a nested function reading the row is a constant invoked with the parameter: an invocation translates
     assert _key_kind(evaluate("each List.Select({1, 2}, (y) => y > [v])"), cols) == "computed"
+
+
+def test_j25_splits_the_normalized_body():
+    # MN13: the constant if folds away, leaving [f] = 1 and Table.RowCount([n]) > 0: [f] = 1 leads and moves below
+    assert filtered("each if true then [f] = 1 and Table.RowCount([n]) > 0 else false") == 1
+    # MN9: x and false is false, one constant conjunct reading no row: it moves below and keeps nothing
+    assert filtered("each Table.RowCount([n]) > 0 and false") == 0
+    # without a fold the leading conjunct reads n: nothing moves, the key error is read
+    assert filtered("each Table.RowCount([n]) > 0 and [f] = 1") == "e"
+
+
+def test_j25_a_whole_row_count_reads_only_table1():
+    # Table.RowCount is compiled to a constant (MN1); a whole-row use as its argument still counts as table1's, so
+    # both conjuncts lead (breadth-first: [f] = 2, then the count) and nothing is left above
+    from pbix_mcp.m.joins import _split
+    before, after = _split(evaluate("each Table.RowCount(_) = 0 and [f] = 2"), ["k", "f"])
+    assert (len(before), len(after)) == (2, 0)
+    before, after = _split(evaluate("each List.Count(_) = 0 and [f] = 2"), ["k", "f"])
+    assert (len(before), len(after)) == (2, 0)
+    before, after = _split(evaluate("each Table.RowCount([n]) = 0 and [f] = 2"), ["k", "f"])
+    assert (len(before), len(after)) == (0, 2)

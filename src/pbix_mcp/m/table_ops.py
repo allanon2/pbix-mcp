@@ -119,18 +119,24 @@ class SortedTable(LazyTable):
 _OPAQUE_BINARY = ("as", "is", "meta", "??")
 
 
-def translates(fn: Any) -> Any:
-    """A one-parameter M function as the query-expression builder sees it: None when its normalized body (MN1-MN19)
-    doesn't translate, else whether that body reads the parameter."""
+def normalized(fn: Any) -> Any:
+    """A one-parameter M function's expression after the normalizer (MN1-MN19), as the query-expression builder
+    converts it; None for a library function or one of another arity."""
     from .normalize import expression_of, normalize
     expr = expression_of(fn) if isinstance(fn, Function) else None
     if expr is None or len(expr.parameters) != 1:
         return None
     try:
-        norm = normalize(expr, fn.closure[0])
+        return normalize(expr, fn.closure[0])
     except MError:
         return None
-    return _refs(norm.body, norm.parameters[0].name)
+
+
+def translates(fn: Any) -> Any:
+    """A one-parameter M function as the query-expression builder sees it: None when its normalized body (MN1-MN19)
+    doesn't translate, else whether that body reads the parameter."""
+    norm = normalized(fn)
+    return None if norm is None else _refs(norm.body, norm.parameters[0].name)
 
 
 def _refs(node: Any, param: str) -> Any:

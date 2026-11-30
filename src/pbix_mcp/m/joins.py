@@ -11,7 +11,7 @@ from typing import Any, Callable, Optional
 
 from . import ast
 from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_cell, _expand_record_column,
-                        _is_number, _kind_name, carry_keys, lax_compare, table_keys, translates)
+                        _is_number, _kind_name, _refs, carry_keys, lax_compare, normalized, table_keys, translates)
 from .tables import row_record
 from .values import ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, keep_row
 
@@ -515,10 +515,13 @@ def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[l
     node = getattr(fn, "node", None)
     if not isinstance(fn, Function) or node is None or len(node.parameters) != 1 or not hasattr(fn, "rebody"):
         return None
-    param = node.parameters[0].name
-    if translates(fn) is None:                     # untranslatable: one opaque whole-row conjunct, never before
+    norm = normalized(fn)                          # the builder splits the normalized body (MN1-MN19)
+    if norm is None or norm.parameters[0].name != node.parameters[0].name:
         return None
-    queue, conjuncts = [node.body], []
+    param = norm.parameters[0].name
+    if _refs(norm.body, param) is None:            # untranslatable: one opaque whole-row conjunct, never before
+        return None
+    queue, conjuncts = [norm.body], []
     while queue:
         n = queue.pop(0)
         if isinstance(n, ast.Binary) and n.op == "and":
@@ -534,14 +537,23 @@ def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[l
     return before, after
 
 
+def _function_name(node: Any) -> Any:
+    """The library name an invocation calls: a name, or the constant the normalizer compiled it to (MN1)."""
+    from .normalize import Const
+    if isinstance(node, ast.Identifier):
+        return node.name
+    if isinstance(node, Const) and isinstance(node.value, Function) and node.value.node is None:
+        return node.value.name
+    return None
+
+
 def _reads_only(node: Any, param: str, columns: list[str]) -> bool:
     if isinstance(node, ast.FieldAccess) and (node.target is None or isinstance(node.target, ast.Identifier)
                                               and node.target.name == param and not node.target.predefined):
         return node.name in columns
     if isinstance(node, ast.Identifier):
         return node.name != param or node.predefined
-    if isinstance(node, ast.Invoke) and isinstance(node.function, ast.Identifier) and \
-            node.function.name in ("Table.RowCount", "List.Count"):
+    if isinstance(node, ast.Invoke) and _function_name(node.function) in ("Table.RowCount", "List.Count"):
         return all(_reads_only(a, param, columns) or isinstance(a, ast.Identifier) and a.name == param
                    for a in node.arguments)
     return all(_reads_only(c, param, columns) for c in node.children())
