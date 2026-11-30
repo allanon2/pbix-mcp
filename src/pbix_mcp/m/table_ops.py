@@ -123,7 +123,7 @@ def _refs(node: Any, param: str) -> Any:
     if isinstance(node, ast.Literal) or isinstance(node, ast.TypeExpr):
         return False
     if isinstance(node, ast.Identifier):
-        return node.name == param                  # another name is a value inlined as a constant
+        return node.name == param and not node.predefined   # another name is a value inlined as a constant
     if isinstance(node, ast.FieldAccess):
         return True if node.target is None else _refs(node.target, param)
     if isinstance(node, ast.Binary):

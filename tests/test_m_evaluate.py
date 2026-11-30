@@ -20,6 +20,14 @@ class TestLanguage:
         assert evaluate("null + 1") is None
         assert evaluate("1 / 0") == float("inf")
 
+    def test_predefined_constants_cannot_be_shadowed(self):
+        # pivot-studio #355: #date, #table, #infinity... are literals, not names a #"#date" variable can rebind.
+        assert evaluate('let #"#date" = (y, m, d) => 5 in #date(2020, 1, 2)') == dt.date(2020, 1, 2)
+        assert evaluate('let #"#infinity" = 1 in #infinity') == float("inf")
+        assert math.isnan(evaluate('let f = (#"#nan") => #nan in f(1)'))
+        assert evaluate('[#"#time" = 1, x = #time(1, 2, 3)][x]') == dt.time(1, 2, 3)
+        assert evaluate('let #"#date" = 7 in #"#date"') == 7          # the quoted name is still a variable
+
     def test_let_is_lazy_and_unused_steps_never_run(self):
         assert evaluate('let a = error "never", b = 2 in b') == 2
 

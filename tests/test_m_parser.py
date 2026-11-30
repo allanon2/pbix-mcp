@@ -40,7 +40,8 @@ class TestTokens:
 
     def test_hash_words(self):
         assert parse_expression("{#table, #date, #shared, #sections, #infinity}").items == [
-            I("#table"), I("#date"), I("#shared"), I("#sections"), I("#infinity")]
+            ast.Identifier("#table", predefined=True), ast.Identifier("#date", predefined=True), I("#shared"),
+            I("#sections"), ast.Identifier("#infinity", predefined=True)]   # #shared, #sections: names (#355)
 
     def test_unknown_hash_word(self):
         with pytest.raises(MSyntaxError, match="Invalid literal"):
@@ -279,6 +280,11 @@ class TestFreeNames:
     def test_each_binds_underscore(self):
         assert free_names(parse_expression("each [a] & _")) == []
         assert free_names(parse_expression("[a]")) == ["_"]
+
+    def test_a_predefined_constant_is_free_even_where_its_quoted_name_is_bound(self):
+        # pivot-studio #355: a #"#date" binding doesn't shadow #date, so #date still needs the library.
+        assert free_names(parse_expression('let #"#date" = 1 in #date(2020, 1, 1)')) == ["#date"]
+        assert free_names(parse_expression('let #"#date" = 1 in #"#date"')) == []
 
     def test_function_parameters_are_bound(self):
         n = parse_expression("(d as date, optional c as nullable text) => Date.ToText(d, Fmt, c)")

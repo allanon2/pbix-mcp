@@ -21,7 +21,7 @@ def free_names(node: ast.Node) -> list[str]:
 
 def _visit(node: ast.Node, bound: frozenset[str], out: dict[str, None]) -> None:
     if isinstance(node, ast.Identifier):
-        if node.name not in bound:
+        if node.predefined or node.name not in bound:
             out.setdefault(node.name, None)
         return
     if isinstance(node, ast.FieldAccess | ast.FieldProjection) and node.target is None:

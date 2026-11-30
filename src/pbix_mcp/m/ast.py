@@ -51,6 +51,7 @@ class Literal(Node):
 class Identifier(Node):
     name: str                       # a keyword such as "#table" is an identifier too
     inclusive: bool = False         # "@name"
+    predefined: bool = False        # #date, #table, #infinity...: a literal no binding shadows (#355)
 
 
 @dataclass

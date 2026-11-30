@@ -1239,7 +1239,7 @@ def _literal_tree(token: str) -> tuple:
         return ast.Literal, "null", None
     if token in ("true", "false"):
         return ast.Literal, "logical", token == "true"
-    return ast.Identifier, token          # #date, #table, #infinity, ...
+    return ast.Identifier, token, False, True   # #date, #table, #infinity: predefined, never shadowed (#355)
 
 
 class NoCheckResult(Exception):

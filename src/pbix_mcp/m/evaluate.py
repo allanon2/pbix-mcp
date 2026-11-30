@@ -108,7 +108,7 @@ class _Evaluator:
         return n.value
 
     def _Identifier(self, n: ast.Identifier, scope: _Scope) -> Any:
-        return self.lookup(n.name, scope)
+        return self.lookup(n.name, _Scope({}, None) if n.predefined else scope)
 
     def _SectionAccess(self, n: ast.SectionAccess, scope: _Scope) -> Any:
         if self.resolve is None:

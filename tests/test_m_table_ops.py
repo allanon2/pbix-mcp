@@ -58,6 +58,11 @@ class TestSortCriteria:
         assert col(f'Table.Sort({T3}, each -[k])') == [3, 2, 1]
         assert col(f'Table.Sort({T3}, {{each [v], Order.Descending}})') == [3, 2, 1]
 
+    def test_a_predefined_constant_key_is_a_constant_not_its_parameter(self):
+        # pivot-studio #355: a parameter quoted #"#infinity" doesn't shadow #infinity, so the key reads no row.
+        assert evaluate(f'Table.Sort({T3}, (#"#infinity") => #infinity)').projected is False
+        assert evaluate(f'Table.Sort({T3}, (#"#infinity") => #"#infinity")').projected is True
+
     def test_a_two_parameter_function_compares_rows(self):
         cmp = "(x, y) => if x[k] < y[k] then 1 else if x[k] > y[k] then -1 else 0"
         assert col(f'Table.Sort({T3}, {cmp})') == [3, 2, 1]
