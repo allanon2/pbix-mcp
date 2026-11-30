@@ -547,7 +547,8 @@ def _distinct(table: Any, criteria: Any = None) -> Table:
         raise _error("The specified distinct criteria is invalid.", criteria) from inner
     out = LazyTable(lambda: _distinct_rows(t, chosen), lambda: t.columns, lambda: t.types)
     out.table_keys = lambda: table_keys(t) or _distinct_key(t, chosen)   # type: ignore[attr-defined]
-    return out
+    # DistinctQuery passes SortOrder and Unordered() through (J14)
+    return derived(out, t, lambda u: _distinct(u, criteria), list(range(len(t.columns))))
 
 
 def _distinct_key(t: Table, chosen: list[tuple]) -> list[tuple[list[int], bool]]:

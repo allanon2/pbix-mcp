@@ -629,9 +629,11 @@ def _transform_column_types(evaluator: Any) -> Function:
                         r[i] = CellError(e)
             types[i] = t
             changed.add(i)
-        from .table_ops import carry_keys           # J26: a key using a converted column is dropped
-        return carry_keys(Table(list(table.columns), rows, types), table,
-                          [None if i in changed else i for i in range(len(table.columns))])
+        from .table_ops import carry_keys, derived  # J26: a key using a converted column is dropped
+        colmap = [None if i in changed else i for i in range(len(table.columns))]
+        # ReplaceColumns (add, reorder, remove, rename): unordered through it, a sort on a converted column lost (J14)
+        return derived(carry_keys(Table(list(table.columns), rows, types), table, colmap), table,
+                       lambda u: call(u, transforms, culture), colmap)
     return Function("Table.TransformColumnTypes", call, 2, 3)
 
 

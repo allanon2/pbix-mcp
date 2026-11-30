@@ -795,3 +795,50 @@ def test_flat_join_unordered_rebuilds_renamed_steps():
     left = ('Table.AddColumn(Table.RenameColumns(Table.Sort(#table({"j"}, {{"B"}, {"A"}}), "j"), {"j", "k"}), '
             '"c", each [k] & "!")')
     assert flat_k(left, column="c") == ["A!", "B!"]
+
+
+# --- J14 through Table.Distinct, Table.TransformColumnTypes and Table.Buffer -------------------------------------------
+# DistinctQuery passes SortOrder (113) and Unordered() (143-145) through. Table.TransformColumnTypes is TableValue's
+# ReplaceColumns (TableValue 1064-1145: AddColumns, ReorderColumns, RemoveColumns, RenameColumns; no query of its own):
+# unordered through it, a sort kept only on columns it doesn't convert. Table.Buffer's TransformedTableValue over a
+# FromRecords table keeps TableValue's SortOrder None and Unordered() = itself: read as buffered, never re-sorted.
+
+def test_flat_join_through_distinct():
+    assert flat_k(f'Table.Distinct(Table.AddColumn({S2}, "c", each 1))') == ["A", "B"]
+
+
+def test_flat_join_through_transform_column_types():
+    assert flat_k(f'Table.TransformColumnTypes({S2}, {{"x", type number}})') == ["A", "B"]
+    # the sort's own column converted: order unknown, read unordered: Inner {B, A} x {A, B} is B, A
+    left = 'Table.TransformColumnTypes(Table.Sort(#table({"x", "k"}, {{2, "B"}, {1, "A"}}), "x"), {"x", type text})'
+    assert flat_k(left, '#table({"r"}, {{"A"}, {"B"}})', "Inner") == ["B", "A"]
+
+
+def test_flat_join_buffer_stops_both():
+    # read in its buffered (sorted) order {A, B} against {B, X, Y}: B, then A last; no re-sort
+    assert flat_k(f'Table.Buffer({S2})') == ["B", "A"]
+
+
+@pytest.mark.parametrize("step", ['Table.Distinct(Table.AddColumn(%s, "c", each 1))',
+                                  'Table.TransformColumnTypes(%s, {"w", type text})'])
+def test_flat_join_reads_table2_unordered_through(step):
+    right = step % 'Table.Sort(#table({"r", "v", "w"}, {{"A", 2, 0}, {"A", 1, 0}}), "v")'
+    assert flat_k('#table({"k"}, {{"A"}})', right, "Inner", "v", "v") == [2, 1]
+
+
+def test_load_reads_a_key_error_row_as_cell_errors():
+    # TableValueDataReader reads the row (Current) in each cell's GetValue; DataReaderPageReader keeps each failure as
+    # a cell error: null with errors as null, else the error
+    from pbix_mcp.m.load import load_rows
+    t = evaluate(KEY_ERR)
+    assert load_rows(t, [("v", "double")], errors_as_null=True) == [[1.0], [None], [3.0]]
+    with pytest.raises(MError) as e:
+        load_rows(t, [("v", "double")], errors_as_null=False)
+    assert e.value.message == "x"
+
+
+def test_flat_join_steps_made_again_over_the_unordered_read():
+    # the unordered read is the same steps without the sort: duplicates still removed, values still converted
+    dup = 'Table.Sort(#table({"k"}, {{"B"}, {"A"}, {"B"}}), "k")'
+    assert flat_k(f'Table.Distinct(Table.AddColumn({dup}, "c", each 1))') == ["A", "B"]
+    assert flat_k(f'Table.TransformColumnTypes({S2}, {{"x", type text}})', column="x") == ["2", "1"]
