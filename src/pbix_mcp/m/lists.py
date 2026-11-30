@@ -114,7 +114,7 @@ def _to_decimal(v: Any) -> Decimal:
     d = Decimal(format(x, ".14e"))
     if d.as_tuple().exponent < -28:                # decimal's scale stops at 28 places
         d = d.quantize(Decimal("1e-28"))
-    return d
+    return d.normalize()        # (decimal)double drops trailing zeros (measured, .NET Framework 4: 1.5 is "1.5")
 
 
 def _decimal_add(total: Any, item: Any) -> Any:
@@ -175,13 +175,10 @@ class SumAccumulator:
         started, doubles, total = self.started, self.doubles, self.total
         if not started:
             return None
-        if isinstance(total, Decimal):             # the nearest double, which reads back as the same digits up to 15
-            if total.as_tuple().exponent == 0 and len(total.as_tuple().digits) > 15:
-                return decimal_number(total)       # N10: a whole decimal sum is a decimal kind
-            if len(total.normalize().as_tuple().digits) > 15:   # a fraction's scale needs .NET's (decimal)double
-                raise _error("List.Sum: a Precision.Decimal result of more than 15 significant digits isn't "
-                             "supported yet (the evaluator has no decimal numbers).")
-            return _number(float(total))
+        if isinstance(total, Decimal):             # N10: DecimalPrecision.Add's New(decimal), a decimal kind
+            if total.as_tuple().exponent == 0 and len(total.as_tuple().digits) <= 15:
+                return _number(float(total))       # a whole sum: the same value and text as the decimal's
+            return decimal_number(total)           # its scale kept: Text.From writes every digit ("3.0")
         return _number(total) if doubles else total
 
 

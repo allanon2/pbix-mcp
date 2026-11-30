@@ -356,8 +356,8 @@ class TestListSum:
         assert evaluate(f"List.Sum({{{2 ** 60}, -{2 ** 60 - 256}}}, Precision.Decimal)") == 256
         # a 19-digit literal is a decimal (audit N4): the decimals add exactly, and the sum is a decimal (N10)
         assert evaluate("List.Sum({1234567890123456768, 1}, Precision.Decimal)").decimal == 1234567890123456769
-        # a fractional sum past 15 digits needs .NET's (decimal)double scale: refused, not rounded
-        assert "isn't supported" in call_err("List.Sum({0.1, 1e15}, Precision.Decimal)").message
+        # a fractional sum past 15 digits is the decimal, exactly (audit N10; (decimal)0.1 is 0.1, measured)
+        assert str(evaluate("List.Sum({0.1, 1e15}, Precision.Decimal)").decimal) == "1000000000000000.1"
 
     def test_a6_overflow(self):
         date = "The Date operation failed because the resulting value falls outside the range of allowed values."
