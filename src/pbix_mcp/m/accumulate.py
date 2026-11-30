@@ -1,0 +1,236 @@
+"""Table.Group's accumulator rewrite, as Power Query runs an aggregation over each group's rows (pivot-studio #105, the
+covid batch; the rule ids are the audit's MR1-MR12, after the normalizer of section M.N).
+
+``plan`` decides, per aggregation, whether it is rewritten: its function, normalized, must be one parameter whose body
+converts (MR3), and every reference to the group in it must sit inside an invocation of an accumulable function
+(MR4) whose other arguments are constants and whose list argument is a chain of chaining functions ending at a
+column or the group (MR5); otherwise it takes the plain path over the group table (MR2, MR6). ``run`` pushes every
+row of a group through each rewritten invocation (MR7, MR10); a chained List.Select needs a logical (MR8); the first
+error stops that invocation and is its value (MR9); the rest of the body reads the results (MR6).
+
+Only the accumulable and chaining functions the fork's library has are recognised (List.First, List.Sum,
+Table.RowCount; List.Select): the others of MR4 and MR5 can't be named in a fork query.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Optional
+
+from . import ast
+from .normalize import Const, Hole, _map, convertible, expression_of, normalize
+from .values import CellError, Function, MError, Record, Thunk, force
+
+# name: the index of the enumerable parameter (MR4, MR5)
+ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "Table.RowCount": 0}
+CHAINING = {"List.Select": 0}
+
+
+class _Refused(Exception):
+    pass
+
+
+@dataclass
+class _Accumulation:
+    terminal: str
+    args: list                 # the constant arguments, padded with nulls (MR4)
+    source: Optional[str]      # a column name, or None for the group itself (MR5)
+    stages: list               # chaining (name, args), applied from the source outward
+
+
+@dataclass
+class Plan:
+    body: ast.Node             # the result extractor: Holes for the accumulations (MR6)
+    accumulations: list
+
+
+def _library(node: ast.Node, names: dict) -> Optional[Function]:
+    if isinstance(node, Const) and isinstance(node.value, Function) and node.value.node is None \
+            and node.value.name in names:
+        return node.value
+    return None
+
+
+def _arguments(inv: ast.Invoke, fn: Function, at: int) -> Optional[list]:
+    """The invocation's arguments padded with nulls to the function's maximum; None outside its arity or when an
+    argument other than the enumerable one isn't a constant (MR4)."""
+    args = list(inv.arguments)
+    if not fn.min_args <= len(args) <= fn.max_args:
+        return None
+    args += [Const(None)] * (fn.max_args - len(args))
+    if any(not isinstance(a, Const) for i, a in enumerate(args) if i != at):
+        return None
+    return args
+
+
+def _creates(name: str, args: list) -> bool:
+    """Whether the function's accumulator accepts its constant arguments (a refusal is MR4's ValueException)."""
+    if name == "List.Sum":                       # precision: null, or a Precision value
+        p = args[1].value
+        return p is None or (isinstance(p, (int, float)) and not isinstance(p, bool) and p in (0, 1))
+    if name == "List.Select":                    # the selection must be a function
+        return isinstance(args[1].value, Function)
+    return True
+
+
+class _Builder:
+    def __init__(self, param: str, columns: list):
+        self.param, self.columns, self.accumulations = param, columns, []
+
+    def visit(self, node: ast.Node) -> ast.Node:
+        if isinstance(node, ast.Identifier) and node.name == self.param:
+            raise _Refused                       # the group read outside an accumulation (MR6)
+        if isinstance(node, ast.Invoke):
+            hole = self.rewrite(node)
+            if hole is not None:
+                return hole
+        return _map(node, self.visit)
+
+    def rewrite(self, inv: ast.Invoke) -> Optional[Hole]:
+        fn = _library(inv.function, ACCUMULABLE)
+        if fn is None:
+            return None
+        at = ACCUMULABLE[fn.name]
+        args = _arguments(inv, fn, at)
+        if args is None or not _creates(fn.name, args):
+            return None
+        chain = self.chain(args[at])
+        if chain is None:
+            return None
+        source, stages = chain
+        self.accumulations.append(_Accumulation(fn.name, args, source, stages))
+        return Hole(len(self.accumulations) - 1)
+
+    def chain(self, node: ast.Node) -> Optional[tuple]:
+        """(source, stages from the source outward) for a chain ending at a column or the group (MR5)."""
+        if isinstance(node, ast.Identifier) and node.name == self.param:
+            return None, []
+        if isinstance(node, ast.FieldAccess) and isinstance(node.target, ast.Identifier) \
+                and node.target.name == self.param and not node.optional and node.name in self.columns:
+            return node.name, []
+        if isinstance(node, ast.Invoke):
+            fn = _library(node.function, CHAINING)
+            if fn is not None:
+                at = CHAINING[fn.name]
+                args = _arguments(node, fn, at)
+                if args is not None and _creates(fn.name, args):
+                    inner = self.chain(args[at])
+                    if inner is not None:
+                        return inner[0], inner[1] + [(fn.name, args)]
+        return None
+
+
+def plan(fn: Function, columns: list) -> Optional[Plan]:
+    """The aggregation's rewrite, or None for the plain path (MR2-MR6)."""
+    expr = expression_of(fn)
+    body, param = None, "_"
+    if expr is not None and len(expr.parameters) == 1:
+        try:
+            norm = normalize(expr, fn.closure[0])
+        except MError:
+            norm = None
+        if norm is not None and convertible(norm):
+            body, param = norm.body, norm.parameters[0].name
+    if body is None:                             # no expression, or one that doesn't convert: f(_) (MR3)
+        body = ast.Invoke(Const(fn), [ast.Identifier(param)])
+    builder = _Builder(param, columns)
+    try:
+        extractor = builder.visit(body)
+    except _Refused:
+        return None
+    if not builder.accumulations:
+        return None if _reads_group(body, param) else Plan(extractor, [])
+    return Plan(extractor, builder.accumulations)
+
+
+def _reads_group(node: ast.Node, param: str) -> bool:
+    return any(isinstance(n, ast.Identifier) and n.name == param for n in ast.walk(node))
+
+
+# --- running a plan over a group ------------------------------------------------------------------------------------
+
+def _read(ref: Any) -> Any:
+    if isinstance(ref, CellError):
+        raise ref.error
+    return force(ref)
+
+
+def _row_record(columns: list, row: list) -> Record:
+    return Record({n: (Thunk(_raise_later(c.error)) if isinstance(c, CellError) else Thunk.of(c))
+                   for n, c in zip(columns, row)})
+
+
+def _raise_later(error: MError):
+    def get() -> Any:
+        raise error
+    return get
+
+
+class _Accumulator:
+    def __init__(self, acc: _Accumulation, columns: list):
+        self.acc, self.columns = acc, columns
+        self.at = None if acc.source is None else columns.index(acc.source)
+        self.error: Optional[MError] = None
+        self.first, self.has_first, self.items, self.count = None, False, [], 0
+
+    def push(self, row: list) -> None:
+        if self.error is not None:               # the first error stops the accumulation (MR9)
+            return
+        try:
+            ref = _row_record(self.columns, row) if self.at is None else row[self.at]   # a lazy cell (MR7)
+            for name, args in self.acc.stages:
+                if name == "List.Select":
+                    keep = force(args[1].value.invoke([_read(ref)]))   # every row tested (MR10)
+                    if not isinstance(keep, bool):
+                        from .covid_lists import _cast
+                        raise _cast(keep, "Logical")                    # null too (MR8)
+                    if not keep:
+                        return
+            self.terminal(ref)
+        except MError as e:
+            self.error = e
+
+    def terminal(self, ref: Any) -> None:
+        name = self.acc.terminal
+        if name == "List.First":
+            if not self.has_first:               # kept unread: an error cell raises when the result is read
+                self.first, self.has_first = ref, True
+        elif name == "List.Sum":
+            self.items.append(_read(ref))        # each value read as it is pushed
+        else:                                    # Table.RowCount
+            self.count += 1
+
+    def current(self) -> Any:
+        if self.error is not None:
+            raise self.error
+        name, args = self.acc.terminal, self.acc.args
+        if name == "List.First":
+            return _read(self.first) if self.has_first else args[1].value
+        if name == "List.Sum":
+            from .library import LIBRARY
+            return LIBRARY["List.Sum"].invoke([self.items, args[1].value])
+        return self.count
+
+
+def run(p: Plan, columns: list, rows: list) -> Any:
+    """The aggregation's value for one group: every row pushed through every accumulation, then the extractor (MR6,
+    MR9); its error is the cell's."""
+    accs = [_Accumulator(a, columns) for a in p.accumulations]
+    for r in rows:
+        for a in accs:
+            a.push(r)
+
+    def result(a: _Accumulator) -> Function:
+        return Function("accumulation", lambda: a.current(), 0, 0)
+
+    body = _fill(p.body, [result(a) for a in accs])
+    from .evaluate import _Evaluator, _Scope
+    try:
+        return _Evaluator(None, "en-US").eval(body, _Scope({}, None))
+    except MError as e:
+        return CellError(e)
+
+
+def _fill(node: ast.Node, results: list) -> ast.Node:
+    if isinstance(node, Hole):
+        return ast.Invoke(Const(results[node.index]), [])
+    return _map(node, lambda c: _fill(c, results))

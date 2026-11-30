@@ -696,11 +696,16 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
                 groups.append(group)
             else:
                 group.rows.append(r)
+    from .accumulate import plan, run
+    plans = [plan(fn, list(t.columns)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
     rows = []
     for g in groups:
         part = Table(list(t.columns), g.rows, list(t.types))
         out = [force(c) for c in g.key]            # the result's key cells are read: a failed one fails the table
-        for _, fn, _ in aggregations:
+        for (_, fn, _), p in zip(aggregations, plans):
+            if p is not None:
+                out.append(run(p, list(t.columns), g.rows))   # every row pushed through (MR7-MR10)
+                continue
             try:
                 out.append(fn.invoke([part]))
             except MError as e:                    # an aggregation's error is its cell's
