@@ -7,7 +7,7 @@ from pbix_mcp.m import MError, evaluate
 from pbix_mcp.m.library import LIBRARY
 from pbix_mcp.m.covid_lists import _transform_column_names
 from pbix_mcp.m.evaluate import force_table
-from pbix_mcp.m.values import ANY, Function, Record, Table
+from pbix_mcp.m.values import ANY, Function, MType, Record, Table
 
 
 def rows(expr: str) -> list[list]:
@@ -127,6 +127,14 @@ class TestListFirst:
         assert err('List.First({error "e", 1}, 0)').message == "e"
         assert evaluate('List.First({1, error "x"})') == 1
 
+    def test_m16_an_unused_default_is_still_evaluated(self):
+        assert err('List.First({1}, error "d")').message == "d"     # hypothesis: NUC probe 8
+
+    def test_m17_inside_a_group(self):
+        expr = ('Table.Group(#table({"k", "v"}, {{1, 5}, {1, 6}, {2, 7}}), {"k"}, '
+                '{{"f", each List.First([v]), type number}})')
+        assert rows(expr) == [[1, 5], [2, 7]]
+
     def test_m15_over_a_select_later_items_are_never_tested(self):
         assert evaluate('List.First(List.Select({1, 2, "x"}, each _ > 1))') == 2
         assert evaluate('List.First(List.Select({1, 2, "x"}, each _ > 1), 0)') == 2
@@ -152,6 +160,18 @@ class TestListSelect:
         assert err('List.Select({1, error "x"}, each true){1}').message == "x"
         s = evaluate('List.Select({error "x", 2}, each true)')     # the list ends at the failure
         assert len(s) == 1 and s[0].error.message == "x"
+
+    def test_m19_reading_past_the_kept_items_meets_the_failure(self):
+        assert err('List.Select({1, "x", 3}, each _ > 1){5}?').message == \
+            "The operator > can't compare text and number values."
+        assert err('List.Select({"x"}, each _ > 1){0}?').message == \
+            "The operator > can't compare text and number values."
+        assert evaluate("List.Select({1, 2}, each _ > 1){5}?") is None
+        assert err('List.Select({"x"}, each _ > 1) = {}').message == \
+            "The operator > can't compare text and number values."
+        assert err('{} = List.Select({"x"}, each _ > 1)').message == \
+            "The operator > can't compare text and number values."
+        assert evaluate("List.Select({1, 2}, each _ > 1) = {2}") is True
 
     def test_m23_kept_items_keep_their_order(self):
         assert evaluate("List.Select({3, 1, 2}, each _ <> 1)") == [3, 2]
@@ -191,6 +211,18 @@ class TestTransformColumns:
         assert types('{"a", each _, type text}')[0].kind == "text"
         assert types('{"a", each 1, type text, 9}')[0] == ANY
         assert types('{"a", (x) as text => "x"}')[0].kind == "text"
+
+    def test_m28_a_library_function_s_declared_type(self):
+        t = evaluate(f'Table.TransformColumns({TYPED}, {{"b", Text.PadStart}})')
+        assert t.types[1] == MType("text", True)
+        t = evaluate(f'Table.TransformColumns({TYPED}, {{"b", List.First}})')
+        assert t.types[1] == ANY
+        t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", Date.Year}})')
+        assert t.columns == ["a", "b"]
+        with pytest.raises(MError) as e:
+            t.types
+        assert e.value.message == "The column type of a transform by Date.Year isn't known yet; give its type."
+        assert evaluate(f'Table.TransformColumns({TYPED}, {{"a", Date.Year, type number}})').types[0].kind == "number"
 
     def test_m28_the_type_is_read_lazily(self):
         t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", each _, 5}})')

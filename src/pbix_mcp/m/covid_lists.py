@@ -6,10 +6,12 @@ streamed lists give are kept item by item: List.Contains stops at its first matc
 item, and List.Select stops at the first item whose test fails, ending its list with that error, so a List.First over
 it never sees a later failure, and anything reading that far raises it.
 
-Known differences: List.Select's list isn't re-tested on each read (the same answer, M being pure), and a reader that
-counts items without reading them (List.Count) counts a failed List.Select's error as one item where Power Query
-raises it; a culture comparer (Comparer.FromCulture) is refused; a library function's declared return type isn't
-kept, so a column it makes in Table.TransformColumns is typed ``any``.
+A failed List.Select's list is a ``SelectedList`` ending in its error: an item access past the kept items and an
+equality raise that error, as enumerating Power Query's list that far would (``failure``). Its predicate isn't run
+again on each read: the same answer, M being pure.
+
+Known differences: a culture comparer (Comparer.FromCulture) is refused; a library function's declared return type is
+known only for those in ``DECLARED_RETURNS`` (another one's column type is refused when the table's type is read).
 """
 from __future__ import annotations
 
@@ -20,6 +22,16 @@ from .table_ops import _NO_TYPE, _aggregations
 from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, force
 
 NULL_TYPE = MType("null", True)
+
+
+class SelectedList(list):
+    """List.Select's list whose enumeration failed: the kept items, then the failure as a ``CellError``."""
+
+
+def failure(items: Any) -> None:
+    """Raise the error a failed List.Select's enumeration meets (M19, M20); any other list: nothing."""
+    if isinstance(items, SelectedList) and items and isinstance(items[-1], CellError):
+        raise items[-1].error
 _INT32_MAX = 2 ** 31 - 1
 
 
@@ -141,8 +153,7 @@ def _list_select(items: Any, selection: Any) -> list:
             if keep is not None and not isinstance(keep, bool):
                 raise _cast(keep, "Logical")
         except MError as e:
-            kept.append(CellError(e))
-            break
+            return SelectedList([*kept, CellError(e)])
         if keep:
             kept.append(value)
     return kept
@@ -162,9 +173,29 @@ def _missing_field(value: Any) -> int:
     return int(value)
 
 
+# Library functions' declared return types (M28), as Power Query declares them.
+DECLARED_RETURNS: dict[str, MType] = {
+    "Text.PadStart": MType("text", True),
+    "Date.StartOfWeek": ANY,
+    "Date.EndOfWeek": ANY,
+    "List.Contains": MType("logical"),
+    "List.First": ANY,
+    "List.Select": MType("list"),
+    "Table.TransformColumns": MType("table"),
+    "Table.TransformColumnNames": MType("table"),
+}
+
+
 def _declared_type(fn: Function) -> MType:
-    """A function's declared return type (M28, M30): ``each`` is any. A library function's isn't kept: any."""
-    return (fn.returns or ANY) if fn.node is not None else ANY
+    """A function's declared return type (M28, M30): ``each`` is any; a library function's as Power Query declares
+    it; one not known yet is refused, never guessed."""
+    if fn.returns is not None:
+        return fn.returns
+    if fn.node is not None:
+        return ANY
+    if fn.name in DECLARED_RETURNS:
+        return DECLARED_RETURNS[fn.name]
+    raise _error(f"The column type of a transform by {fn.name} isn't known yet; give its type.")
 
 
 def _column_type(fn: Function, given: Any) -> MType:
