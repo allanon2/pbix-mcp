@@ -158,8 +158,11 @@ class TestListSelect:
         assert evaluate('let s = List.Select({error "x"}, each true) in 1') == 1
         assert err('List.First(List.Select({error "x"}, each true), 0)').message == "x"
         assert err('List.Select({1, error "x"}, each true){1}').message == "x"
-        s = evaluate('List.Select({error "x", 2}, each true)')     # the list ends at the failure
-        assert len(s) == 1 and s[0].error.message == "x"
+        s = evaluate('List.Select({error "x", 2}, each true)')     # the enumeration ends at the failure
+        got = [x for x in s]
+        assert len(got) == 1 and got[0].error.message == "x"
+        with pytest.raises(MError):
+            len(s)
 
     def test_m19_reading_past_the_kept_items_meets_the_failure(self):
         assert err('List.Select({1, "x", 3}, each _ > 1){5}?').message == \
@@ -172,6 +175,35 @@ class TestListSelect:
         assert err('{} = List.Select({"x"}, each _ > 1)').message == \
             "The operator > can't compare text and number values."
         assert evaluate("List.Select({1, 2}, each _ > 1) = {2}") is True
+
+    def test_m19_each_read_runs_the_predicate_again(self, monkeypatch):
+        calls = []
+
+        def tick(v):                     # true on the 1st, 3rd, 5th ... call: a predicate whose answer moves
+            calls.append(v)
+            return len(calls) % 2 == 1
+        monkeypatch.setitem(LIBRARY, "Tick", Function("Tick", tick, 1, 1))
+        s = evaluate("List.Select({10, 20, 30}, each Tick(_))")
+        assert calls == []                                       # nothing runs at the call
+        assert [x for x in s] == [10, 30] and calls == [10, 20, 30]
+        assert [x for x in s] == [20] and calls == [10, 20, 30, 10, 20, 30]
+
+    def test_m19_list_first_and_item_access_read_only_as_far_as_they_need(self, monkeypatch):
+        calls = []
+
+        def tick(v):
+            calls.append(v)
+            return len(calls) % 2 == 1
+        monkeypatch.setitem(LIBRARY, "Tick", Function("Tick", tick, 1, 1))
+        # 1st List.First: call 1 (10) true -> 10. 2nd: call 2 (10) false, call 3 (20) true -> 20.
+        assert evaluate("let s = List.Select({10, 20, 30}, each Tick(_)) in {List.First(s), List.First(s)}") \
+            == [10, 20]
+        assert calls == [10, 10, 20]
+        calls.clear()
+        # {1}: calls 1-3 (10 T, 20 F, 30 T) -> the second kept item is 30.
+        assert evaluate("List.Select({10, 20, 30}, each Tick(_)){1}") == 30 and calls == [10, 20, 30]
+        calls.clear()
+        assert evaluate('List.Contains(List.Select({10, 20, 30}, each Tick(_)), 10)') is True and calls == [10]
 
     def test_m23_kept_items_keep_their_order(self):
         assert evaluate("List.Select({3, 1, 2}, each _ <> 1)") == [3, 2]

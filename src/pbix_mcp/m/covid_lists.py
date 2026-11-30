@@ -1,14 +1,10 @@
 """List.Contains, List.First, List.Select, Table.TransformColumns and Table.TransformColumnNames, as Power Query
 evaluates them (pivot-studio #105, the covid batch; the rule ids are the audit's M1-M48).
 
-Lists here are the evaluator's eager lists, whose failed items are ``CellError``s. The short-circuits Power Query's
-streamed lists give are kept item by item: List.Contains stops at its first match, List.First reads only the first
-item, and List.Select stops at the first item whose test fails, ending its list with that error, so a List.First over
-it never sees a later failure, and anything reading that far raises it.
-
-A failed List.Select's list is a ``SelectedList`` ending in its error: an item access past the kept items and an
-equality raise that error, as enumerating Power Query's list that far would (``failure``). Its predicate isn't run
-again on each read: the same answer, M being pure.
+Lists here are the evaluator's lists, whose failed items are ``CellError``s. List.Select's is a ``SelectedList``:
+nothing runs at the call, and each enumeration runs the predicate again, item by item, in order, as far as the
+reader goes, ending at the first failure (M19, M20). Readers go item by item too: List.Contains stops at its first
+match (M10), List.First reads one item (M14), ``x{i}`` reads to item i; a count or an equality reads the whole list.
 
 Known differences: a culture comparer (Comparer.FromCulture) is refused; a library function's declared return type is
 known only for those in ``DECLARED_RETURNS`` (another one's column type is refused when the table's type is read).
@@ -24,14 +20,89 @@ from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, 
 NULL_TYPE = MType("null", True)
 
 
+MISSING = object()
+
+
 class SelectedList(list):
-    """List.Select's list whose enumeration failed: the kept items, then the failure as a ``CellError``."""
+    """List.Select's list (M19): holds no items of its own; every read enumerates the source again, calling the
+    predicate on each item reached. A failure (an error item, a predicate error, a non-logical result) ends the
+    enumeration: iteration yields it as a ``CellError``, and a count, a truth test or an index past it raises it."""
+
+    def __init__(self, source: list, selection: Function):
+        super().__init__()
+        self._source, self._selection = source, selection
+
+    def __iter__(self):
+        for item in self._source:
+            try:
+                value = force(item)                  # an error item fails here (M20)
+                keep = force(self._selection.invoke([value]))
+                if keep is not None and not isinstance(keep, bool):
+                    raise _cast(keep, "Logical")     # M21
+            except MError as e:
+                yield CellError(e)
+                return
+            if keep:                                 # null and false drop (M21)
+                yield value
+
+    def items(self) -> list:
+        out = []
+        for x in self:
+            if isinstance(x, CellError):
+                raise x.error
+            out.append(x)
+        return out
+
+    def element(self, i: int) -> Any:
+        """Item i, reading no further; MISSING past the end."""
+        for k, x in enumerate(self):
+            if isinstance(x, CellError):
+                raise x.error
+            if k == i:
+                return x
+        return MISSING
+
+    def __len__(self) -> int:
+        return len(self.items())
+
+    def __bool__(self) -> bool:
+        for x in self:
+            force(x)
+            return True
+        return False
+
+    def __getitem__(self, i: Any) -> Any:
+        if isinstance(i, int) and i >= 0:
+            hit = self.element(i)
+            if hit is MISSING:
+                raise IndexError(i)
+            return hit
+        return self.items()[i]
+
+    def __eq__(self, other: Any) -> bool:
+        return self.items() == (other.items() if isinstance(other, SelectedList) else other)
+
+    def __ne__(self, other: Any) -> bool:
+        return not self == other
+
+    def __add__(self, other: Any) -> list:
+        return self.items() + list(other)
+
+    def __radd__(self, other: Any) -> list:
+        return list(other) + self.items()
+
+    def __repr__(self) -> str:
+        return f"SelectedList({self._source!r})"
+
+    __hash__ = None  # type: ignore[assignment]
 
 
-def failure(items: Any) -> None:
-    """Raise the error a failed List.Select's enumeration meets (M19, M20); any other list: nothing."""
-    if isinstance(items, SelectedList) and items and isinstance(items[-1], CellError):
-        raise items[-1].error
+def element(items: list, i: int) -> Any:
+    """Item i of a list, reading only it (M53), or MISSING past the end; a List.Select's list enumerates to it."""
+    if isinstance(items, SelectedList):
+        return items.element(i)
+    return force(items[i]) if i < len(items) else MISSING
+
 _INT32_MAX = 2 ** 31 - 1
 
 
@@ -137,26 +208,16 @@ def _list_contains(items: Any, value: Any, criteria: Any = None) -> bool:
 
 def _list_first(items: Any, default: Any = None) -> Any:
     items = _as(items, list, "List")
-    return force(items[0]) if items else default     # only the first item is read (M14)
+    for item in items:                               # only the first item is read, once (M14, M15)
+        return force(item)
+    return default
 
 
 def _list_select(items: Any, selection: Any) -> list:
-    """The items the selection keeps (M21: null drops, another non-logical fails). A failure ends the list with
-    that error, raised where it is read (M19, M20)."""
+    """The items the selection keeps, tested when the list is read, again on every read (M19)."""
     items = _as(items, list, "List")
     selection = _as(selection, Function, "Function")
-    kept: list = []
-    for item in items:
-        try:
-            value = force(item)
-            keep = force(selection.invoke([value]))
-            if keep is not None and not isinstance(keep, bool):
-                raise _cast(keep, "Logical")
-        except MError as e:
-            return SelectedList([*kept, CellError(e)])
-        if keep:
-            kept.append(value)
-    return kept
+    return SelectedList(items, selection)
 
 
 # --- Table.TransformColumns --------------------------------------------------------------------------------------------

@@ -189,10 +189,10 @@ class _Evaluator:
             if i < 0:
                 raise MError("Expression.Error", "The index cannot be negative.",
                              Record.of({"Value": target, "Index": index}))
-            if i < len(target):
-                return force(target[i])                                # M53: only the hit item is read
-            from .covid_lists import failure
-            failure(target)                                            # a failed List.Select's list: its error
+            from .covid_lists import MISSING, element
+            hit = element(target, i)                                   # M53, M19: read up to item i only
+            if hit is not MISSING:
+                return hit
         elif _is_whole(index):
             if 0 <= index < len(target.rows):
                 return _row_record(target, target.rows[int(index)])
@@ -405,8 +405,6 @@ def _equal(a: Any, b: Any) -> bool:
     if ka != kb:
         return False
     if ka == "list":
-        from .covid_lists import failure
-        failure(a), failure(b)                    # a failed List.Select's list raises its error
         return len(a) == len(b) and all(_equal(force(x), force(y)) for x, y in zip(a, b))
     if ka == "record":
         return set(a.fields) == set(b.fields) and all(_equal(a[k], b[k]) for k in a.fields)
