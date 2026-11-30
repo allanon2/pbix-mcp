@@ -164,3 +164,22 @@ def test_mr4_list_sum_keeps_its_precision():
 def test_mr9_an_error_cell_after_numbers_is_its_own_error():
     assert message(one("each List.Sum([v])", '{{1, 1}, {1, error "e"}, {1, 2}}')) == "e"
     assert message(one("each List.Sum([v])", '{{1, null}, {1, error "e"}}')) == "e"
+
+
+def test_mn1_a_failing_step_is_rewritten_and_read_by_the_extractor():
+    rows = '{{1, 1}, {1, 2}, {1, "x"}}'
+    expr = ('let a = error "e" in Table.Group(#table({"k","v"}, ' + rows + '), {"k"}, '
+            '{{"f", each List.First(List.Select([v], each _ > 1)) + a}})')
+    cell = evaluate(expr).rows[0][1]
+    assert isinstance(cell, CellError) and cell.error.message != "e"     # MR10's comparison error comes first
+    expr = 'let a = error "e" in Table.Group(#table({"k","v"}, {{1, 1}}), {"k"}, {{"s", each List.Sum([v]) + a}})'
+    assert message(evaluate(expr).rows[0][1]) == "e"
+
+
+def test_mn13_temporal_fold_drops_the_group_reference(monkeypatch):
+    from pbix_mcp.m.evaluate import LIBRARY
+    from pbix_mcp.m.values import Function
+    monkeypatch.setitem(LIBRARY, "DateTime.From", Function("DateTime.From", lambda v: v, 1, 2))
+    expr = ('let d = (x) as date => x in Table.Group(#table({"k","v"}, {{1, error "e"}}), {"k"}, '
+            '{{"x", each DateTime.From(d(List.First([v]))) = #datetime(2024, 1, 1, 12, 0, 0)}})')
+    assert evaluate(expr).rows[0][1] is False

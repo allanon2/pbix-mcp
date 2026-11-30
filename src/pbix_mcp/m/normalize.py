@@ -119,6 +119,12 @@ def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.No
         node = replace(node, target=ast.Identifier("_"))
     if isinstance(node, ast.FieldProjection) and node.target is None:
         node = replace(node, target=ast.Identifier("_"))
+    if isinstance(node, ast.Identifier) and not node.predefined and node.name not in bound:
+        s = scope
+        while s is not None and node.name not in s.names:
+            s = s.parent
+        if s is not None and s.fields:                                  # MN1: the let's record, its field read
+            return ast.FieldAccess(Const(Record(dict(s.names))), node.name)
     if isinstance(node, ast.Identifier) and (node.predefined or node.name not in bound):
         try:
             return Const(ev.lookup(node.name, scope))                   # MN1: the closure's value
@@ -180,6 +186,124 @@ def _try_const(ev: Any, node: ast.Node) -> ast.Node:
 
 
 _ASSOCIATIVE = ("+", "*", "&")
+_COMPARISONS = ("=", "<>", "<", ">", "<=", ">=")
+_SWAPPED = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
+_TEMPORAL = ("date", "datetime", "datetimezone")
+_CONVERSION = {"date": "Date.From", "datetime": "DateTime.From", "datetimezone": "DateTimeZone.From"}
+
+
+def _kind(value: Any) -> Optional[str]:
+    from .values import kind_of
+    try:
+        return kind_of(value)
+    except MError:
+        return None
+
+
+def _type_kind(node: ast.Node) -> Optional[str]:
+    """The expression's type kind as Power Query's typeflow gives it, where the fork knows it: a constant's value, or
+    a constant function's declared non-nullable return type (MN13). None for any other (unsettled: a nullable type's
+    kind, operator and if typeflow)."""
+    if isinstance(node, Const):
+        return _kind(node.value)
+    if isinstance(node, ast.Invoke) and _is_const(node.function) and isinstance(node.function.value, Function):
+        fn = node.function.value
+        declared = fn.returns
+        if declared is None and fn.node is None:
+            from .covid_lists import DECLARED_RETURNS
+            declared = DECLARED_RETURNS.get(fn.name)
+        if declared is not None and not getattr(declared, "nullable", False):
+            return declared.kind
+    return None
+
+
+def _convert(kind: str, value: Any) -> Any:
+    """``kind``'s conversion function on a temporal constant, as the fold calls it: Date.From's; DateTime.From only on a
+    date (midnight); any other pairing None (not read)."""
+    import datetime as dt
+    if kind == "date":
+        from .dates import DATES
+        from .evaluate import _Evaluator
+        return DATES["Date.From"](_Evaluator(None, "en-US")).invoke([value])   # a temporal input reads no culture
+    if kind == "datetime" and _kind(value) == "date":
+        return dt.datetime(value.year, value.month, value.day)
+    return None
+
+
+def _temporal(left: ast.Node, right: Any) -> Optional[tuple]:
+    """(the converted expression, the converted constant) when ``left`` is one argument to the conversion function of
+    the constant's kind and that argument's kind converts (MN13 temporal)."""
+    rk = _kind(right)
+    if rk not in _TEMPORAL or not isinstance(left, ast.Invoke) or len(left.arguments) != 1:
+        return None
+    fn = left.function.value if _is_const(left.function) and isinstance(left.function.value, Function) else None
+    if fn is None or fn.node is not None or fn.name != _CONVERSION[rk]:
+        return None
+    arg = left.arguments[0]
+    ak = _type_kind(arg)
+    supported = {"date": ("date", "datetime", "datetimezone"), "datetime": ("date", "datetime", "datetimezone"),
+                 "datetimezone": ("datetime", "datetimezone")}[rk]
+    if ak not in supported:
+        return None
+    try:
+        converted = _convert(ak, right)
+    except MError:
+        return None
+    if converted is None:
+        return None
+    return arg, converted
+
+
+def _fold_temporal(op: str, left: ast.Node, right: Any) -> Optional[ast.Node]:
+    import datetime as dt
+    if op not in _COMPARISONS:
+        return None
+    hit = _temporal(left, right)
+    if hit is None:
+        return None
+    arg, new = hit
+    rk, nk = _kind(right), _kind(new)
+    if rk == "date" and nk != "date":
+        try:
+            upper = Const(new + dt.timedelta(days=1))
+        except (OverflowError, ValueError):
+            return None
+        lower = Const(new)
+        if op == "=":
+            return ast.Binary("and", ast.Binary(">=", arg, lower), ast.Binary("<", arg, upper))
+        if op == "<>":
+            return ast.Binary("or", ast.Binary("<", arg, lower), ast.Binary(">=", arg, upper))
+        if op == ">":
+            return ast.Binary(">=", arg, upper)
+        if op == "<=":
+            return ast.Binary("<", arg, upper)
+        return ast.Binary(op, arg, lower)
+    if nk == "date" and rk == "datetime" and right.time() != dt.time(0):
+        if op == "=":
+            return Const(False)
+        if op == "<>":
+            return Const(True)
+        op = {">=": ">", "<": "<="}.get(op, op)
+    return ast.Binary(op, arg, Const(new))
+
+
+def _fold_contains(node: ast.Invoke, items: list, left: ast.Node) -> Optional[ast.Node]:
+    """List.Contains(constant list, conversion(x)): every item converted, a datetime with a time of day dropped
+    against a date; none left is false (MN13 temporal)."""
+    from .values import force
+    import datetime as dt
+    same, kept = None, []
+    for item in items:
+        value = force(item)
+        hit = _temporal(left, value)
+        if hit is None or (_kind(value) == "date" and _kind(hit[1]) != "date") or (same is not None and hit[0] != same):
+            return None
+        same = same if same is not None else hit[0]
+        if not (_kind(hit[1]) == "date" and _kind(value) == "datetime" and value.time() != dt.time(0)):
+            kept.append(hit[1])
+    if not kept:
+        return Const(False)
+    return replace(node, arguments=[Const(kept), same])
 
 
 def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
@@ -191,6 +315,9 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
         if folded is not node:
             return folded
     if _is_const(right):
+        folded = _fold_temporal(op, left, right.value)                            # MN13 temporal
+        if folded is not None:
+            return folded
         if op == "and" and right.value is False:                                  # MN9
             return Const(False)
         if op == "or" and right.value is True:
@@ -198,6 +325,9 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
     elif _is_const(left):
         if op == "??":                                                            # MN8
             return right if left.value is None else left
+        folded = _fold_temporal(_SWAPPED.get(op, op), right, left.value)          # MN13 temporal
+        if folded is not None:
+            return folded
         if op == "and" and left.value is False:                                   # MN9
             return Const(False)
         if op == "or" and left.value is True:
@@ -226,9 +356,10 @@ def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
         return node
     fn = node.function.value
     if fn.node is None and fn.name == "List.Contains" and len(node.arguments) == 2 \
-            and _is_const(node.arguments[0]) and isinstance(node.arguments[0].value, list) \
-            and not node.arguments[0].value:                                       # MN13: nothing to find
-        return Const(False)
+            and _is_const(node.arguments[0]) and isinstance(node.arguments[0].value, list):   # MN13
+        folded = _fold_contains(node, node.arguments[0].value, node.arguments[1])
+        if folded is not None:
+            return folded
     if all(_is_const(a) for a in node.arguments):                                 # MN7
         try:
             return Const(fn.invoke([a.value for a in node.arguments]))
@@ -440,6 +571,13 @@ def convertible(fn: ast.Function) -> bool:
     return ok(fn.body)
 
 
+def _shown(record: Record, name: str) -> str:
+    try:
+        return repr(record[name])
+    except MError:
+        return "<error>"
+
+
 # --- a printer for tests ----------------------------------------------------------------------------------------------
 
 def show(node: ast.Node) -> str:
@@ -451,7 +589,7 @@ def show(node: ast.Node) -> str:
         if isinstance(v, list):
             return "<{" + ", ".join(repr(x) for x in v) + "}>"
         if isinstance(v, Record):
-            return "<[" + ", ".join(f"{k}={v[k]!r}" for k in v.fields) + "]>"
+            return "<[" + ", ".join(f"{k}={_shown(v, k)}" for k in v.fields) + "]>"
         return f"<{v!r}>"
     if isinstance(node, Hole):
         return f"#{node.index}"

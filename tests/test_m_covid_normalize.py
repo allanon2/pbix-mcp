@@ -19,12 +19,20 @@ def test_mn1_names_and_literals_become_constants():
     assert show(expression_of(evaluate("each List.Sum([v]) + 1"))) == "(_) => (<List.Sum>(_[v]) + <1>)"
 
 
-def test_mn1_a_step_becomes_its_value():
-    assert show(expression_of(evaluate("let k = 5 in each [v] + k"))) == "(_) => (_[v] + <5>)"
+def test_mn1_a_step_is_a_field_of_the_let_record_then_its_value():
+    assert show(expression_of(evaluate("let k = 5 in each [v] + k"))) == "(_) => (_[v] + <[k=5]>[k])"
+    assert n("let k = 5 in each [v] + k") == "(_) => (_[v] + <5>)"
 
 
-def test_mn1_a_failing_name_stays_a_name():
-    assert show(expression_of(evaluate('let a = error "e" in each [v] + a'))) == "(_) => (_[v] + a)"
+def test_mn1_a_failing_step_stays_a_field_access_that_converts():
+    out = norm('let a = error "e" in each [v] + a')
+    assert show(out) == "(_) => (_[v] + <[a=<error>]>[a])"
+    assert convertible(out)
+
+
+def test_mn1_a_parameter_of_an_enclosing_function_is_its_value():
+    fn = evaluate("((p) => each [v] + p)(5)")
+    assert show(expression_of(fn)) == "(_) => (_[v] + <5>)"
 
 
 def test_mn2_library_function_has_no_expression():
@@ -177,3 +185,54 @@ def test_mn13_an_if_of_constants_compared_with_a_constant():
 def test_mn13_list_contains_of_an_empty_constant_list():
     assert n("each List.Contains({}, List.Sum([v]))") == "(_) => <False>"
     assert n("each List.Contains({1}, List.Sum([v]))") == "(_) => <List.Contains>(<{1}>, <List.Sum>(_[v]))"
+
+
+D1 = "<datetime.date(2024, 1, 1)>"
+NOW = "<DateTime.LocalNow>()"
+
+
+def test_mn13_temporal_a_date_against_a_datetime_argument_becomes_a_range():
+    lo, hi = "<datetime.datetime(2024, 1, 1, 0, 0)>", "<datetime.datetime(2024, 1, 2, 0, 0)>"
+    assert n("each Date.From(DateTime.LocalNow()) = #date(2024, 1, 1)") == f"(_) => (({NOW} >= {lo}) and ({NOW} < {hi}))"
+    assert n("each Date.From(DateTime.LocalNow()) <> #date(2024, 1, 1)") == f"(_) => (({NOW} < {lo}) or ({NOW} >= {hi}))"
+    assert n("each Date.From(DateTime.LocalNow()) > #date(2024, 1, 1)") == f"(_) => ({NOW} >= {hi})"
+    assert n("each Date.From(DateTime.LocalNow()) <= #date(2024, 1, 1)") == f"(_) => ({NOW} < {hi})"
+    assert n("each Date.From(DateTime.LocalNow()) < #date(2024, 1, 1)") == f"(_) => ({NOW} < {lo})"
+    assert n("each #date(2024, 1, 1) < Date.From(DateTime.LocalNow())") == f"(_) => ({NOW} >= {hi})"   # swapped
+
+
+def test_mn13_temporal_a_nullable_argument_is_not_folded():
+    assert n("each Date.From(Date.From(List.First([v]))) = #date(2024, 1, 1)") == \
+        f"(_) => (<Date.From>(<Date.From>(<List.First>(_[v]))) = {D1})"
+
+
+@pytest.fixture
+def datetime_from(monkeypatch):
+    from pbix_mcp.m.evaluate import LIBRARY
+    from pbix_mcp.m.values import Function
+    monkeypatch.setitem(LIBRARY, "DateTime.From", Function("DateTime.From", lambda v: v, 1, 2))
+
+
+DTF = "let d = (x) as date => x in each "
+
+
+def test_mn13_temporal_a_datetime_with_a_time_against_a_date_drops_the_group(datetime_from):
+    t = "#datetime(2024, 1, 1, 12, 0, 0)"
+    assert n(DTF + f"DateTime.From(d(List.First([v]))) = {t}") == "(_) => <False>"
+    assert n(DTF + f"DateTime.From(d(List.First([v]))) <> {t}") == "(_) => <True>"
+    assert n(DTF + f"DateTime.From(d(List.First([v]))) >= {t}").endswith(f"(<List.First>(_[v])) > {D1})")
+    assert n(DTF + f"DateTime.From(d(List.First([v]))) < {t}").endswith(f"(<List.First>(_[v])) <= {D1})")
+    assert n(DTF + "DateTime.From(d(List.First([v]))) = #datetime(2024, 1, 1, 0, 0, 0)").endswith(
+        f"(<List.First>(_[v])) = {D1})")
+
+
+def test_mn13_temporal_list_contains(datetime_from):
+    assert n(DTF + "List.Contains({#datetime(2024, 1, 1, 12, 0, 0)}, DateTime.From(d(List.First([v]))))") == \
+        "(_) => <False>"
+    assert n(DTF + "List.Contains({#datetime(2024, 1, 1, 0, 0, 0)}, DateTime.From(d(List.First([v]))))").startswith(
+        f"(_) => <List.Contains>(<{{datetime.date(2024, 1, 1)}}>, <fn")
+
+
+def test_mn13_temporal_the_conversion_must_match_the_constant_kind():
+    out = n("let d = (x) as date => x in each Date.From(d(List.First([v]))) = #datetime(2024, 1, 1, 12, 0, 0)")
+    assert out.endswith("= <datetime.datetime(2024, 1, 1, 12, 0)>)") and "<Date.From>(" in out

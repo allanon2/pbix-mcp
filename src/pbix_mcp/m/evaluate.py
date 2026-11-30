@@ -72,10 +72,11 @@ def force_table(table: Table, *, errors_as_null: bool) -> list[list[Any]]:
 
 
 class _Scope:
-    __slots__ = ("names", "parent")
+    __slots__ = ("names", "parent", "fields")
 
-    def __init__(self, names: dict[str, Thunk], parent: Optional["_Scope"]):
+    def __init__(self, names: dict[str, Thunk], parent: Optional["_Scope"], fields: bool = False):
         self.names, self.parent = names, parent
+        self.fields = fields          # a let's or a record's names: Power Query compiles a let to a record (MN1)
 
     def find(self, name: str) -> Optional[Thunk]:
         s: Optional[_Scope] = self
@@ -173,7 +174,7 @@ class _Evaluator:
         return out
 
     def _RecordExpr(self, n: ast.RecordExpr, scope: _Scope) -> Record:
-        inner = _Scope({}, scope)
+        inner = _Scope({}, scope, True)
         for f in n.fields:
             if f.name in inner.names:
                 raise MError("Expression.Error", f"The field '{f.name}' already exists in the record.")
@@ -304,7 +305,7 @@ class _Evaluator:
         return _binary(op, left, right)
 
     def _Let(self, n: ast.Let, scope: _Scope) -> Any:
-        inner = _Scope({}, scope)
+        inner = _Scope({}, scope, True)
         for b in n.bindings:
             inner.names[b.name] = self.thunk(b.value, inner)
         return self.eval(n.body, inner)
