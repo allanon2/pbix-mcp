@@ -484,3 +484,44 @@ class TestOperatorMismatch:
         assert err("true and 1").message == "We cannot convert the value 1 to type Logical."
         assert err('null or "a"').message == 'We cannot convert the value "a" to type Logical.'
         assert evaluate("false and 1") is False
+
+
+def test_m28_text_contains_declares_nullable_logical():
+    # Library.Text.ContainsFunctionValue: ReturnType => TypeValue.Logical.Nullable (an override, not a base argument)
+    from pbix_mcp.m.covid_lists import DECLARED_RETURNS
+    assert DECLARED_RETURNS["Text.Contains"] == MType("logical", True)
+    t = evaluate('Table.TransformColumns(#table({"a"}, {{"x"}}), {"a", Text.Contains})')
+    assert t.types[0] == MType("logical", True)
+
+
+class TestTableItemAccess:
+    """TableValue.this[Value] and TryGetValue (x{i}, x{i}?): AsInteger32, a negative index an error even with ?, a
+    key looked up by SelectRows(key).Take(2); ValueException's details."""
+
+    T = '#table({"a"}, {{1}, {1}, {error "e"}})'
+
+    def test_a_negative_index_is_an_error_even_with_optional(self):
+        for q in ("?", ""):
+            e = err('#table({"a"}, {{1}}){-1}' + q)
+            assert e.message == "The index cannot be negative." and e.detail["Index"] == -1
+
+    def test_a_fractional_index_is_the_int32_cast(self):
+        assert err('#table({"a"}, {{1}}){1.5}?').message == err("{1}{1.5}?").message
+        assert err('#table({"a"}, {{1}}){1.5}?').message == "The number is out of range of a 32 bit integer value."
+
+    def test_a_key_stops_at_its_second_match(self):
+        e = err(self.T + "{[a = 1]}?")
+        assert e.message == "The key matched more than one row in the table."
+        assert e.detail.fields.keys() == {"Key", "Table"} and e.detail["Key"]["a"] == 1
+
+    def test_a_missing_key_names_key_and_table(self):
+        e = err('#table({"a"}, {{1}}){[a = 2]}')
+        assert e.message == "The key didn't match any rows in the table." and e.detail["Key"]["a"] == 2
+
+    def test_details(self):
+        e = err('{1}{"a"}')
+        assert e.message == "We cannot apply an index of type Text." and e.detail["Index"] == "a"
+        assert e.detail["Value"] == [1]
+        assert err("{1}{5}").detail == [1]
+        assert isinstance(err('#table({"a"}, {{1}}){5}').detail, Table)
+        assert evaluate('#table({"a"}, {{1}}){5}?') is None

@@ -263,7 +263,8 @@ class _Evaluator:
         from .dates import _KIND_NAME, _int32, cast_error
         target, index = self.eval(n.target, scope), self.eval(n.index, scope)
         if not (_is_number(index) or isinstance(index, Record)):      # M50: checked first, even with ?
-            raise MError("Expression.Error", f"We cannot apply an index of type {_KIND_NAME[kind_of(index)]}.")
+            raise MError("Expression.Error", f"We cannot apply an index of type {_KIND_NAME[kind_of(index)]}.",
+                         Record.of({"Value": target, "Index": index}))   # ElementAccessIndexTypeMismatch
         if not isinstance(target, Table):
             if target is None and n.optional:                          # M51: null{i}? is null
                 return None
@@ -277,24 +278,31 @@ class _Evaluator:
             hit = element(target, i)                                   # M53, M19: read up to item i only
             if hit is not MISSING:
                 return hit
-        elif _is_whole(index):
-            if 0 <= index < len(target.rows):
-                return _row_record(target, target.rows[int(index)])
         elif isinstance(index, Record):
             keys = [(target.index(k), index[k]) for k in index.fields]
-            matches = [row for row in target.rows if all(_equal(force(row[i]), v) for i, v in keys)]
-            if len(matches) > 1:
-                raise MError("Expression.Error", "The key matched more than one row in the table.")
-            if matches:
-                return _row_record(target, matches[0])
+            where = Record.of({"Key": index, "Table": target})
+            match = None
+            for row in target.rows:                                    # SelectRows(key).Take(2): no further
+                if all(_equal(force(row[i]), v) for i, v in keys):
+                    if match is not None:
+                        raise MError("Expression.Error", "The key matched more than one row in the table.", where)
+                    match = row
+            if match is not None:
+                return _row_record(target, match)
             if n.optional:
                 return None
-            raise MError("Expression.Error", "The key didn't match any rows in the table.")
+            raise MError("Expression.Error", "The key didn't match any rows in the table.", where)
         else:
-            raise MError("Expression.Error", f"Can't look up {kind_of(index)} in a {kind_of(target)} value.")
+            i = _int32(index)                                          # TableValue: AsInteger32, negative even with ?
+            if i < 0:
+                raise MError("Expression.Error", "The index cannot be negative.",
+                             Record.of({"Value": target, "Index": i}))
+            if i < len(target.rows):
+                return _row_record(target, target.rows[i])
         if n.optional:
             return None
-        raise MError("Expression.Error", "There weren't enough elements in the enumeration to complete the operation.")
+        raise MError("Expression.Error", "There weren't enough elements in the enumeration to complete the operation.",
+                     target)                                           # InsufficientElements(list)
 
     def _Invoke(self, n: ast.Invoke, scope: _Scope) -> Any:
         fn = self.eval(n.function, scope)
