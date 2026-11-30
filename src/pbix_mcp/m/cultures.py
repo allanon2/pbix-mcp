@@ -27,6 +27,12 @@ def known(name: str) -> bool:
     return name.lower() in _BY_LOWER or name.lower() in ALTERNATE_SORTS
 
 
+def canonical(name: str) -> str:
+    """``name`` in .NET's own spelling (``EN-us`` is ``en-US``); an alternate sort name as given."""
+    low = name.lower()
+    return next((n for n in CULTURES if n.lower() == low), name)
+
+
 def neutral(name: str) -> bool:
     """Whether ``name`` is a neutral culture (a language without a region, such as ``en``); False when unknown."""
     return _BY_LOWER.get(name.lower(), False)

@@ -304,3 +304,28 @@ class TestDurations:
     def test_w32_the_covid_samples_day_count(self):
         assert evaluate("Duration.Days(#date(2024, 3, 1) - #date(2024, 1, 1)) + 1") == 61
         assert evaluate("Duration.Days(#date(2024, 1, 1) - #date(2024, 3, 1)) + 1") == -59
+
+
+
+class TestCulturesFromDotNetList:
+    """W2, W17 and C5 over .NET's measured culture list (m/cultures.py, NUC 2026-12-01)."""
+
+    def test_an_unknown_culture_is_c5s_error_even_for_a_date(self):
+        with pytest.raises(MError) as e:
+            evaluate('Date.From(#date(2024, 1, 1), "xx-INVALID")')
+        assert (e.value.reason, e.value.message) == ("DataFormat.Error", "The specified culture is not supported.")
+
+    def test_a_known_culture_resolves_for_a_non_text_value(self):
+        assert evaluate('Date.From(#date(2024, 3, 15), "fr-FR")') == dt.date(2024, 3, 15)
+        assert evaluate('Date.From(45000, "de")') == dt.date(2023, 3, 15)
+
+    def test_any_neutral_culture_reads_the_fast_iso_forms_and_refuses_other_text(self):
+        assert evaluate('Date.From("2024-03-15", "fr")') == dt.date(2024, 3, 15)
+        with pytest.raises(MError) as e:
+            evaluate('Date.From("15/03/2024", "FR")')
+        assert e.value.message == "Culture 'fr' is a neutral culture. It cannot be used to convert to or from text."
+
+    def test_transform_column_types_gives_c5s_error_for_an_unknown_name(self):
+        with pytest.raises(MError) as e:
+            evaluate('Table.TransformColumnTypes(#table({"a"}, {{"1"}}), {{"a", type number}}, "xx-INVALID")')
+        assert e.value.message == "The specified culture is not supported."

@@ -334,8 +334,14 @@ def _fast_iso_date(s: str) -> Optional[dt.date]:
         return None
 
 
-# W17: .NET's neutral cultures the fork can name: the language of the cultures it holds (en-US, en-AU).
-NEUTRAL_CULTURES = {"en": "en"}
+def resolve_culture(culture: Any, default: str) -> str:
+    """A culture argument as Power Query's GetCulture resolves it (W2, C5): null is ``default``; a name .NET doesn't
+    know is C5's error; any name it knows resolves, neutral ones too, in .NET's own spelling where it has one."""
+    from . import cultures
+    name = default if culture is None else culture
+    if not cultures.known(name):
+        raise cultures.unsupported(name)
+    return cultures.canonical(name)
 
 
 def _exact_tokens(pattern: str) -> list[tuple[str, str]]:
@@ -446,9 +452,12 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     fast = _fast_iso_date(v)
     if fast is not None:
         return fast                                       # W12
-    if culture in NEUTRAL_CULTURES.values():              # W17: the culture's parse throws for a neutral culture
+    from . import cultures
+    if cultures.neutral(culture):                         # W17: the culture's parse throws for a neutral culture
         raise MError("Expression.Error", f"Culture '{culture}' is a neutral culture. It cannot be used to convert "
                                          "to or from text.")
+    if culture not in dtparse.CULTURE_DATA:               # a culture .NET knows whose patterns aren't held here
+        raise _error(f"Parsing a date in the culture '{culture}' isn't supported yet.")
     exact = _try_parse_exact(v, culture)
     if exact is not None:
         return exact                                      # W13
@@ -585,6 +594,8 @@ def _transform_column_types(evaluator: Any) -> Function:
             if any(k != "Culture" for k in culture.fields):
                 raise _error("Table.TransformColumnTypes: only a culture record's Culture field is supported.")
             culture = culture["Culture"] if "Culture" in culture else None
+        if isinstance(culture, str):
+            resolve_culture(culture, evaluator.culture)   # C5: a name .NET doesn't know is Desktop's error
         name = _culture(culture, evaluator.culture)
         if not isinstance(transforms, list):
             raise _error("Table.TransformColumnTypes needs a list of {column, type} pairs.")

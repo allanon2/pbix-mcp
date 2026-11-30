@@ -441,12 +441,12 @@ def _days(v: Any) -> Optional[int]:
 
 def _date_from(evaluator: Any) -> Function:
     def call(value: Any, culture: Any = None) -> Any:
-        from .library import NEUTRAL_CULTURES, _culture, to_date
+        from .library import resolve_culture, to_date
         if culture is not None and not isinstance(culture, str):
             raise cast_error(culture, "Text")             # W1
-        neutral = NEUTRAL_CULTURES.get(culture.lower()) if isinstance(culture, str) else None
-        # W2: the culture is resolved before the value's kind is looked at; W17: a neutral one resolves too
-        name = neutral if neutral is not None else _culture(culture, evaluator.culture)
+        # W2: the culture is resolved before the value's kind is looked at (C5's error for an unknown name);
+        # W17: a neutral one resolves too, and fails only where text is parsed
+        name = resolve_culture(culture, evaluator.culture)
         return to_date(value, name, evaluator.time_zone)
     return Function("Date.From", call, 1, 2)
 
