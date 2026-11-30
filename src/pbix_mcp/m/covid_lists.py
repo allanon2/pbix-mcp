@@ -173,17 +173,35 @@ def _missing_field(value: Any) -> int:
     return int(value)
 
 
-# Library functions' declared return types (M28), as Power Query declares them.
+_TABLE, _LIST = MType("table"), MType("list")
+_INT32 = MType("number", True, facet="Int32.Type")
+
+# Every library function's declared return type (M28), as Power Query declares it: a native function's is its
+# constructor's, an M-defined one's its "as" clause (none: any). Python.Execute's isn't in the engine (the host
+# defines it), so a column it makes without a type is refused.
 DECLARED_RETURNS: dict[str, MType] = {
-    "Text.PadStart": MType("text", True),
-    "Date.StartOfWeek": ANY,
-    "Date.EndOfWeek": ANY,
-    "List.Contains": MType("logical"),
-    "List.First": ANY,
-    "List.Select": MType("list"),
-    "Table.TransformColumns": MType("table"),
-    "Table.TransformColumnNames": MType("table"),
+    "#date": MType("date"), "#datetime": MType("datetime"), "#datetimezone": MType("datetimezone"),
+    "#time": MType("time"), "#duration": MType("duration"), "#table": ANY,
+    "Binary.Decompress": MType("binary", True), "Binary.FromText": MType("binary", True),
+    "Csv.Document": _TABLE, "Excel.Workbook": _TABLE, "File.Contents": MType("binary"), "Json.Document": ANY,
+    "Parquet.Document": ANY,
+    "Date.Year": _INT32, "Date.Month": _INT32, "Date.Day": _INT32, "Date.QuarterOfYear": _INT32,
+    "Date.WeekOfYear": _INT32, "Date.DayOfWeek": MType("number", True, facet="Day.Type"),
+    "Date.StartOfWeek": ANY, "Date.EndOfWeek": ANY, "Date.ToText": MType("text", True),
+    "Duration.TotalDays": MType("number", True),
+    "List.Contains": MType("logical"), "List.Dates": _LIST, "List.First": ANY, "List.Numbers": _LIST,
+    "List.Select": _LIST, "List.Sum": ANY,
+    "Splitter.SplitByNothing": MType("function"),
+    "Table.AddColumn": _TABLE, "Table.AddIndexColumn": _TABLE, "Table.Buffer": _TABLE, "Table.ColumnNames": _LIST,
+    "Table.Combine": _TABLE, "Table.Distinct": _TABLE, "Table.ExpandRecordColumn": _TABLE, "Table.FromColumns": _TABLE,
+    "Table.FromList": _TABLE, "Table.FromRows": _TABLE, "Table.Group": _TABLE, "Table.PromoteHeaders": _TABLE,
+    "Table.RemoveColumns": _TABLE, "Table.RenameColumns": _TABLE, "Table.RowCount": MType("number"),
+    "Table.SelectColumns": _TABLE, "Table.SelectRows": _TABLE, "Table.Sort": _TABLE,
+    "Table.TransformColumnNames": _TABLE, "Table.TransformColumnTypes": _TABLE, "Table.TransformColumns": _TABLE,
+    "Text.BeforeDelimiter": ANY, "Text.From": MType("text", True), "Text.PadStart": MType("text", True),
+    "Text.ToBinary": MType("binary", True),
 }
+NOT_DECLARED = frozenset({"Python.Execute"})
 
 
 def _declared_type(fn: Function) -> MType:

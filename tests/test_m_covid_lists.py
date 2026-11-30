@@ -218,11 +218,24 @@ class TestTransformColumns:
         t = evaluate(f'Table.TransformColumns({TYPED}, {{"b", List.First}})')
         assert t.types[1] == ANY
         t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", Date.Year}})')
+        assert t.columns == ["a", "b"] and t.types[0] == MType("number", True, facet="Int32.Type")
+        t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", Python.Execute}})')
         assert t.columns == ["a", "b"]
         with pytest.raises(MError) as e:
             t.types
-        assert e.value.message == "The column type of a transform by Date.Year isn't known yet; give its type."
+        assert e.value.message == "The column type of a transform by Python.Execute isn't known yet; give its type."
         assert evaluate(f'Table.TransformColumns({TYPED}, {{"a", Date.Year, type number}})').types[0].kind == "number"
+
+    def test_m28_every_library_function_has_its_declared_type(self):
+        from pbix_mcp.m.covid_lists import DECLARED_RETURNS, NOT_DECLARED
+        functions = {k for k, v in LIBRARY.items()
+                     if isinstance(v, Function) or callable(v) and not isinstance(v, MType)}
+        assert functions - NOT_DECLARED == set(DECLARED_RETURNS)
+        assert NOT_DECLARED <= functions
+        assert DECLARED_RETURNS["Date.Year"] == MType("number", True, facet="Int32.Type")
+        assert DECLARED_RETURNS["Date.ToText"] == MType("text", True)
+        assert DECLARED_RETURNS["Table.RowCount"] == MType("number")
+        assert DECLARED_RETURNS["#table"] == ANY
 
     def test_m28_the_type_is_read_lazily(self):
         t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", each _, 5}})')
