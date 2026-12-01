@@ -51,9 +51,13 @@ class ExtraValuesRow(ErrorRow):
     projection that drops a column read it, it is its first values: neither reads past the last column, where the
     extra-values check sits."""
 
-    def __init__(self, error: "MError", values: list):
+    def __init__(self, error: "MError", values: list, source: Optional[list] = None, width: Optional[int] = None):
         super().__init__(error, len(values))
         self.values = values
+        # per value, the Table.FromList column it reads (None: a MissingField.UseNull null column added above it),
+        # and how many columns Table.FromList declared: a projection keeping them all still meets the check
+        self.source = list(range(len(values))) if source is None else source
+        self.width = len(values) if width is None else width
 
 
 def project_row(row: Any, idx: list) -> list:
@@ -61,11 +65,13 @@ def project_row(row: Any, idx: list) -> list:
     a projection that drops a column reads through a narrower selection, which never checks the extra values: a
     plain row; one keeping every column (a reorder) still meets the check. A missing column (MissingField.UseNull)
     is a null column added first, then selected with the rest (``TV`` 660-663): it narrows nothing below, so only the
-    source columns kept count (``AddColumnsQuery.SelectColumns``; review 2026-12-01, A-S3)."""
+    source columns kept count (``AddColumnsQuery.SelectColumns``; review 2026-12-01, A-S3): a later projection
+    dropping only such a null column keeps every source column, so the check is still met (R10-N2)."""
     if isinstance(row, ExtraValuesRow):
         values = [None if i is None else row.values[i] for i in idx]
-        kept = {i for i in idx if i is not None}
-        return values if len(kept) < len(row.values) else ExtraValuesRow(row.error, values)
+        source = [None if i is None else row.source[i] for i in idx]
+        kept = {s for s in source if s is not None}
+        return values if len(kept) < row.width else ExtraValuesRow(row.error, values, source, row.width)
     return keep_row(row, [None if i is None else row[i] for i in idx])
 
 
