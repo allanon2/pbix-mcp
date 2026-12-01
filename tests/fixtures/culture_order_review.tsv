@@ -1,0 +1,115 @@
+# CompareInfo.Compare on .NET Framework 4.8, Windows 10.0.26300 (2026-12-01, review of pivot-studio #105):
+# the reviewers' strings and the case walk's alignment cases, from the x3 differential
+# group	culture	options	a	b	dotnet
+review	-	None	0041 0065 0301	0041 00e9	0
+review	-	IgnoreCase	0041 0065 0301	0041 00e9	0
+review	en-US	None	0041 0065 0301	0041 00e9	0
+review	en-US	IgnoreCase	0041 0065 0301	0041 00e9	0
+review	-	None	0041 0065 0301	0061 0045 0301	1
+review	-	IgnoreCase	0041 0065 0301	0061 0045 0301	0
+review	en-US	None	0041 0065 0301	0061 0045 0301	1
+review	en-US	IgnoreCase	0041 0065 0301	0061 0045 0301	0
+review	-	None	0041 0065 0301	0061 00c9	-1
+review	-	IgnoreCase	0041 0065 0301	0061 00c9	0
+review	en-US	None	0041 0065 0301	0061 00c9	-1
+review	en-US	IgnoreCase	0041 0065 0301	0061 00c9	0
+review	-	None	0041 00e9	0041 0065 0301	0
+review	-	IgnoreCase	0041 00e9	0041 0065 0301	0
+review	en-US	None	0041 00e9	0041 0065 0301	0
+review	en-US	IgnoreCase	0041 00e9	0041 0065 0301	0
+review	-	None	0041 00e9	0061 0045 0301	-1
+review	-	IgnoreCase	0041 00e9	0061 0045 0301	0
+review	en-US	None	0041 00e9	0061 0045 0301	-1
+review	en-US	IgnoreCase	0041 00e9	0061 0045 0301	0
+review	-	None	0041 00e9	0061 00c9	-1
+review	-	IgnoreCase	0041 00e9	0061 00c9	0
+review	en-US	None	0041 00e9	0061 00c9	-1
+review	en-US	IgnoreCase	0041 00e9	0061 00c9	0
+review	-	None	0061 0045 0301	0041 0065 0301	-1
+review	-	IgnoreCase	0061 0045 0301	0041 0065 0301	0
+review	en-US	None	0061 0045 0301	0041 0065 0301	-1
+review	en-US	IgnoreCase	0061 0045 0301	0041 0065 0301	0
+review	-	None	0061 0045 0301	0041 00e9	1
+review	-	IgnoreCase	0061 0045 0301	0041 00e9	0
+review	en-US	None	0061 0045 0301	0041 00e9	1
+review	en-US	IgnoreCase	0061 0045 0301	0041 00e9	0
+review	-	None	0061 0045 0301	0061 00c9	0
+review	-	IgnoreCase	0061 0045 0301	0061 00c9	0
+review	en-US	None	0061 0045 0301	0061 00c9	0
+review	en-US	IgnoreCase	0061 0045 0301	0061 00c9	0
+review	-	None	0061 00c9	0041 0065 0301	1
+review	-	IgnoreCase	0061 00c9	0041 0065 0301	0
+review	en-US	None	0061 00c9	0041 0065 0301	1
+review	en-US	IgnoreCase	0061 00c9	0041 0065 0301	0
+review	-	None	0061 00c9	0041 00e9	1
+review	-	IgnoreCase	0061 00c9	0041 00e9	0
+review	en-US	None	0061 00c9	0041 00e9	1
+review	en-US	IgnoreCase	0061 00c9	0041 00e9	0
+review	-	None	0061 00c9	0061 0045 0301	0
+review	-	IgnoreCase	0061 00c9	0061 0045 0301	0
+review	en-US	None	0061 00c9	0061 0045 0301	0
+review	en-US	IgnoreCase	0061 00c9	0061 0045 0301	0
+review	-	None	0078 0000 0041 00e9	0078 0041 00e9	0
+review	-	IgnoreCase	0078 0000 0041 00e9	0078 0041 00e9	0
+review	en-US	None	0078 0000 0041 00e9	0078 0041 00e9	0
+review	en-US	IgnoreCase	0078 0000 0041 00e9	0078 0041 00e9	0
+review	-	None	0078 0000 0041 00e9	0058 0061 00e9	-1
+review	-	IgnoreCase	0078 0000 0041 00e9	0058 0061 00e9	0
+review	en-US	None	0078 0000 0041 00e9	0058 0061 00e9	-1
+review	en-US	IgnoreCase	0078 0000 0041 00e9	0058 0061 00e9	0
+review	-	None	0078 0041 00e9	0078 0000 0041 00e9	0
+review	-	IgnoreCase	0078 0041 00e9	0078 0000 0041 00e9	0
+review	en-US	None	0078 0041 00e9	0078 0000 0041 00e9	0
+review	en-US	IgnoreCase	0078 0041 00e9	0078 0000 0041 00e9	0
+review	-	None	0078 0041 00e9	0058 0061 00e9	-1
+review	-	IgnoreCase	0078 0041 00e9	0058 0061 00e9	0
+review	en-US	None	0078 0041 00e9	0058 0061 00e9	-1
+review	en-US	IgnoreCase	0078 0041 00e9	0058 0061 00e9	0
+review	-	None	0058 0061 00e9	0078 0000 0041 00e9	1
+review	-	IgnoreCase	0058 0061 00e9	0078 0000 0041 00e9	0
+review	en-US	None	0058 0061 00e9	0078 0000 0041 00e9	1
+review	en-US	IgnoreCase	0058 0061 00e9	0078 0000 0041 00e9	0
+review	-	None	0058 0061 00e9	0078 0041 00e9	1
+review	-	IgnoreCase	0058 0061 00e9	0078 0041 00e9	0
+review	en-US	None	0058 0061 00e9	0078 0041 00e9	1
+review	en-US	IgnoreCase	0058 0061 00e9	0078 0041 00e9	0
+review	-	None	2011 30fc 0061	2011 3005 0061	-1
+review	-	IgnoreCase	2011 30fc 0061	2011 3005 0061	-1
+review	en-US	None	2011 30fc 0061	2011 3005 0061	-1
+review	en-US	IgnoreCase	2011 30fc 0061	2011 3005 0061	-1
+review	-	None	2011 30fc 0061	2011 30fc 00e1	-1
+review	-	IgnoreCase	2011 30fc 0061	2011 30fc 00e1	-1
+review	en-US	None	2011 30fc 0061	2011 30fc 00e1	-1
+review	en-US	IgnoreCase	2011 30fc 0061	2011 30fc 00e1	-1
+review	-	None	2011 3005 0061	2011 30fc 0061	1
+review	-	IgnoreCase	2011 3005 0061	2011 30fc 0061	1
+review	en-US	None	2011 3005 0061	2011 30fc 0061	1
+review	en-US	IgnoreCase	2011 3005 0061	2011 30fc 0061	1
+review	-	None	2011 3005 0061	2011 30fc 00e1	1
+review	-	IgnoreCase	2011 3005 0061	2011 30fc 00e1	1
+review	en-US	None	2011 3005 0061	2011 30fc 00e1	1
+review	en-US	IgnoreCase	2011 3005 0061	2011 30fc 00e1	1
+review	-	None	2011 30fc 00e1	2011 30fc 0061	1
+review	-	IgnoreCase	2011 30fc 00e1	2011 30fc 0061	1
+review	en-US	None	2011 30fc 00e1	2011 30fc 0061	1
+review	en-US	IgnoreCase	2011 30fc 00e1	2011 30fc 0061	1
+review	-	None	2011 30fc 00e1	2011 3005 0061	-1
+review	-	IgnoreCase	2011 30fc 00e1	2011 3005 0061	-1
+review	en-US	None	2011 30fc 00e1	2011 3005 0061	-1
+review	en-US	IgnoreCase	2011 30fc 00e1	2011 3005 0061	-1
+casemix	-	None	0065 002d 0041	0045 0061 200d	-1
+casemix	-	None	005a 0078 0062 00e8 0061 0027 0079	007a 0001 0078 0042 00e8 0061 0079	1
+casemix	en-US	None	0065 0027 0059 0062 0043 00c7 0061 00ad	0045 0059 0062 0063 00c7 0061	-1
+casemix	en-US	None	0041 0027 0079 0061 0041 00e9	0041 0079 0061 0061 00c9	-1
+casemix	-	None	0062 007a 007a 002d 0043 0301 0079	0062 005a 007a 0063 0301 0079	-1
+casemix	-	None	0078 0065 002d 0062 0058 0041 0308	0058 0065 0062 0078 0061 0308	-1
+casemix	-	None	0078 002d 0078 0327 005a 0001 0041 00e9	0078 0078 0327 005a 0061 00c9	1
+casemix	-	None	005a 0062 0064 0079 002d 0042 00c5	005a 0062 0044 0079 0042 00c5	-1
+casemix	-	None	0062 0065 0001 007a 0064 002d 0044 0308	0062 0065 007a 0044 0044 0308	-1
+casemix	en-US	None	0079 0027 0058 00ad 0064 0044 0301 0062	0059 0058 0064 0064 0301 0042	1
+casemix	-	None	0061 002d 005a 0065	0041 007a 200d 0065	-1
+casemix	en-US	None	0045 0041 0301	0065 0000 0041 0301	1
+casemix	en-US	None	0079 0001 0043 0301 0079 00f1 0062 00ad 0064	0059 0063 0301 0079 00d1 0062 0064	-1
+casemix	-	None	0065 0000 0042 0301	0045 0062 0301	-1
+casemix	en-US	None	007a 007a 0062 0327 0045 00e8 0061	005a 007a 0001 0042 0327 0065 00c8 0041	1
+casemix	en-US	None	0042 0000 0041 0062 00c5	0062 0041 0042 00c5	1

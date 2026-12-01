@@ -135,7 +135,10 @@ class _Evaluator:
                  throw_on_volatile_functions: bool = False):
         self.throw_on_volatile_functions = throw_on_volatile_functions
         self.resolve = resolve
-        self.culture = culture
+        from . import cultures
+        # .NET's culture names are case-insensitive: the default in its own spelling, as an argument is (review
+        # 2026-12-01, D-N1)
+        self.culture = cultures.canonical(culture) if isinstance(culture, str) else culture
         self.files = files
         self.python = python
         if now_utc is None:

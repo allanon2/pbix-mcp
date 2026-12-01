@@ -9,7 +9,8 @@ the experiment's residue.py). Groups (the fixture's cause column):
   don't end a letter before a mark, while U+200D and U+202B, with the very same key, do.
 - Compare, "U+309F's one-unit key has 01 inside a level" (30): the ligature ゟ's key can't be split into levels, so it
   weighs as one opaque weight.
-- Compare, "runs of repeat / cho-on marks" (2): e.g. "ヽヽ" = "ーー" on Windows.
+- Compare, "runs of repeat / cho-on marks" (178): e.g. "ヽヽ" = "ーー" on Windows; 176 of them after punctuation or
+  another mark, from the review of 2026-12-01 (x3: the scratch differential's punctuation-before-repeat set).
 """
 import os
 
@@ -40,7 +41,7 @@ CASES = _cases()
 
 
 def test_counts():
-    assert len(CASES) == 60
+    assert len(CASES) == 236
     assert sum(1 for c in CASES if c.values[0] == "I") == 28
 
 

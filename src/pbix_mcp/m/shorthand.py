@@ -38,7 +38,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Any, Optional
 
 from . import ast, dtparse, library
-from .values import DoubleDecimal, Function, MError, kind_of
+from .values import DoubleDecimal, Function, MError, kind_of, net_decimal
 
 
 class ShorthandUnsupported(Exception):
@@ -113,15 +113,11 @@ def _number_literal(token: str, value: Any) -> Any:
     if len(token) <= 9 and "e" not in token.lower():
         return value
     try:
-        d = Decimal(token)
-    except InvalidOperation:
+        d = net_decimal(token)                       # .NET's decimal.Parse (N4)
+    except ValueError:
         return value
-    if abs(d) > _DECIMAL_MAX:                           # beyond a decimal: a double only
+    if d is None:                                       # beyond a decimal: a double only
         return value
-    if d.as_tuple().exponent < -28:
-        d = d.quantize(Decimal(1).scaleb(-28))
-    if len(d.as_tuple().digits) > 28:
-        raise ShorthandUnsupported("A number literal of more than 28 significant digits isn't supported yet.")
     text = format(d, "f")
     if len(text) > 15:
         i = 0

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any
 
 from .values import DoubleDecimal, MError, Record, decimal_number, force, kind_of
@@ -122,12 +122,27 @@ def _decimal_add(total: Any, item: Any) -> Any:
     if not _is_number(item) and not isinstance(item, Decimal):
         raise _operator_error("+", _number(float(total)) if isinstance(total, Decimal) else total, item)
     a, b = _to_decimal(total), _to_decimal(item)
-    out = a + b
-    if abs(out) > _DEC_MAX:
+    out = _net_decimal_sum(a, b)
+    if out is None:
         f = float(a) + float(b)
         return math.nan if math.isnan(f) else math.copysign(math.inf, f) if f else 0
-    if len(out.as_tuple().digits) > 28:
-        raise _error("List.Sum: a Precision.Decimal sum past 28 digits (.NET's decimal rounding) isn't supported yet.")
+    return out
+
+
+def _net_decimal_sum(a: Decimal, b: Decimal) -> Optional[Decimal]:
+    """.NET's decimal ``a + b`` (N10), or None where it overflows: the exact sum at the larger scale while its
+    coefficient fits 96 bits, else rounded once, half to even, to the largest scale at which it fits (measured,
+    .NET Framework 4.8, review 2026-12-01: 1E28 + 0.5 is 1E28, 1E27 + 0.25 is 1E27 + 0.2, MaxValue + 0.5
+    overflows)."""
+    with localcontext() as ctx:
+        ctx.prec = 120                             # exact: no 28-digit context rounding
+        out = a + b
+        exp = out.as_tuple().exponent
+        while exp < 0 and abs(out.scaleb(-exp)) > _DEC_MAX:
+            exp += 1
+        out = out.quantize(Decimal(1).scaleb(exp), rounding=ROUND_HALF_EVEN) if exp != out.as_tuple().exponent else out
+        if abs(out.scaleb(-min(exp, 0))) > _DEC_MAX:
+            return None
     return out
 
 

@@ -446,7 +446,9 @@ class TestReviewFindings:
     def test_text_from_refuses_what_no_source_shows(self):
         t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {#infinity}, {1.2345678901234567e19 + 0}, '
                      '{#datetime(2015, 11, 20, 10, 59, 0.5)}, {#time(1, 2, 3)}}), {{"c", type text}})')
-        assert t.rows[0][0] == "3" and all(isinstance(r[0], CellError) for r in t.rows[1:])
+        # a whole double past a long writes (decimal)double's 15 digits (N9, measured 2026-12-01, review x3)
+        assert t.rows[0][0] == "3" and t.rows[2][0] == "12345678901234600000"
+        assert all(isinstance(r[0], CellError) for i, r in enumerate(t.rows) if i not in (0, 2))
 
 
 class TestDesktopRefresh:

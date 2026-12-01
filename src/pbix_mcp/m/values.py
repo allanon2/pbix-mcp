@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Callable, Optional
 
 
@@ -231,7 +231,7 @@ class DoubleDecimal(float):
         return float(self), self.decimal
 
     def __neg__(self) -> "DoubleDecimal":          # N8: both halves negate
-        return DoubleDecimal(-float(self), -self.decimal)
+        return DoubleDecimal(-float(self), self.decimal.copy_negate())   # exact: -d rounds to 28 digits
 
     def __repr__(self) -> str:
         return f"DoubleDecimal({float(self)!r}, {self.decimal!r})"
@@ -285,6 +285,47 @@ def _ascii_digits(s: str) -> bool:
     return s != "" and all("0" <= c <= "9" for c in s)
 
 
+_DEC_TENTH = 0x19999999_99999999_99999999          # a decimal coefficient that one more digit could still follow
+
+
+def net_decimal(token: str) -> Optional[Decimal]:
+    """.NET Framework's decimal.Parse of a number literal's text (N4; measured on 314 texts past 29 digits, review
+    2026-12-01): the significant digits (at most 50) are read while one more fits 96 bits, to 28 places at most; the
+    next digit rounds up from 5, except a 5 after an even digit followed by nothing or by 20 zeros; a carry past 96
+    bits keeps 29 digits one place higher. None where the value is past a decimal's range."""
+    mant, _, exp = token.lower().partition("e")
+    whole, _, frac = mant.partition(".")
+    digits = (whole + frac).lstrip("0")
+    if not digits:
+        return Decimal(0)
+    e = len(whole) - (len(whole + frac) - len(digits)) + (int(exp) if exp else 0)
+    digits = digits[:50]
+    if e > 29:
+        return None
+    v = p = 0
+    while (e > 0 or (p < len(digits) and e > -28)) and (
+            v < _DEC_TENTH or v == _DEC_TENTH and (p >= len(digits) or digits[p] <= "5")):
+        v = v * 10 + (int(digits[p]) if p < len(digits) else 0)
+        p = min(p + 1, len(digits))
+        e -= 1
+    if p < len(digits) and digits[p] >= "5":
+        up = True
+        if digits[p] == "5" and (int(digits[p - 1]) if p > 0 else 0) % 2 == 0:
+            q, count = p + 1, 20
+            while q < len(digits) and digits[q] == "0" and count:
+                q, count = q + 1, count - 1
+            up = not (q >= len(digits) or count == 0)
+        if up:
+            v += 1
+            if v >= 2 ** 96:
+                v, e = _DEC_TENTH + 1, e + 1
+    if e > 0:
+        return None
+    if e <= -29:
+        return Decimal("0E-28")                 # a zero at 28 places (measured: 1e-30)
+    return Decimal(f"{v}E{e}")
+
+
 def number_literal(token: str) -> Any:
     """A valid number literal's value (N2-N4)."""
     if len(token) > 2 and token[1] in "xX":                      # N2: a ulong accumulator, wrapping at 64 bits
@@ -302,16 +343,9 @@ def number_literal(token: str) -> Any:
                     scale = 10 ** len(frac)
                     return float(int(whole or "0") * scale + int(frac)) / float(scale)
     x = float(token)                                             # N4: the double (probe N-P1)
-    try:
-        d = Decimal(token)
-    except InvalidOperation:
-        d = None
-    if d is not None and abs(d) <= DECIMAL_MAX:
-        if d.as_tuple().exponent < -28:                          # a decimal's scale stops at 28 places
-            d = d.quantize(Decimal(1).scaleb(-28))
-        if len(d.as_tuple().digits) <= 28 and over_15_digits(d):
-            return DoubleDecimal(x, d)
-        # Over 28 significant digits: .NET's decimal rounding isn't read; the double alone (open, N4).
+    d = net_decimal(token)
+    if d is not None and over_15_digits(d):
+        return DoubleDecimal(x, d)
     if _ascii_digits(token) and abs(x) <= 2 ** 53:              # a whole literal's double, held as an int
         return int(token)
     return x

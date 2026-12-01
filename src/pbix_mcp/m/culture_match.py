@@ -169,7 +169,7 @@ def _key(s: str, ignore_case: bool) -> tuple:
             if sm == _EASTASIA_SPECIAL and aw <= _MAX_REPEAT_AW:
                 # K32: repeat and cho-on marks with nothing before them are all alike ("ー" = "々" = "ゞ", "ー"
                 # finds "ゝ"); after a letter each keeps its own weights ("カー" <> "カゝ" <> "カヽ", "カ々" <> "カゝ")
-                if prim:
+                if prim or spec:      # punctuation before counts as something (sort_key repeats it: C-N3)
                     p = ("repeat", aw)
                 else:
                     p = ("repeat",)
@@ -245,7 +245,7 @@ def _vowel(aw: int) -> int:
     return 2 + (aw - 2) % 8
 
 
-def sort_key(s: str, culture: str, ignore_case: bool) -> tuple:
+def sort_key(s: str, culture: str, ignore_case: bool, _compare: bool = False) -> tuple:
     """Windows' sort key of ``s`` as its levels' bytes (primary, diacritic, case, East Asian, punctuation), which
     order as .NET Framework's ``CompareInfo.Compare`` does: primary weights concatenated; one diacritic and one case
     weight per primary weight, trailing minimum ones left out; the kana level from each kana's own weights (a mix of
@@ -267,8 +267,12 @@ def sort_key(s: str, culture: str, ignore_case: bool) -> tuple:
                 dia.append(recs[0][2])
             continue
         if sm0 == _PUNCTUATION:
-            pos = 0xFFFF - len(prim) // 2
-            spec += bytes((pos >> 8, pos & 0xFF, recs[0][1], recs[0][3]))
+            n = len(prim) // 2
+            if _compare:    # Compare weighs the position itself ("a" * 65534 + "-a" > "a" * 65535 + "-")
+                spec += (0xFFFFFFFF - n).to_bytes(4, "big") + bytes((recs[0][1], recs[0][3]))
+            else:           # the key's word wraps past 65,535 and is at least 2 (measured, review 2026-12-01)
+                pos = max((0xFFFF - n) & 0xFFFF, 2)
+                spec += bytes((pos >> 8, pos & 0xFF, recs[0][1], recs[0][3]))
             last = recs         # a cho-on mark after it repeats it as a primary weight (measured: "‑ー" = 06 85)
             continue
         if sm0 == _EASTASIA_SPECIAL:
@@ -327,7 +331,7 @@ def compare(a: str, b: str, culture: str, ignore_case: bool) -> int:
     ``equals``; otherwise by the sort keys' levels in order."""
     if equals(a, b, culture, ignore_case):
         return 0
-    x, y = sort_key(a, culture, ignore_case), sort_key(b, culture, ignore_case)
+    x, y = sort_key(a, culture, ignore_case, True), sort_key(b, culture, ignore_case, True)
     if x[:2] == y[:2] and x[2] != y[2]:
         return _case_order(_units(a), _units(b), culture, bool(ignore_case), x[2], y[2])
     if x == y:
@@ -336,15 +340,28 @@ def compare(a: str, b: str, culture: str, ignore_case: bool) -> int:
     return -1 if x < y else 1
 
 
+def _letter(ch: str) -> bool:
+    """Whether a unit has a primary weight (a letter, digit or symbol, not punctuation or an ignorable)."""
+    recs = _records(ord(ch))
+    return bool(recs) and recs[0][0] != _PUNCTUATION
+
+
 def _case_order(a: str, b: str, culture: str, ic: bool, ca: bytes, cb: bytes) -> int:
     """Two texts that differ first by case. Measured (.NET Framework, 803 such pairs): while both are ASCII, the first
     case difference counts, as in the sort key; from the first unit that isn't ASCII on, the comparison starts again,
     and a case difference there wins over one before it ("Dådå" < "dåDå", "tqaÑå" > "tqAñå", "ßëBе" < "ßËbе")."""
-    k = 0
-    while k < len(a) and k < len(b) and a[k] < "\x80" and b[k] < "\x80":
-        k += 1
-    if k < len(a) and k < len(b) and 0 < k:
-        ta, tb = sort_key(a[k:], culture, ic)[2], sort_key(b[k:], culture, ic)[2]
+    i = j = 0
+    while True:     # the ASCII walk pairs letters; ASCII units without a primary weight (punctuation, NUL,
+        while i < len(a) and a[i] < "\x80" and not _letter(a[i]):     # controls) are passed over on each
+            i += 1  # side (measured, review 2026-12-01: "x" NUL "Aé" < "Xaé", "e-A" < "Ea" U+200D)
+        while j < len(b) and b[j] < "\x80" and not _letter(b[j]):
+            j += 1
+        if i < len(a) and j < len(b) and a[i] < "\x80" and b[j] < "\x80":
+            i, j = i + 1, j + 1
+            continue
+        break
+    if i < len(a) and j < len(b) and 0 < i + j:
+        ta, tb = sort_key(a[i:], culture, ic)[2], sort_key(b[j:], culture, ic)[2]
         if ta != tb:
             return -1 if ta < tb else 1
     return -1 if ca < cb else 1

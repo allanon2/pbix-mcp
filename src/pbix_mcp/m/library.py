@@ -251,10 +251,13 @@ def to_text(v: Any, culture: str) -> Any:
         return decimal_text(v.decimal)
     if isinstance(v, float) and math.isfinite(v):
         if v.is_integer():
-            # In full when the double is exactly its shortest digits (1e21, 2e21); others aren't measured.
-            if Decimal(repr(v)) != int(v):
-                raise _error("Converting this whole number to text isn't supported yet.")
-            return str(int(v))
+            # N9: past 999999999999999, ToDecimal's "G": exact within a long, else (decimal)double's 15 digits
+            # (measured, review 2026-12-01: 1.2345678901234567E+28 is "12345678901234600000000000000"); past a
+            # decimal, "R"
+            if abs(v) <= 999999999999999 or -2 ** 63 <= v < 2 ** 63:
+                return str(int(v))
+            if abs(v) < 7.9228162514264337593543950335e28:
+                return str(int(Decimal(format(v, ".14e"))))
         text = "%.15G" % v
         return text if float(text) == v else "%.17G" % v
     if isinstance(v, dt.datetime) and culture == "":
@@ -445,7 +448,10 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     if kind == "datetime":
         return v.date()                                   # W5: truncated
     if kind == "datetimezone":
-        return (v.astimezone(zone) if zone is not None else v.astimezone()).date()   # W6: the offset isn't kept
+        try:                                              # W6: the offset isn't kept
+            return (v.astimezone(zone) if zone is not None else v.astimezone()).date()
+        except OverflowError:                             # ConvertTimeFromUtc clamps to DateTime's range (measured,
+            return dt.date.max if v.year > 1 else dt.date.min   # .NET Framework 4.8, review 2026-12-01)
     if kind == "number":
         return ole_date(v)                                # W7-W9
     if kind != "text":
@@ -735,10 +741,21 @@ def _datetime(y: Any, m: Any, d: Any, h: Any, mi: Any, s: Any) -> dt.datetime:
 
 def _datetimezone(y: Any, m: Any, d: Any, h: Any, mi: Any, s: Any, oh: Any, om: Any) -> dt.datetime:
     base = _datetime(y, m, d, h, mi, s)
-    hours, minutes = _whole(oh, "#datetimezone"), _whole(om, "#datetimezone")
-    if hours * minutes < 0 or not -14 * 60 <= hours * 60 + minutes <= 14 * 60:
-        raise _error("The arguments of #datetimezone don't make a valid value.")
-    return base.replace(tzinfo=dt.timezone(dt.timedelta(hours=hours, minutes=minutes)))
+    # DTZV 153-165: the hours a number, the minutes an Int32, the offset (int)(hours * 60 + minutes) minutes, of either
+    # signs; DateTimeOffset refuses one past 14 hours (measured: 841 minutes), as its out-of-range error
+    if not (isinstance(oh, (int, float)) and not isinstance(oh, bool)):
+        raise _error("#datetimezone needs whole numbers.")
+    total = oh * 60 + _whole(om, "#datetimezone")
+    if not math.isfinite(total) or abs(math.trunc(total)) > 14 * 60:
+        raise _error("The DateTimeZone operation failed because the resulting value falls outside the range of "
+                     "allowed values.")
+    out = base.replace(tzinfo=dt.timezone(dt.timedelta(minutes=math.trunc(total))))
+    try:                                       # DateTimeOffset's UTC must be in 0001-9999 too (DTZV 153-165;
+        out.astimezone(dt.timezone.utc)        # measured, .NET Framework 4.8, review 2026-12-01)
+    except OverflowError:
+        raise _error("The DateTimeZone operation failed because the resulting value falls outside the range of "
+                     "allowed values.") from None
+    return out
 
 
 def _time(h: Any, mi: Any, s: Any) -> dt.time:
