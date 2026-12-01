@@ -209,3 +209,11 @@ def test_remove_columns_below_added_column():   # code: RemoveColumns builds Sel
     assert load_rows(t, [("c", "int64")], errors_as_null=True) == [[1], [1]]
     t = evaluate(f'Table.RemoveColumns(Table.AddColumn({_FL2}, "c", each [Column1]), {{"Column1"}})')
     assert isinstance(t.rows[1][0], CellError)
+
+
+def test_remove_columns_listed_twice():   # code: TableValue.RemoveColumns → DuplicateField, after the missing check
+    e = _error('Table.RemoveColumns(#table({"a", "b"}, {{1, 2}}), {"a", "a"})')
+    assert (e.reason, e.message) == ("Expression.Error", "The field 'a' already exists in the record.")
+    assert list(e.detail.fields) == ["Name", "Value"] and e.detail["Name"] == "a" and e.detail["Value"] is None
+    assert _error('Table.RemoveColumns(#table({"a"}, {{1}}), {"a", "a", "zz"})').message == \
+        "The column 'zz' of the table wasn't found."

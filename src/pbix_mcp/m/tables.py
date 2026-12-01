@@ -115,13 +115,18 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
 def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     t = _need_table(table, "Table.RemoveColumns")
     mode = _missing(missing, "Table.RemoveColumns", (MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL))
-    drop = set()
+    bound: list[str] = []
     for c in _names(columns, "Table.RemoveColumns"):
         if c not in t.columns:
             if mode == MISSING_ERROR:
                 raise _not_found(c)
             continue
-        drop.add(c)
+        bound.append(c)
+    for i, c in enumerate(bound):                 # DuplicateField, once every name is bound (#105d)
+        if c in bound[:i]:
+            raise MError("Expression.Error", f"The field '{c}' already exists in the record.",
+                         Record.of({"Name": c, "Value": None}))
+    drop = set(bound)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
     kept = [t.columns[i] for i in keep]
     below = _select_below_added(t, kept, kept, None)   # RemoveColumns is SelectColumns of the kept columns (#105d)
