@@ -6,7 +6,7 @@ what isn't known yet) rather than guess.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, MError, MType, Record, Table, Thunk, force,
                      keep_row, kind_of, project_row)
@@ -142,13 +142,66 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             names.append(c)
             idx.append(None)
         elif mode == MISSING_ERROR:
-            raise _error(f"The field '{c}' of the record wasn't found.")   # the reference's own example error
+            raise _not_found(c)                    # GetColumnBindings: TableColumnNotFound (#105d)
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
+    below = _select_below_added(t, names, columns, missing)
+    if below is not None:
+        return below
     rows = [project_row(r, idx) for r in t.rows]
     colmap = [idx.index(i) if i in idx else None for i in range(len(t.columns))]
     return _derived(_keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
                     lambda u: _select_columns(u, columns, missing), colmap)
+
+
+def _generator_columns(fn: Function) -> Optional[set]:
+    """The input columns a column generator reads, from its normalized expression (MN3): its field accesses on the
+    row; None when it reads the row whole or has no expression (then the query has no column expressions)."""
+    from . import ast
+    from .normalize import _children, expression_of, normalize
+    expr = expression_of(fn)
+    if expr is None or len(expr.parameters) != 1:
+        return None
+    try:
+        norm = normalize(expr, fn.closure[0])
+    except MError:
+        return None
+    row, read = norm.parameters[0].name, set()
+
+    def walk(node: Any) -> bool:
+        if isinstance(node, ast.FieldAccess) and isinstance(node.target, ast.Identifier) \
+                and node.target.name == row and not node.optional:
+            read.add(node.name)
+            return True
+        if isinstance(node, ast.Identifier) and node.name == row:
+            return False
+        if isinstance(node, ast.Function) and any(p.name == row for p in node.parameters):
+            return False
+        return all(walk(c) for c in _children(node))
+    return read if walk(norm.body) else None
+
+
+def _select_below_added(t: Table, names: list, columns: Any, missing: Any) -> Optional[Table]:
+    """AddColumnsQuery.SelectColumns (#105d, row_load_selected): when the added column's expression is known, the
+    selection reaches the input as the columns kept plus those the kept added column reads, and the column is
+    added again over that narrower input; a Table.FromList below never meets its extra values then."""
+    added = getattr(t, "added_column", None)
+    if added is None:
+        return None
+    inner, name, generator, column_type = added
+    read: set = set()
+    if name in names:
+        cols = _generator_columns(generator)
+        if cols is None:
+            return None
+        read = cols
+    needed = [c for c in inner.columns if c in names or c in read]
+    if len(needed) == len(inner.columns):
+        return None
+    base = _select_columns(inner, needed)
+    if name in names:
+        base = _add_column(base, name, generator, column_type)
+    return _select_columns(base, columns, missing)
 
 
 def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) -> Table:
@@ -173,8 +226,10 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
         except MError as e:
             cell = CellError(e)
         rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
-    return _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
-                    lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
+    out = _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
+                   lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
+    out.added_column = (t, name, generator, column_type)   # for a selection pushed below it (#105d)
+    return out
 
 
 def _promote_headers(table: Any, options: Any = None, default_culture: str = "en-US") -> Table:

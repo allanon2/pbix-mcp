@@ -108,10 +108,8 @@ def test_transform_read_error_cell():         # M35 where the function reads its
 
 # --- Date.From under a neutral culture ------------------------------------------------------------------------------
 
-def test_date_from_neutral_culture():         # w_date_from rows 23-24: Desktop parses (2024-03-15, no error)
-    # W17 overturned: no neutral-culture error. The neutral cultures' patterns aren't held, so the fork refuses
-    # explicitly until they are measured (open).
-    e = _error('Date.From("3/15/2024", "en")')
+def test_date_from_other_neutral_refused():  # a neutral culture whose patterns aren't held: an explicit refusal
+    e = _error('Date.From("15/03/2024", "fr")')
     assert "neutral culture" not in e.message and "isn't supported yet" in e.message
 
 
@@ -150,3 +148,55 @@ def test_currency_load_out_of_range_fails():  # n_load_currency: Desktop's refre
     v = evaluate("#table(type table [v = Currency.Type], {{9007199254740993}})")
     with pytest.raises(MError):
         load_rows(v, [("v", "decimal")], errors_as_null=True)
+
+
+# --- round 2 ---------------------------------------------------------------------------------------------------------
+
+_SEL = f'Table.SelectColumns(Table.AddColumn({_FL2}, "c", each 1), {{"c"}})'
+
+
+def test_selection_below_added_column():     # row_load_selected: c = 1 on both rows; the model stores [[1], [1]]
+    t = evaluate(_SEL)
+    assert t.columns == ["c"] and [list(r) for r in t.rows] == [[1], [1]]
+    assert load_rows(t, [("c", "int64")], errors_as_null=True) == [[1], [1]]
+
+
+def test_selection_below_added_column_that_reads_the_row():   # code: [Column1] keeps the whole input: the row error
+    t = evaluate(f'Table.SelectColumns(Table.AddColumn({_FL2}, "c", each [Column1]), {{"c"}})')
+    assert t.rows[0] == [1] and isinstance(t.rows[1][0], CellError)
+
+
+def test_selection_below_added_column_keeps_values():   # the narrowed input still computes from the columns read
+    t = evaluate('Table.SelectColumns(Table.AddColumn(#table({"a", "b", "x"}, {{1, 2, 3}}), "c", each [a] + 10), '
+                 '{"c", "b"})')
+    assert t.columns == ["c", "b"] and [list(r) for r in t.rows] == [[11, 2]]
+
+
+@pytest.mark.parametrize("ty, message", [("type number", "We couldn't convert to Number."),
+                                         ("Int64.Type", "We couldn't convert to Number."),
+                                         ("Currency.Type", "We couldn't convert to Number."),
+                                         ("type datetime", "We couldn't convert to DateTime."),
+                                         ("type logical", "We couldn't convert to Logical.")])
+def test_from_functions_default_case(ty, message):   # code: each X.From's default case, Detail = the value
+    t = evaluate(f'Table.TransformColumnTypes(#table({{"a"}}, {{{{{{1}}}}}}), {{{{"a", {ty}}}}})')
+    e = t.rows[0][0].error
+    assert (e.reason, e.message, e.detail) == ("DataFormat.Error", message, [1])
+
+
+def test_select_columns_missing_column():    # code: GetColumnBindings → TableColumnNotFound
+    e = _error('Table.SelectColumns(#table({"a"}, {{1}}), {"zz"})')
+    assert (e.message, e.detail) == ("The column 'zz' of the table wasn't found.", "zz")
+
+
+def test_date_from_neutral_en_parses():      # w_date_from row 23: 2024-03-15 (en's patterns measured on the NUC)
+    assert evaluate('Date.From("3/15/2024", "en")') == dt.date(2024, 3, 15)
+
+
+def test_selection_below_added_column_reading_the_whole_row():   # code: `each _` reads every input column
+    t = evaluate(f'Table.SelectColumns(Table.AddColumn({_FL2}, "c", each _), {{"c"}})')
+    assert isinstance(t.rows[1][0], CellError)
+
+
+def test_selection_dropping_the_added_column():   # the selection goes below; the added column is gone
+    t = evaluate(f'Table.SelectColumns(Table.AddColumn({_FL2}, "c", each [Column1]), {{"Column1"}})')
+    assert t.columns == ["Column1"] and t.rows[0] == [1]

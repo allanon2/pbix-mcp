@@ -161,8 +161,9 @@ class TestDateFromText:
                                                           "20240315": D(2024, 3, 15)}[text]
 
     def test_w17_a_neutral_culture_cannot_parse(self):
-        for culture in ("en", "EN"):
-            e = err(f'Date.From("3/15/2024", "{culture}")')
+        for culture in ("en",):   # #105d: en parses (en-US's patterns, measured); another neutral is refused
+            assert evaluate(f'Date.From("3/15/2024", "{culture}")') == D(2024, 3, 15)
+            e = err('Date.From("15/03/2024", "fr")')
             # W17 overturned (#105d, w_date_from: Desktop parses it): no neutral-culture error; the patterns of a
             # neutral culture aren't held, so an explicit refusal
             assert "neutral culture" not in e.message and "isn't supported yet" in e.message
@@ -373,7 +374,7 @@ class TestTransformColumnTypesCulturePerCell:
     def test_a_neutral_culture_reads_the_fast_iso_forms_as_date_from(self):
         assert tct('{"2024-03-15"}, {"3/15/2024"}', "type date", '"en"') == [
             D(2024, 3, 15),
-            ("Expression.Error", "Parsing a date in the culture 'en' isn't supported yet.", None)]   # #105d
+            D(2024, 3, 15)]   # #105d: en's patterns measured on the NUC
         assert evaluate('Date.From("2024-03-15", "en")') == D(2024, 3, 15)
 
     def test_a_known_culture_not_held_here_converts_what_needs_no_culture_data(self):

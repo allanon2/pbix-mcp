@@ -41,7 +41,7 @@ class TestTableFunctions:
         with pytest.raises(MError, match="column 'z'"):
             ev(f'Table.RemoveColumns({self.T}, "z")')
         assert ev(f'Table.RemoveColumns({self.T}, "z", MissingField.Ignore)').columns == ["a", "b"]
-        with pytest.raises(MError, match="field 'z'"):     # the reference's own example error
+        with pytest.raises(MError, match="column 'z'"):    # TableColumnNotFound, as Desktop's code (#105d)
             ev(f'Table.SelectColumns({self.T}, {{"a", "z"}})')
         t = ev(f'Table.SelectColumns({self.T}, {{"a", "z"}}, MissingField.UseNull)')
         assert t.columns == ["a", "z"] and t.rows[0] == [1, None]
