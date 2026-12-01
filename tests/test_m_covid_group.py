@@ -6,7 +6,7 @@ import pytest
 from pbix_mcp.m import evaluate
 from pbix_mcp.m.accumulate import plan
 from pbix_mcp.m.evaluate import force_table
-from pbix_mcp.m.values import CellError
+from pbix_mcp.m.values import CellError, MError
 
 NULL_CAST = "We cannot convert the value null to type Logical."
 
@@ -209,3 +209,23 @@ def test_mn1_a_failing_section_member_raises_its_own_error_where_it_is_read():
         cell = r[name].rows[0][1]
         assert isinstance(cell, CellError) and cell.error.message == "member failed", (name, cell)
         assert cell.error.reason == "R" and cell.error.detail == 7
+
+
+
+def test_review_mn10_a_failed_optional_access_keeps_null():
+    """B-S1 (review 2026-12-01; code: CFV 324-338): `{1}{5}?` stays optional, so the predicate is true."""
+    assert one("each List.Sum(List.Select([v], (x) => {1}{5}? = null))", rows="{{1, 1}}") == 1
+
+
+@pytest.mark.parametrize("bad,dead", [('{error "e"}', "List.Contains(bad, 0)"), ('{1, error "e"}', "List.Sum(bad)")])
+def test_review_a_normalizer_error_fails_the_group(bad, dead):
+    """B-S4, B-N3, B-N4 (review 2026-12-01): rests on Desktop's code, not measured (probes e_B-S4, e_B-N3). Reading
+    the constant list's error item escapes the normalizer (CFV 262-273, 636-644), the rewriter catches only its own
+    NotSupportedException (ARW 20-35), and the accumulable is made in GroupQuery.GetRows (322): enumerating the
+    grouped table raises "e", not MR8's cast error nor the plain path's null."""
+    m = ('let bad = ' + bad + ' in Table.Group(#table({"k", "v"}, {{1, 1}}), {"k"}, {{"s", each if true '
+         'then List.Sum(List.Select([v], (x) => null)) else ' + dead + '}})')
+    t = evaluate(m)
+    with pytest.raises(MError) as e:
+        t.rows
+    assert e.value.message == "e"

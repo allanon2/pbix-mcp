@@ -172,17 +172,16 @@ def _key_kind(key: Any, columns: list[str]) -> str:
         return "column"
     if isinstance(key, tuple) or key.node is None:  # a comparer; a library function (hyp: not translated)
         return "untranslatable"
-    node = key.node
-    if len(node.parameters) != 1:
+    norm = normalized(key)                         # the query expression is built from the normalized body
+    if norm is None:
         return "untranslatable"
-    param = node.parameters[0].name
-    body = node.body
-    refs = translates(key)
+    param, body = norm.parameters[0].name, norm.body
+    refs = _refs(body, param)
     if refs is None:
         return "untranslatable"
-    if isinstance(body, ast.FieldAccess) and not body.optional and body.name in columns and (
-            body.target is None or isinstance(body.target, ast.Identifier) and body.target.name == param):
-        return "column"                            # a field read of a column the table has
+    if isinstance(body, ast.FieldAccess) and not body.optional and body.name in columns \
+            and isinstance(body.target, ast.Identifier) and body.target.name == param and not body.target.predefined:
+        return "column"                            # a field read of the row's column (an outer each's [c] is not)
     return "computed" if refs else "constant"
 
 
