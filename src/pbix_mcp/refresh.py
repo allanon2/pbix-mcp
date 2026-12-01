@@ -172,6 +172,10 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             return StepPreview("unsupported", names=missing)
         value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, python=python,
                          count_runes=meta.count_runes)
+        if isinstance(value, Table):              # enumerating a lazy step raises its row error here (R10-O1)
+            rows = value.rows
+            return StepPreview("table", columns=list(zip(value.columns, value.types)), rows=rows[:limit],
+                               more=len(rows) > limit)
     except UnmappedSource as e:
         return StepPreview("unmapped", path=e.path)
     except ScriptNotRun as e:
@@ -180,9 +184,6 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return StepPreview("error", reason=e.reason, message=e.message)
     except MSyntaxError as e:
         return StepPreview("error", reason="Expression.SyntaxError", message=e.message)
-    if isinstance(value, Table):
-        return StepPreview("table", columns=list(zip(value.columns, value.types)), rows=value.rows[:limit],
-                           more=len(value.rows) > limit)
     return StepPreview("value", value=value)
 
 

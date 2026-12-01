@@ -131,19 +131,21 @@ def _decimal_add(total: Any, item: Any) -> Any:
 
 def _net_decimal_sum(a: Decimal, b: Decimal) -> Optional[Decimal]:
     """.NET's decimal ``a + b`` (N10), or None where it overflows: the exact sum at the larger scale while its
-    coefficient fits 96 bits, else rounded once, half to even, to the largest scale at which it fits (measured,
-    .NET Framework 4.8, review 2026-12-01: 1E28 + 0.5 is 1E28, 1E27 + 0.25 is 1E27 + 0.2, MaxValue + 0.5
-    overflows)."""
+    coefficient fits 96 bits, else rounded once, half to even, to the largest scale whose ROUNDED coefficient fits
+    (measured, .NET Framework 4.8, review 2026-12-01: 1E28 + 0.5 is 1E28, 1E27 + 0.25 is 1E27 + 0.2, MaxValue + 0.5
+    overflows; R10-S1/N1: 7922816251426433759354395033.5 + 0.04 keeps scale 1, its rounded coefficient fitting)."""
     with localcontext() as ctx:
         ctx.prec = 120                             # exact: no 28-digit context rounding
-        out = a + b
-        exp = out.as_tuple().exponent
-        while exp < 0 and abs(out.scaleb(-exp)) > _DEC_MAX:
+        exact = a + b
+        exp = exact.as_tuple().exponent
+        while True:
+            out = exact if exp == exact.as_tuple().exponent else \
+                exact.quantize(Decimal(1).scaleb(exp), rounding=ROUND_HALF_EVEN)
+            if abs(out.scaleb(-min(exp, 0))) <= _DEC_MAX:
+                return out
+            if exp >= 0:
+                return None
             exp += 1
-        out = out.quantize(Decimal(1).scaleb(exp), rounding=ROUND_HALF_EVEN) if exp != out.as_tuple().exponent else out
-        if abs(out.scaleb(-min(exp, 0))) > _DEC_MAX:
-            return None
-    return out
 
 
 def _list_sum(items: Any, precision: Any = None) -> Any:
