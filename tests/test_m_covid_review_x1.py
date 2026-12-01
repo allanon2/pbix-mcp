@@ -143,3 +143,22 @@ def test_transform_columns_keeps_a_read_error_row():
     # J7: a read error is not a row's error, so Table.RemoveRowsWithErrors doesn't catch it
     assert message(f'Table.RowCount(Table.RemoveRowsWithErrors(Table.TransformColumns({KEY_ERR}, '
                    f'{{"v", each _ * 10}})))') == "x"
+
+
+# --- A selection over Table.TransformColumns reaches its input (ReplaceColumns = AddColumns + a projection) ----------
+
+TC_ADDED = f'Table.TransformColumns(Table.AddColumn({BAD}, "c", each 1), {{"c", each _ * 10}})'
+
+
+def test_selection_over_transform_columns_narrows_the_input():
+    # Desktop 2.157, measured 2026-12-01 (#105e): pivot-studio python/tests/fixtures/m-desktop/
+    # e_x1_tc_extra_selected.json gives c = 10 on both rows
+    assert evaluate(f'Table.SelectColumns({TC_ADDED}, {{"c"}}){{1}}[c]') == 10
+    assert evaluate(f'Table.SelectColumns({TC_ADDED}, {{"c"}}){{0}}[c]') == 10
+    assert evaluate(f'Table.RemoveColumns({TC_ADDED}, {{"Column1"}}){{1}}[c]') == 10      # by the same code
+    assert evaluate(f'Table.SelectColumns(Table.TransformColumns({BAD}, {{"zz", each 1}}, null, '
+                    f'MissingField.UseNull), {{"zz"}}){{1}}[zz]') is None
+
+
+def test_selection_keeping_every_input_column_meets_the_check():
+    assert message(f'Table.SelectColumns({TC_ADDED}, {{"c", "Column1"}}){{1}}') == EXTRA      # by code
