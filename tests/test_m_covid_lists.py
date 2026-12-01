@@ -323,8 +323,10 @@ class TestTransformColumns:
         assert err(expr).message == "We cannot apply operator + to types Text and Number."
         assert evaluate(f"{expr}{{1}}[b]") == 6
 
-    def test_m35_an_error_cell_stays_its_error(self):
-        assert err('Table.TransformColumns(#table({"a"}, {{error "e"}}), {"a", each 1})').message == "e"
+    def test_m35_an_error_cell_the_function_never_reads(self):
+        # measured 2026-12-01 (#105d, m_tc_cell_error): Desktop gives 1, the cell is never read
+        assert rows('Table.TransformColumns(#table({"a"}, {{error "e"}}), {"a", each 1})') == [[1]]
+        assert err('Table.TransformColumns(#table({"a"}, {{error "e"}}), {"a", each _ + 1})').message == "e"
 
     def test_m36_the_function_takes_one_argument(self):
         expr = 'Table.TransformColumns(#table({"a", "b"}, {{1, 2}}), {"a", (x, y) => 1})'

@@ -30,8 +30,6 @@ def test_key_lookup_reads_the_row():
 
 @pytest.mark.parametrize("step", [
     'Table.AddColumn(t, "x", each 5)',
-    'Table.RemoveColumns(t, {"Column1"})',
-    'Table.SelectColumns(t, {})',
     'Table.RenameColumns(t, {"Column1", "c"})',
     'Table.Buffer(t)',
     'Table.AddIndexColumn(t, "i")',
@@ -40,6 +38,12 @@ def test_key_lookup_reads_the_row():
 def test_steps_over_it_keep_the_row_an_error(step):
     assert evaluate(f'let t = {BAD} in try ({step}){{1}} otherwise "e"') == "e"
     assert evaluate(f'let t = {BAD} in try ({step}){{0}} otherwise "e"') != "e"
+
+
+@pytest.mark.parametrize("step", ['Table.RemoveColumns(t, {"Column1"})', 'Table.SelectColumns(t, {})'])
+def test_a_projection_dropping_a_column_never_meets_the_extra_values(step):
+    # #105d: a narrower selection reads no field past its last column, where the extra-values check sits
+    assert evaluate(f'let t = {BAD} in try ({step}){{1}} otherwise "e"') != "e"
 
 
 def test_add_column_cell_fails_with_the_row_error():
@@ -59,9 +63,8 @@ def test_load_reads_the_row():
     # error. With no column there is no GetValue, so the row is never read and loads as an empty row.
     assert load_rows(t, [], errors_as_null=False) == [[], []]
     assert load_rows(t, [], errors_as_null=True) == [[], []]
-    assert load_rows(t, [("Column1", "double")], errors_as_null=True) == [[1.0], [None]]
-    with pytest.raises(MError) as e:
-        load_rows(t, [("Column1", "double")], errors_as_null=False)
-    assert e.value.message == EXTRA
+    # measured 2026-12-01 (#105d, row_load_all): the reader reads cell by cell, so the too-long row loads its values
+    assert load_rows(t, [("Column1", "double")], errors_as_null=True) == [[1.0], [2.0]]
+    assert load_rows(t, [("Column1", "double")], errors_as_null=False) == [[1.0], [2.0]]
     assert force_table(evaluate("Table.SelectColumns(" + BAD + ", {})"), errors_as_null=False) == [[], []]
     assert force_table(evaluate("Table.SelectColumns(" + BAD + ", {})"), errors_as_null=True) == [[], []]

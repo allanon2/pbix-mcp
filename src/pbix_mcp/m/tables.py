@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
+from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, MError, MType, Record, Table, Thunk, force,
+                     keep_row, kind_of, project_row)
 
 MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL = 0, 1, 2      # MissingField.Type (Microsoft's reference)
 FROM_START, FROM_END = 0, 1                                     # RelativePosition.Type
@@ -57,7 +58,7 @@ def _missing(value: Any, what: str, allowed: tuple[int, ...]) -> int:
 
 
 def _not_found(name: str) -> MError:
-    return _error(f"The column '{name}' of the table wasn't found.")
+    return MError("Expression.Error", f"The column '{name}' of the table wasn't found.", name)  # detail: #105d
 
 
 def row_record(table: Table, row: list[Any]) -> Record:
@@ -123,7 +124,7 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
         drop.add(c)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
     colmap = [keep.index(i) if i in keep else None for i in range(len(t.columns))]
-    return _derived(_keys(Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows],
+    return _derived(_keys(Table([t.columns[i] for i in keep], [project_row(r, keep) for r in t.rows],
                                 [t.types[i] for i in keep]), t, colmap), t,
                     lambda u: _remove_columns(u, columns, missing), colmap)
 
@@ -144,7 +145,7 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             raise _error(f"The field '{c}' of the record wasn't found.")   # the reference's own example error
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
-    rows = [keep_row(r, [None if i is None else r[i] for i in idx]) for r in t.rows]
+    rows = [project_row(r, idx) for r in t.rows]
     colmap = [idx.index(i) if i in idx else None for i in range(len(t.columns))]
     return _derived(_keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
                     lambda u: _select_columns(u, columns, missing), colmap)
@@ -323,10 +324,11 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
             values = splitter.invoke([force(item)])
             if not isinstance(values, list):
                 raise _cast(values, "List")
-            if len(values) > width and extra == EXTRA_ERROR:
-                raise MError("DataFormat.Error", "There were more columns in the result than expected.",
-                             Record({"Count": Thunk.of(width)}))
             row = list(values[:width]) + [default] * (width - len(values))
+            if len(values) > width and extra == EXTRA_ERROR:
+                # #370, #105d: the extra-values check sits past the last column, so only a whole-row read meets it
+                row = ExtraValuesRow(MError("DataFormat.Error", "There were more columns in the result than expected.",
+                                            Record({"Count": Thunk.of(width)})), row)
         except MError as e:
             # Desktop makes the row itself the error (#370): t{0}, a row-wise function and the load fail on it,
             # and so does reading any one of its cells.

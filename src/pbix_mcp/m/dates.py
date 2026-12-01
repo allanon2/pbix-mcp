@@ -104,11 +104,19 @@ def cast_error(v: Any, type_name: str) -> MError:
     to 20 characters plus "..."), or "… a value of type … to type …." for a list, record, table, function."""
     if isinstance(v, str):
         shown = v[:20] + "..." if len(v) > 20 else v
-        return _error(f'We cannot convert the value "{shown}" to type {type_name}.')
+        return _cast_mismatch(f'We cannot convert the value "{shown}" to type {type_name}.', v, type_name)
     src = value_source(v)
     if src is None:
-        return _error(f"We cannot convert a value of type {_KIND_NAME[kind_of(v)]} to type {type_name}.")
-    return _error(f"We cannot convert the value {src} to type {type_name}.")
+        return _cast_mismatch(f"We cannot convert a value of type {_KIND_NAME[kind_of(v)]} to type {type_name}.", v,
+                              type_name)
+    return _cast_mismatch(f"We cannot convert the value {src} to type {type_name}.", v, type_name)
+
+
+def _cast_mismatch(message: str, v: Any, type_name: str) -> MError:
+    """The cast error with its Detail [Value = the value, Type = the type it was cast to] (measured 2026-12-01,
+    #105d: every "We cannot convert" error Desktop raised carried this record)."""
+    from .values import MType, Record
+    return MError("Expression.Error", message, Record.of({"Value": v, "Type": MType(type_name.lower())}))
 
 
 def _int32(v: Any) -> int:
@@ -116,10 +124,10 @@ def _int32(v: Any) -> int:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise cast_error(v, "Number")
     if isinstance(v, float) and not (math.isfinite(v) and v.is_integer()):
-        raise _error("The number is out of range of a 32 bit integer value.")
+        raise MError("Expression.Error", "The number is out of range of a 32 bit integer value.", v)  # detail: #105d
     n = int(v)
     if not -2 ** 31 <= n < 2 ** 31:
-        raise _error("The number is out of range of a 32 bit integer value.")
+        raise MError("Expression.Error", "The number is out of range of a 32 bit integer value.", v)  # detail: #105d
     return n
 
 

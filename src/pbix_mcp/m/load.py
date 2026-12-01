@@ -49,7 +49,7 @@ from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Optional, Sequence
 
 from .library import number_from_text, ole_to_datetime
-from .values import CellError, ErrorRow, MError, MType, Table, kind_of
+from .values import CellError, DoubleDecimal, ErrorRow, ExtraValuesRow, MError, MType, Table, kind_of
 
 DATA_TYPES = ("string", "int64", "double", "decimal", "boolean", "dateTime")
 _DECIMAL = (Decimal("-922337203685477.5808"), Decimal("922337203685477.5807"))   # a currency's range
@@ -128,7 +128,10 @@ def _int64_text(text: str) -> int:
 def _decimal(n: Any, m_type: Optional[MType]) -> float:
     if not math.isfinite(n):
         raise _fail("A non-finite number can't be loaded into a decimal column.")
-    d = Decimal(str(n)) if m_type is not None and m_type.facet == "Currency.Type" else Decimal(n)
+    if isinstance(n, DoubleDecimal):                 # a decimal-kind number: its decimal (#105d n_load_currency)
+        d = n.decimal
+    else:
+        d = Decimal(str(n)) if m_type is not None and m_type.facet == "Currency.Type" else Decimal(n)
     try:
         d = d.quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
     except InvalidOperation:
@@ -232,6 +235,8 @@ def load_rows(table: Table, columns: Sequence[tuple[str, str]], *, errors_as_nul
     spellings: list[dict[str, str]] = [{} for _ in columns]
     out = []
     for row in table.rows:
+        if isinstance(row, ExtraValuesRow):        # the reader reads cell by cell: no extra-values check (#105d)
+            row = row.values
         if isinstance(row, ErrorRow):              # a row that is an error (#370): each loaded cell fails with it
             if not errors_as_null and columns:     # no column, no cell read: the row is never read (an empty row)
                 raise row.error

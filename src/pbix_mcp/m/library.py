@@ -456,9 +456,7 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     if fast is not None:
         return fast                                       # W12
     from . import cultures
-    if cultures.neutral(culture):                         # W17: the culture's parse throws for a neutral culture
-        raise MError("Expression.Error", f"Culture '{culture}' is a neutral culture. It cannot be used to convert "
-                                         "to or from text.")
+    # W17 (measured 2026-12-01, #105d): a neutral culture parses; its patterns aren't held here, so the refusal below
     if culture not in dtparse.CULTURE_DATA:               # a culture .NET knows whose patterns aren't held here
         raise _error(f"Parsing a date in the culture '{culture}' isn't supported yet.")
     exact = _try_parse_exact(v, culture)
