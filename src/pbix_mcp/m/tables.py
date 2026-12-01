@@ -6,9 +6,10 @@ what isn't known yet) rather than guess.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
-from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
+from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, MError, MType, Record, Table, Thunk, force,
+                     keep_row, kind_of, project_row)
 
 MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL = 0, 1, 2      # MissingField.Type (Microsoft's reference)
 FROM_START, FROM_END = 0, 1                                     # RelativePosition.Type
@@ -57,7 +58,7 @@ def _missing(value: Any, what: str, allowed: tuple[int, ...]) -> int:
 
 
 def _not_found(name: str) -> MError:
-    return _error(f"The column '{name}' of the table wasn't found.")
+    return MError("Expression.Error", f"The column '{name}' of the table wasn't found.", name)  # detail: #105d
 
 
 def row_record(table: Table, row: list[Any]) -> Record:
@@ -114,16 +115,25 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
 def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     t = _need_table(table, "Table.RemoveColumns")
     mode = _missing(missing, "Table.RemoveColumns", (MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL))
-    drop = set()
+    bound: list[str] = []
     for c in _names(columns, "Table.RemoveColumns"):
         if c not in t.columns:
             if mode == MISSING_ERROR:
                 raise _not_found(c)
             continue
-        drop.add(c)
+        bound.append(c)
+    for i, c in enumerate(bound):                 # DuplicateField, once every name is bound (#105d)
+        if c in bound[:i]:
+            raise MError("Expression.Error", f"The field '{c}' already exists in the record.",
+                         Record.of({"Name": c, "Value": None}))
+    drop = set(bound)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
+    kept = [t.columns[i] for i in keep]
+    below = _select_below_added(t, kept, kept, None)   # RemoveColumns is SelectColumns of the kept columns (#105d)
+    if below is not None:
+        return below
     colmap = [keep.index(i) if i in keep else None for i in range(len(t.columns))]
-    return _derived(_keys(Table([t.columns[i] for i in keep], [keep_row(r, [r[i] for i in keep]) for r in t.rows],
+    return _derived(_keys(Table([t.columns[i] for i in keep], [project_row(r, keep) for r in t.rows],
                                 [t.types[i] for i in keep]), t, colmap), t,
                     lambda u: _remove_columns(u, columns, missing), colmap)
 
@@ -141,13 +151,66 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             names.append(c)
             idx.append(None)
         elif mode == MISSING_ERROR:
-            raise _error(f"The field '{c}' of the record wasn't found.")   # the reference's own example error
+            raise _not_found(c)                    # GetColumnBindings: TableColumnNotFound (#105d)
     if len(set(names)) != len(names):
         raise _error("Table.SelectColumns: a column is selected twice.")
-    rows = [keep_row(r, [None if i is None else r[i] for i in idx]) for r in t.rows]
+    below = _select_below_added(t, names, columns, missing)
+    if below is not None:
+        return below
+    rows = [project_row(r, idx) for r in t.rows]
     colmap = [idx.index(i) if i in idx else None for i in range(len(t.columns))]
     return _derived(_keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
                     lambda u: _select_columns(u, columns, missing), colmap)
+
+
+def _generator_columns(fn: Function) -> Optional[set]:
+    """The input columns a column generator reads, from its normalized expression (MN3): its field accesses on the
+    row; None when it reads the row whole or has no expression (then the query has no column expressions)."""
+    from . import ast
+    from .normalize import _children, expression_of, normalize
+    expr = expression_of(fn)
+    if expr is None or len(expr.parameters) != 1:
+        return None
+    try:
+        norm = normalize(expr, fn.closure[0])
+    except MError:
+        return None
+    row, read = norm.parameters[0].name, set()
+
+    def walk(node: Any) -> bool:
+        if isinstance(node, ast.FieldAccess) and isinstance(node.target, ast.Identifier) \
+                and node.target.name == row and not node.optional:
+            read.add(node.name)
+            return True
+        if isinstance(node, ast.Identifier) and node.name == row:
+            return False
+        if isinstance(node, ast.Function) and any(p.name == row for p in node.parameters):
+            return False
+        return all(walk(c) for c in _children(node))
+    return read if walk(norm.body) else None
+
+
+def _select_below_added(t: Table, names: list, columns: Any, missing: Any) -> Optional[Table]:
+    """AddColumnsQuery.SelectColumns (#105d, row_load_selected): when the added column's expression is known, the
+    selection reaches the input as the columns kept plus those the kept added column reads, and the column is
+    added again over that narrower input; a Table.FromList below never meets its extra values then."""
+    added = getattr(t, "added_column", None)
+    if added is None:
+        return None
+    inner, name, generator, column_type = added
+    read: set = set()
+    if name in names:
+        cols = _generator_columns(generator)
+        if cols is None:
+            return None
+        read = cols
+    needed = [c for c in inner.columns if c in names or c in read]
+    if len(needed) == len(inner.columns):
+        return None
+    base = _select_columns(inner, needed)
+    if name in names:
+        base = _add_column(base, name, generator, column_type)
+    return _select_columns(base, columns, missing)
 
 
 def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) -> Table:
@@ -172,8 +235,10 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
         except MError as e:
             cell = CellError(e)
         rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
-    return _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
-                    lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
+    out = _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
+                   lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
+    out.added_column = (t, name, generator, column_type)   # for a selection pushed below it (#105d)
+    return out
 
 
 def _promote_headers(table: Any, options: Any = None, default_culture: str = "en-US") -> Table:
@@ -323,10 +388,11 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
             values = splitter.invoke([force(item)])
             if not isinstance(values, list):
                 raise _cast(values, "List")
-            if len(values) > width and extra == EXTRA_ERROR:
-                raise MError("DataFormat.Error", "There were more columns in the result than expected.",
-                             Record({"Count": Thunk.of(width)}))
             row = list(values[:width]) + [default] * (width - len(values))
+            if len(values) > width and extra == EXTRA_ERROR:
+                # #370, #105d: the extra-values check sits past the last column, so only a whole-row read meets it
+                row = ExtraValuesRow(MError("DataFormat.Error", "There were more columns in the result than expected.",
+                                            Record({"Count": Thunk.of(width)})), row)
         except MError as e:
             # Desktop makes the row itself the error (#370): t{0}, a row-wise function and the load fail on it,
             # and so does reading any one of its cells.

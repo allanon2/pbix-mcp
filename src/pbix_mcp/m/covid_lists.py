@@ -366,10 +366,32 @@ def _column_type(fn: Function, given: Any) -> MType:
     return t
 
 
-def _transformed(fn: Function, cell: Any) -> Any:
-    """One cell: an error cell stays its error (M35); a failing call fails this cell only (M34, M36)."""
+_READS = object()
+
+
+def _without_cell(fn: Any, name: Any) -> Any:
+    """M35 (measured 2026-12-01, #105d): the transformed column is added as ``each fn(_[name])``, an expression the
+    query normalizer folds and inlines (MN3, MN7, MN17); when that leaves a constant, the cell is never read.
+    ``_READS`` otherwise."""
+    if not isinstance(fn, Function) or fn.closure is None or not isinstance(name, str):
+        return _READS
+    from . import ast
+    from .normalize import Const, normalize
+    each = ast.Function([ast.Parameter("_")], None,
+                        ast.Invoke(Const(fn), [ast.FieldAccess(ast.Identifier("_"), name)]), True)
+    try:
+        body = normalize(each, fn.closure[0]).body
+    except MError:
+        return _READS
+    return body.value if isinstance(body, Const) else _READS
+
+
+def _transformed(fn: Function, cell: Any, name: Any = None) -> Any:
+    """One cell: an error cell stays its error unless the normalized call never reads it (M35); a failing call
+    fails this cell only (M34, M36)."""
     if isinstance(cell, CellError):
-        return cell
+        value = _without_cell(fn, name)
+        return cell if value is _READS else value
     try:
         return fn.invoke([cell])
     except MError as e:
@@ -410,7 +432,7 @@ def _transform_columns(table: Any, operations: Any, default: Any = None, missing
     def load() -> Table:
         out = []
         for r in t.rows:                             # transformed columns stay in place (M33)
-            row = [c if p is None else _transformed(p[0], c) for p, c in zip(plans, r)]
+            row = [c if p is None else _transformed(p[0], c, n) for p, c, n in zip(plans, r, columns)]
             out.append(row + [None] * len(appended))
         return Table(columns + appended, out, [ANY] * (len(columns) + len(appended)))
 

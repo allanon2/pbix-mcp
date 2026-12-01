@@ -45,6 +45,27 @@ class ReadErrorRow(ErrorRow):
     (Table.RemoveRowsWithErrors, Table.SelectRowsWithErrors) lets it through."""
 
 
+class ExtraValuesRow(ErrorRow):
+    """Table.FromList's row with more values than columns (#370; measured 2026-12-01, #105d): enumerated as a row
+    (row access, a row-wise step, Table.Buffer) it is the error; read cell by cell, as the load's reader and a
+    projection that drops a column read it, it is its first values: neither reads past the last column, where the
+    extra-values check sits."""
+
+    def __init__(self, error: "MError", values: list):
+        super().__init__(error, len(values))
+        self.values = values
+
+
+def project_row(row: Any, idx: list) -> list:
+    """``row`` projected to the source columns ``idx`` (None: a missing column, null). Over an ``ExtraValuesRow``
+    a projection that drops a column reads through a narrower selection, which never checks the extra values: a
+    plain row; one keeping every column (a reorder) still meets the check."""
+    if isinstance(row, ExtraValuesRow) and None not in idx:
+        values = [row.values[i] for i in idx]
+        return values if len(set(idx)) < len(row.values) else ExtraValuesRow(row.error, values)
+    return keep_row(row, [None if i is None else row[i] for i in idx])
+
+
 def row_error(row: Any) -> Optional["MError"]:
     """The error a row is, or None."""
     return row.error if isinstance(row, ErrorRow) else None
@@ -156,7 +177,7 @@ class Table:
         try:
             return self.columns.index(name)
         except ValueError:
-            raise MError("Expression.Error", f"The column '{name}' of the table wasn't found.") from None
+            raise MError("Expression.Error", f"The column '{name}' of the table wasn't found.", name) from None
 
 
 @dataclass

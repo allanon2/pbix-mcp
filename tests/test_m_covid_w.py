@@ -161,10 +161,12 @@ class TestDateFromText:
                                                           "20240315": D(2024, 3, 15)}[text]
 
     def test_w17_a_neutral_culture_cannot_parse(self):
-        for culture in ("en", "EN"):
-            e = err(f'Date.From("3/15/2024", "{culture}")')
-            assert (e.reason, e.message) == ("Expression.Error", "Culture 'en' is a neutral culture. It cannot be "
-                                                                 "used to convert to or from text.")
+        for culture in ("en",):   # #105d: en parses (en-US's patterns, measured); another neutral is refused
+            assert evaluate(f'Date.From("3/15/2024", "{culture}")') == D(2024, 3, 15)
+            e = err('Date.From("15/03/2024", "fr")')
+            # W17 overturned (#105d, w_date_from: Desktop parses it): no neutral-culture error; the patterns of a
+            # neutral culture aren't held, so an explicit refusal
+            assert "neutral culture" not in e.message and "isn't supported yet" in e.message
         assert evaluate('Date.From("  ", "en")') is None                   # W11 comes first
         assert evaluate('Date.From(#date(2024, 1, 2), "en")') == D(2024, 1, 2)
         assert evaluate('Date.From(1, "en")') == D(1899, 12, 31)
@@ -323,7 +325,7 @@ class TestCulturesFromDotNetList:
         assert evaluate('Date.From("2024-03-15", "fr")') == dt.date(2024, 3, 15)
         with pytest.raises(MError) as e:
             evaluate('Date.From("15/03/2024", "FR")')
-        assert e.value.message == "Culture 'fr' is a neutral culture. It cannot be used to convert to or from text."
+        assert "neutral culture" not in e.value.message and "isn't supported yet" in e.value.message   # #105d
 
     def test_transform_column_types_gives_c5s_error_for_an_unknown_name(self):
         # the error is a cell's: Number.From reads the culture only for text (Library.cs Number.FromFunctionValue)
@@ -372,8 +374,7 @@ class TestTransformColumnTypesCulturePerCell:
     def test_a_neutral_culture_reads_the_fast_iso_forms_as_date_from(self):
         assert tct('{"2024-03-15"}, {"3/15/2024"}', "type date", '"en"') == [
             D(2024, 3, 15),
-            ("Expression.Error", "Culture 'en' is a neutral culture. It cannot be used to convert to or from text.",
-             None)]
+            D(2024, 3, 15)]   # #105d: en's patterns measured on the NUC
         assert evaluate('Date.From("2024-03-15", "en")') == D(2024, 3, 15)
 
     def test_a_known_culture_not_held_here_converts_what_needs_no_culture_data(self):

@@ -194,7 +194,7 @@ def to_number(v: Any, culture: str) -> Any:
         return datetime_to_ole(v)
     if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
         return (v - dt.date(1899, 12, 30)).days
-    raise _error(f"We cannot convert a value of type {kind_of(v)} to type Number.")
+    raise MError("DataFormat.Error", "We couldn't convert to Number.", v)   # Number.From's default case
 
 
 def _number_or_text(v: Any, culture: str, what: str) -> Any:
@@ -204,7 +204,7 @@ def _number_or_text(v: Any, culture: str, what: str) -> Any:
         return v
     if isinstance(v, str):
         return number_from_text(v, culture)
-    raise _error(f"We cannot convert a value of type {kind_of(v)} to type {what}.")
+    raise MError("DataFormat.Error", "We couldn't convert to Number.", v)   # through Number.From
 
 
 def to_int64(v: Any, culture: str) -> Any:
@@ -285,7 +285,7 @@ def to_datetime(v: Any, culture: str) -> Any:
         return datetime_from_text(v, culture)
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return ole_to_datetime(v)
-    raise _error(f"We cannot convert a value of type {kind_of(v)} to type DateTime.")
+    raise MError("DataFormat.Error", "We couldn't convert to DateTime.", v)   # DateTime.From's default case
 
 
 _NOT_DATE = "We couldn't convert to Date."
@@ -456,9 +456,7 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     if fast is not None:
         return fast                                       # W12
     from . import cultures
-    if cultures.neutral(culture):                         # W17: the culture's parse throws for a neutral culture
-        raise MError("Expression.Error", f"Culture '{culture}' is a neutral culture. It cannot be used to convert "
-                                         "to or from text.")
+    # W17 (measured 2026-12-01, #105d): a neutral culture parses; its patterns aren't held here, so the refusal below
     if culture not in dtparse.CULTURE_DATA:               # a culture .NET knows whose patterns aren't held here
         raise _error(f"Parsing a date in the culture '{culture}' isn't supported yet.")
     exact = _try_parse_exact(v, culture)
@@ -488,7 +486,7 @@ def to_logical(v: Any, culture: str) -> Any:
         raise _error("Could not convert to a logical.")
     if isinstance(v, (int, float)):
         return v != 0
-    raise _error(f"We cannot convert a value of type {kind_of(v)} to type Logical.")
+    raise MError("DataFormat.Error", "We couldn't convert to Logical.", v)   # Logical.From's default case
 
 
 def _converter(t: MType) -> Optional[Callable[[Any, str], Any]]:

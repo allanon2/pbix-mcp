@@ -45,6 +45,10 @@ class DateCulture:
 
 CULTURE_DATA: dict[str, DateCulture] = {
     "en-US": DateCulture("en-US", "M/d/yyyy", "dddd, MMMM d, yyyy", "MMMM d", "MMMM yyyy"),
+    # The neutral "en" (W17, #105d): .NET Framework 4.0.30319.42000 on the NUC, 2026-12-01, gives it every
+    # DateTimeFormatInfo field en-US has (patterns, names, designators, separators, eras, TwoDigitYearMax 2049,
+    # FirstDayOfWeek Sunday) and parses "3/15/2024" as 2024-03-15, as Desktop's refresh does.
+    "en": DateCulture("en", "M/d/yyyy", "dddd, MMMM d, yyyy", "MMMM d", "MMMM yyyy"),
     "en-AU": DateCulture("en-AU", "d/MM/yyyy", "dddd, d MMMM yyyy", "d MMMM", "MMMM yyyy", first_day=1),
     # The invariant culture, which M names "" (.NET's invariant data; its date text is measured, #189). Its
     # two-digit years aren't measured, so they are refused.
