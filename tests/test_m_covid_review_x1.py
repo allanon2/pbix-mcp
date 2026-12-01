@@ -121,3 +121,25 @@ def test_rename_keeps_an_extra_values_row():
 def test_key_lookup_reads_the_first_match():
     assert message("Table.FromList({1,2}, each {_,_}, 1){[]}") == EXTRA
     assert message(f"({BAD}){{[]}}") == "The key matched more than one row in the table."
+
+
+# --- TransformColumns is ReplaceColumns, a row-wise step (``TV`` 1094-1123): a row error stays one -------------------
+
+@pytest.mark.parametrize("step", [
+    'Table.TransformColumns(t, {"Column1", each 1})',
+    'Table.TransformColumns(t, {"Column1", each _})',
+    'Table.TransformColumns(t, {"zz", each 1}, null, MissingField.UseNull)',
+])
+def test_transform_columns_keeps_a_row_error(step):
+    assert message(f"let t = {BAD} in ({step}){{1}}") == EXTRA
+    assert evaluate(f"let t = {BAD} in ({step}){{0}}[Column1]") == 1
+    boom = 'Table.FromList({1, 2}, each if _ = 1 then {_} else error "boom", 1)'
+    assert evaluate(f"let t = {boom} in Table.RowCount(Table.RemoveRowsWithErrors({step}))") == 1
+
+
+def test_transform_columns_keeps_a_read_error_row():
+    assert evaluate(f'Table.TransformColumns({KEY_ERR}, {{"v", each _ * 10}}){{2}}[v]') == 30
+    assert message(f'Table.TransformColumns({KEY_ERR}, {{"v", each _ * 10}}){{1}}') == "x"
+    # J7: a read error is not a row's error, so Table.RemoveRowsWithErrors doesn't catch it
+    assert message(f'Table.RowCount(Table.RemoveRowsWithErrors(Table.TransformColumns({KEY_ERR}, '
+                   f'{{"v", each _ * 10}})))') == "x"
