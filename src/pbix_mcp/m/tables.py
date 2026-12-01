@@ -123,6 +123,10 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
             continue
         drop.add(c)
     keep = [i for i, c in enumerate(t.columns) if c not in drop]
+    kept = [t.columns[i] for i in keep]
+    below = _select_below_added(t, kept, kept, None)   # RemoveColumns is SelectColumns of the kept columns (#105d)
+    if below is not None:
+        return below
     colmap = [keep.index(i) if i in keep else None for i in range(len(t.columns))]
     return _derived(_keys(Table([t.columns[i] for i in keep], [project_row(r, keep) for r in t.rows],
                                 [t.types[i] for i in keep]), t, colmap), t,

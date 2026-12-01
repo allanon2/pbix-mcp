@@ -200,3 +200,12 @@ def test_selection_below_added_column_reading_the_whole_row():   # code: `each _
 def test_selection_dropping_the_added_column():   # the selection goes below; the added column is gone
     t = evaluate(f'Table.SelectColumns(Table.AddColumn({_FL2}, "c", each [Column1]), {{"Column1"}})')
     assert t.columns == ["Column1"] and t.rows[0] == [1]
+
+
+def test_remove_columns_below_added_column():   # code: RemoveColumns builds SelectColumns of the kept columns, so the
+    # row_load_selected shape written with RemoveColumns pushes down the same way
+    t = evaluate(f'Table.RemoveColumns(Table.AddColumn({_FL2}, "c", each 1), {{"Column1"}})')
+    assert t.columns == ["c"] and [list(r) for r in t.rows] == [[1], [1]]
+    assert load_rows(t, [("c", "int64")], errors_as_null=True) == [[1], [1]]
+    t = evaluate(f'Table.RemoveColumns(Table.AddColumn({_FL2}, "c", each [Column1]), {{"Column1"}})')
+    assert isinstance(t.rows[1][0], CellError)
