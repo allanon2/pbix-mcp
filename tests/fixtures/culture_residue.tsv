@@ -61,3 +61,179 @@ C	en-US	None	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed a
 C	en-US	IgnoreCase	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
 C	-	None	30fd 30a1	309f 30a2	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
 C	-	IgnoreCase	30fd 30a1	309f 30a2	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
+C	-	None	002d 309d 309e	002d 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 309d 309e	002d 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 309d 4e00	0027 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 309d 4e00	0027 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309d 3005 0041	0027 30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309d 3005 0041	0027 30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fe 309d 30ab	2011 309e 309d 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fe 309d 30ab	2011 309e 309d 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fd 30fd 30ab	30fd 3005 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fd 30fd 30ab	30fd 3005 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309e 3005 4e00	309e 30fe 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309e 3005 4e00	309e 30fe 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fc 0041	2011 309e 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fc 0041	2011 309e 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fd 30fe	2011 30fc 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fd 30fe	2011 30fc 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fd 0041	0001 309d 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fd 0041	0001 309d 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	3005 30fd 0041	3005 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	3005 30fd 0041	3005 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	3005 30fc 0041	3005 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	3005 30fc 0041	3005 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309e 309e 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309e 309e 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 30fd 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 30fd 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309e 30fe 0041	0001 30fe 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309e 30fe 0041	0001 30fe 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fc 309d 4e00	0027 30fd 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fc 309d 4e00	0027 30fd 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	309d 30fc 0041	309d 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	309d 30fc 0041	309d 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309e 30fd	0027 30fe 30fd	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309e 30fd	0027 30fe 30fd	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	002d 30fd 30fc 0061	0001 30fd 00e1	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	002d 30fd 30fc 0061	0001 30fd 00e1	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fe 30fc	2011 309e 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fe 30fc	2011 309e 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fd 30fe 0041	30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fd 30fe 0041	30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fe 309e 30ab	0001 309e 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fe 309e 30ab	0001 309e 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 30fc 00e1	002d 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 30fc 00e1	002d 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fc 30fe	0027 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fc 30fe	0027 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309e 30fe 00e1	0027 30fe 30fe 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309e 30fe 00e1	0027 30fe 30fe 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309d 3005 4e00	0001 30fc 3005 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309d 3005 4e00	0001 30fc 3005 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 30fe 3005 0061	0027 309e 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 30fe 3005 0061	0027 309e 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fd 0061	0001 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fd 0061	0001 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309d 3005 0061	0027 30fd 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309d 3005 0061	0027 30fd 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fd 00e1	0001 30fe 3005 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fd 00e1	0001 30fe 3005 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 3005 0061	2011 309d 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 3005 0061	2011 309d 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309e 0061	0001 30fd 30fc 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309e 0061	0001 30fd 30fc 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	30fd 30fd 0041	30fd 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	30fd 30fd 0041	30fd 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 30fd 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 30fd 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0001 30fe 309e 00e1	0001 30fe 0061	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0001 30fe 309e 00e1	0001 30fe 0061	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 30fe 4e00	0027 309e 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 30fe 4e00	0027 309e 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 309d 4e00	002d 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 309d 4e00	002d 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 309e 0061	0027 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 309e 0061	0027 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 309d 0061	002d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 309d 0061	002d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fd 30fd 30ab	0027 309d 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fd 30fd 30ab	0027 309d 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 3005 00e1	0027 3005 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 3005 00e1	0027 3005 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 309d 309e 0061	2011 30fd 309e 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 309d 309e 0061	2011 30fd 309e 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309d 4e00	0001 30fe 30fc	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309d 4e00	0001 30fe 30fc	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 30fd 30fc 0061	0027 309d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 30fd 30fc 0061	0027 309d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	002d 30fe 0041	0027 30fe 4e00	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	002d 30fe 0041	0027 30fe 4e00	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 30fd 3005	002d 309d 3005	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 30fd 3005	002d 309d 3005	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fd 30fe 0041	0001 309d 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fd 30fe 0041	0001 309d 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309e 30fd 0061	309e 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309e 30fd 0061	309e 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 30fd 30fe	002d 309d 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 30fd 30fe	002d 309d 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fc 30fd 00e1	0027 30fd 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fc 30fd 00e1	0027 30fd 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	002d 30fc 0041	002d 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	002d 30fc 0041	002d 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	2011 309e 30fc 30ab	2011 30fe 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	2011 309e 30fc 30ab	2011 30fe 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 30fd 0041	30fc 309e 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 30fd 0041	30fc 309e 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	002d 30fd	002d 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	002d 30fd	002d 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309d 30fe 0061	0001 30fc 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309d 30fe 0061	0001 30fc 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 3005 4e00	0027 3005 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 3005 4e00	0027 3005 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309e 30fd	309e 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309e 30fd	309e 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 309e 0041	0001 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 309e 0041	0001 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 309e 30ab	002d 30fe 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 309e 30ab	002d 30fe 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 3005 0041	002d 3005 30fd 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 3005 0041	002d 3005 30fd 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309e 309d 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309e 309d 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fd 00e1	2011 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fd 00e1	2011 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 30fe 00e1	2011 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 30fe 00e1	2011 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 30fc 309e 00e1	0027 30fd 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 30fc 309e 00e1	0027 30fd 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fc 00e1	0027 30fc 309d 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fc 00e1	0027 30fc 309d 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fd 309d 0041	0027 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fd 309d 0041	0027 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fe 4e00	002d 30fe 309d	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fe 4e00	002d 30fe 309d	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	309d 3005 00e1	309d 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	309d 3005 00e1	309d 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 309e 3005 00e1	0027 30fe 0041	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 309e 3005 00e1	0027 30fe 0041	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0001 30fd 309d 0041	0001 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0001 30fd 309d 0041	0001 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 30fe 0061	002d 3005 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 30fe 0061	002d 3005 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	309e 309d 00e1	309e 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	309e 309d 00e1	309e 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 3005 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 3005 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0001 30fc 0041	0001 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0001 30fc 0041	0001 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	2011 30fc 309e 30ab	2011 309d 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	2011 30fc 309e 30ab	2011 309d 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	002d 30fc	002d 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	002d 30fc	002d 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 309e 30fe	2011 30fe 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 309e 30fe	2011 30fe 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 309d 30fc 0061	0027 30fd 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 309d 30fc 0061	0027 30fd 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	0027 30fe 30fc 30ab	0027 30fe 30ab	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	0027 30fe 30fc 30ab	0027 30fe 30ab	-1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	None	2011 30fc 4e00	2011 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	en-US	IgnoreCase	2011 30fc 4e00	2011 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 30fe 0041	30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 30fe 0041	30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	0027 30fd 0041	0027 30fd 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	0027 30fd 0041	0027 30fd 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 309e 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 309e 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	3005 30fc 0041	3005 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	3005 30fc 0041	3005 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	30fc 309e	3005 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	30fc 309e	3005 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	2011 309e 30ab	2011 3005 30fe 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	2011 309e 30ab	2011 3005 30fe 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	None	002d 3005 00e1	002d 30fd 309e 4e00	1	runs of repeat / cho-on marks: Windows' resolution not ported
+C	-	IgnoreCase	002d 3005 00e1	002d 30fd 309e 4e00	1	runs of repeat / cho-on marks: Windows' resolution not ported

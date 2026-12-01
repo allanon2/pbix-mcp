@@ -693,7 +693,16 @@ class _Metadata:
                 conn.close()
         finally:
             os.unlink(tmp.name)
-        self.count_runes = _counts_runes(info["work_dir"])
+        self._work_dir = info["work_dir"]
+        self._count_runes: Optional[bool] = None
+
+    @property
+    def count_runes(self) -> bool:
+        """Section1's rune attribute, read when M is first evaluated: an invalid one fails that evaluation (an M
+        error where it is caught), not what reads no M (review 2026-12-01, D-O1)."""
+        if self._count_runes is None:
+            self._count_runes = _counts_runes(self._work_dir)
+        return self._count_runes
 
     def _read(self, conn: sqlite3.Connection) -> None:
         conn.row_factory = sqlite3.Row

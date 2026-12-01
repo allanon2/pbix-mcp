@@ -119,7 +119,9 @@ def _number_literal(token: str, value: Any) -> Any:
     if abs(d) > _DECIMAL_MAX:                           # beyond a decimal: a double only
         return value
     if d.as_tuple().exponent < -28:
-        d = d.quantize(Decimal(1).scaleb(-28))
+        with localcontext() as ctx:             # 29 digits: no context rounding (review 2026-12-01, A-S2)
+            ctx.prec = 80
+            d = d.quantize(Decimal(1).scaleb(-28))
     if len(d.as_tuple().digits) > 28:
         raise ShorthandUnsupported("A number literal of more than 28 significant digits isn't supported yet.")
     text = format(d, "f")

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Callable, Optional
 
 
@@ -302,12 +302,14 @@ def number_literal(token: str) -> Any:
         d = Decimal(token)
     except InvalidOperation:
         d = None
-    if d is not None and abs(d) <= DECIMAL_MAX:
+    if d is not None and d.copy_abs() <= DECIMAL_MAX:                # copy_abs: abs() rounds to 28 digits
         if d.as_tuple().exponent < -28:                          # a decimal's scale stops at 28 places
-            d = d.quantize(Decimal(1).scaleb(-28))
-        if len(d.as_tuple().digits) <= 28 and over_15_digits(d):
-            return DoubleDecimal(x, d)
-        # Over 28 significant digits: .NET's decimal rounding isn't read; the double alone (open, N4).
+            with localcontext() as ctx:                          # 29 digits and more: no context rounding
+                ctx.prec = 80                                    # (review 2026-12-01, A-S2: it raised)
+                d = d.quantize(Decimal(1).scaleb(-28))
+        if int("".join(map(str, d.as_tuple().digits))) < 2 ** 96 and over_15_digits(d):
+            return DoubleDecimal(x, d)       # 29 digits too where they fit 96 bits (review 2026-12-01, D-N4)
+        # A coefficient past 96 bits at scale 28: .NET's scale reduction isn't read; the double alone (open, N4).
     if _ascii_digits(token) and abs(x) <= 2 ** 53:              # a whole literal's double, held as an int
         return int(token)
     return x
