@@ -380,18 +380,14 @@ def _without_cell(fn: Any, name: Any) -> Any:
     from .normalize import Const, normalize
     each = ast.Function([ast.Parameter("_")], None,
                         ast.Invoke(Const(fn), [ast.FieldAccess(ast.Identifier("_"), name)]), True)
-    try:
-        body = normalize(each, fn.closure[0]).body
-    except MError:
-        return _READS
+    body = normalize(each, fn.closure[0]).body      # an error leaves the normalizer: the table fails (#105e, e_B_N4)
     return body.value if isinstance(body, Const) else _READS
 
 
-def _transformed(fn: Function, cell: Any, name: Any = None) -> Any:
-    """One cell: an error cell stays its error unless the normalized call never reads it (M35); a failing call
-    fails this cell only (M34, M36)."""
+def _transformed(fn: Function, cell: Any, value: Any = _READS) -> Any:
+    """One cell: an error cell stays its error unless the normalized call never reads it (``value``, M35); a
+    failing call fails this cell only (M34, M36)."""
     if isinstance(cell, CellError):
-        value = _without_cell(fn, name)
         return cell if value is _READS else value
     try:
         return fn.invoke([cell])
@@ -442,12 +438,15 @@ def _replaced(t: Table, plan: Callable[[str], Optional[tuple[Function, Any]]], a
     plans = [plan(n) for n in columns]
 
     def load() -> Table:
+        # M35: each transform's `each fn(_[c])` is normalized once, with the table's query, before any row is read
+        # (the call site in Desktop's AddColumns not traced; e_B_N4 measured the error case)
+        consts = [_READS if p is None else _without_cell(p[0], n) for p, n in zip(plans, columns)]
         out = []
         for r in t.rows:                             # transformed columns stay in place (M33)
             if isinstance(r, ErrorRow):              # ReplaceColumns is row-wise (``TV`` 1094-1123): over a row
                 out.append(keep_row(r, [*r, *[None] * len(appended)]))   # error nothing runs, the row stays one
                 continue
-            row = [c if p is None else _transformed(p[0], c, n) for p, c, n in zip(plans, r, columns)]
+            row = [c if p is None else _transformed(p[0], c, k) for p, c, k in zip(plans, r, consts)]
             out.append(row + [None] * len(appended))
         return Table(columns + appended, out, [ANY] * (len(columns) + len(appended)))
 

@@ -115,7 +115,8 @@ def test_mn17_the_complexity_limit():
 
 
 def test_mn18_a_let_variable_shadows_an_inlined_parameter():
-    assert n("let f = (x) => let x = 1 in x in each f([v])") == "(_) => let x = <1> in x"
+    assert n("let f = (x) => let x = 1 in x in each f([v])") == "(_) => <1>"   # `[x = 1][x]` folds (CMP 190-200)
+    assert n("let f = (x) => let x = 1 in x + 0 in each f([v])") == "(_) => let x = <1> in (x + <0>)"
 
 
 def test_mn18_let_is_not_inlined():
