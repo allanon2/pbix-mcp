@@ -182,6 +182,12 @@ def fold(node: ast.Node, ev: Any) -> ast.Node:
         return Const(None) if node.optional else node
     if isinstance(node, ast.If) and _is_const(node.condition) and isinstance(node.condition.value, bool):  # MN13
         return node.then if node.condition.value else node.otherwise
+    if isinstance(node, ast.Let) and isinstance(node.body, ast.Identifier) and not node.body.predefined \
+            and all(_is_const(b.value) for b in node.bindings) \
+            and len({b.name for b in node.bindings}) == len(node.bindings):                      # MN11, MN12
+        for b in node.bindings:                      # Desktop compiles `let .. in x`, x one of its variables, to
+            if b.name == node.body.name:             # `[..][x]` (CMP 190-200): a record of constants folds, then
+                return b.value                       # its field (#105e, e_B_N5_let)
     return node
 
 
@@ -488,9 +494,28 @@ class _Inliner:
             return self.function(node, env, None)
         names = _binds(node)
         if names:                                       # let variables and record fields are not inlined (MN18)
+            clash = _captured(names, env)
+            if clash:
+                return self.uncaptured(node, env, clash)
             inner = {**env, **{n: None for n in names}}
             return _map(node, lambda c: self.visit(c, inner))
         return _map(node, lambda c: self.visit(c, env))
+
+    def uncaptured(self, node: ast.Node, env: dict, clash: set) -> ast.Node:
+        """A let or record whose names would capture a name an inlined argument brings in. Desktop's expressions
+        reach a let's or record's members only through the record's own identifier (CMP 119-131, 185-215), so a bare
+        name never resolves to a member (CMP 703-714: arguments, then captured members): the argument keeps its
+        meaning (#105e, e_B_S2, e_B_N2). Here the clashing names are renamed; a record's members become a let's,
+        the record reading them, its field names kept."""
+        fresh = {n: f"{n}#{next(_fresh)}" for n in clash}
+        inner = {**env, **{n: ast.Identifier(fresh[n]) if n in fresh else None for n in _binds(node)}}
+        if isinstance(node, ast.Let):
+            return replace(node, bindings=[replace(b, name=fresh.get(b.name, b.name), value=self.visit(b.value, inner))
+                                           for b in node.bindings], body=self.visit(node.body, inner))
+        fresh = {f.name: fresh.get(f.name) or f"{f.name}#{next(_fresh)}" for f in node.fields}   # every member: a
+        inner = {**env, **{m: ast.Identifier(fresh[m]) for m in fresh}}        # field name never hides a let's
+        lets = [ast.Binding(fresh[f.name], self.visit(f.value, inner)) for f in node.fields]
+        return ast.Let(lets, replace(node, fields=[replace(f, value=ast.Identifier(fresh[f.name])) for f in node.fields]))
 
     def function(self, node: ast.Function, env: dict, args: Optional[list]) -> ast.Function:
         params = list(node.parameters)
@@ -528,6 +553,26 @@ class _Inliner:
         if fn is node.function and all(a is b for a, b in zip(args, node.arguments)):
             return node
         return replace(node, function=fn, arguments=args)
+
+
+def _identifiers(node: ast.Node, out: set) -> set:
+    if isinstance(node, ast.Identifier) and not node.predefined:
+        out.add(node.name)
+    for c in _children(node):
+        _identifiers(c, out)
+    return out
+
+
+def _captured(names: list, env: dict) -> set:
+    """The names a let or record declares that an inlined argument in scope reads (a simple expression, MN18), when
+    its names are distinct (a duplicate fails as written)."""
+    if len(set(names)) != len(names):
+        return set()
+    free: set = set()
+    for v in env.values():
+        if v is not None:
+            _identifiers(v, free)
+    return free & set(names)
 
 
 def inline(node: ast.Node, limit: int) -> ast.Node:
