@@ -24,7 +24,7 @@ def test_a_literal_past_28_places_is_a_number(token):
 def test_a_literal_past_28_places_in_the_shorthand_does_not_raise():
     from pbix_mcp.m.check import query_steps
     step = query_steps("let\n    x = 1." + "0" * 29 + "\nin\n    x", "en-US").steps[0]
-    assert step.formula is None and step.formula_unsupported
+    assert step.formula == "1"      # decimal.Parse gives 1.0000000000000000000000000000: not over 15 digits (N4)
 
 
 # --- D-S1 / D-N4: Precision.Decimal's add is .NET's decimal add (N10), measured --------------------------------------
@@ -138,3 +138,58 @@ def test_row_count():
 @pytest.mark.parametrize("culture, ignore_case, a, b, dotnet", ROWS)
 def test_compare_as_dotnet(culture, ignore_case, a, b, dotnet):
     assert cm.compare(a, b, culture, ignore_case) == dotnet
+
+
+# --- follow-ups: N4's decimal reader past 29 digits, N8's negation, N9's whole doubles, #datetimezone's offset -----------
+def _parse_rows():
+    path = os.path.join(os.path.dirname(__file__), "fixtures", "decimal_parse_net.tsv")
+    with open(path, encoding="utf-8") as f:
+        return [tuple(ln.rstrip("\n").split("\t")) for ln in f if not ln.startswith("#") and ln.strip()]
+
+
+PARSE_ROWS = _parse_rows()
+
+
+def test_decimal_parse_as_dotnet():
+    from pbix_mcp.m.values import net_decimal
+    assert len(PARSE_ROWS) == 326
+    bad = [(t, net, d) for t, net in PARSE_ROWS
+           for d in [net_decimal(t)] if ("FAIL" if d is None else format(d, "f")) != net]
+    assert bad == []
+
+
+def test_a_literal_past_96_bits_at_28_places_is_rounded_as_dotnet():
+    # measured: decimal.Parse("7922816251426433759354395033.55") carries to 29 digits one place higher
+    assert evaluate("Text.From(7922816251426433759354395033.55)") == "7922816251426433759354395034"
+
+
+def test_negating_a_decimal_kind_keeps_every_digit():
+    assert evaluate("Text.From(-79228162514264337593543950335)") == "-79228162514264337593543950335"
+    assert evaluate("Text.From(-(1.0000000000000000000000000001))") == "-1.0000000000000000000000000001"
+
+
+@pytest.mark.parametrize("expr, text", [
+    ("1.2345678901234567e28 + 0", "12345678901234600000000000000"), ("-1.2345678901234567e28 + 0",
+                                                                     "-12345678901234600000000000000"),
+    ("1.2345678901234565e20 + 0", "123456789012346000000"), ("1e19 + 0", "10000000000000000000"),
+    ("9.2233720368547758e18 + 0", "9223372036854780000"), ("1e29 + 0", "1E+29"), ("7.92281625142643e28 + 0",
+                                                                                 "79228162514264300000000000000"),
+    ("7.922816251426434e28 + 0", "7.9228162514264338E+28"),
+])
+def test_a_whole_double_past_15_digits_writes_its_decimal(expr, text):
+    # measured (decimal)double; 9.2233720368547758E+18 is 2^63, not within a long: (decimal)double too
+    assert evaluate(f"Text.From({expr})") == text
+
+
+@pytest.mark.parametrize("oh, om, minutes", [(1, -30, 30), (-1, 30, -30), (1.5, 0, 90), (14, 0, 840), (-14, 0, -840),
+                                              (0.01, 0, 0)])
+def test_datetimezone_offsets_as_desktop(oh, om, minutes):
+    v = evaluate(f"#datetimezone(2020,1,1,0,0,0,{oh},{om})")
+    assert v.utcoffset() == dt.timedelta(minutes=minutes)
+
+
+@pytest.mark.parametrize("oh, om", [(14, 1), (-14, -1), (15, 0), ("#nan", 0)])
+def test_datetimezone_offsets_past_14_hours_fail(oh, om):
+    with pytest.raises(MError) as e:
+        evaluate(f"#datetimezone(2020,1,1,0,0,0,{oh},{om})")
+    assert e.value.message.startswith("The DateTimeZone operation failed")
