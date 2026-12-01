@@ -286,7 +286,7 @@ class TestReviewFindings:
         with pytest.raises(UnmappedSource):
             ev('try File.Contents("x") otherwise 5')
         with pytest.raises(UnmappedSource):
-            ev('Table.AddColumn(#table({"p"}, {{"x"}}), "b", each File.Contents([p]))')
+            ev('Table.AddColumn(#table({"p"}, {{"x"}}), "b", each File.Contents([p]))').rows   # read: the step is lazy
 
     def test_renames_that_overlap_are_refused(self):
         T = '#table({"a", "b"}, {{1, 2}})'

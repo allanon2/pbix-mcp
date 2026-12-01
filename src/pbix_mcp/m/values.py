@@ -59,10 +59,13 @@ class ExtraValuesRow(ErrorRow):
 def project_row(row: Any, idx: list) -> list:
     """``row`` projected to the source columns ``idx`` (None: a missing column, null). Over an ``ExtraValuesRow``
     a projection that drops a column reads through a narrower selection, which never checks the extra values: a
-    plain row; one keeping every column (a reorder) still meets the check."""
-    if isinstance(row, ExtraValuesRow) and None not in idx:
-        values = [row.values[i] for i in idx]
-        return values if len(set(idx)) < len(row.values) else ExtraValuesRow(row.error, values)
+    plain row; one keeping every column (a reorder) still meets the check. A missing column (MissingField.UseNull)
+    is a null column added first, then selected with the rest (``TV`` 660-663): it narrows nothing below, so only the
+    source columns kept count (``AddColumnsQuery.SelectColumns``; review 2026-12-01, A-S3)."""
+    if isinstance(row, ExtraValuesRow):
+        values = [None if i is None else row.values[i] for i in idx]
+        kept = {i for i in idx if i is not None}
+        return values if len(kept) < len(row.values) else ExtraValuesRow(row.error, values)
     return keep_row(row, [None if i is None else row[i] for i in idx])
 
 
@@ -73,9 +76,10 @@ def row_error(row: Any) -> Optional["MError"]:
 
 def keep_row(row: Any, cells: list[Any]) -> list[Any]:
     """``cells``, a row derived from ``row`` (a projection, an added cell): an error row stays an error row; a row
-    whose read fails (``ReadErrorRow``) fails the step that reads it, as the step reads the enumerator's row."""
+    whose read fails (``ReadErrorRow``) stays one: the step's own enumeration fails at that row, when it is read,
+    not when the step is made (J7, ``INJ`` 64-68; review 2026-12-01, A-O2)."""
     if isinstance(row, ReadErrorRow):
-        raise row.error
+        return ReadErrorRow(row.error, len(cells))
     return ErrorRow(row.error, len(cells)) if isinstance(row, ErrorRow) else cells
 
 
