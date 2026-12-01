@@ -124,11 +124,8 @@ def plan(fn: Function, columns: list) -> Optional[Plan]:
     expr = expression_of(fn)
     body, param = None, "_"
     if expr is not None and len(expr.parameters) == 1:
-        try:
-            norm = normalize(expr, fn.closure[0])
-        except MError:
-            norm = None
-        if norm is not None and convertible(norm):
+        norm = normalize(expr, fn.closure[0])   # an error escaping the normalizer fails the group's rows: the
+        if convertible(norm):                    # rewriter catches only its own refusal (ARW 20-35, GQ 322)
             body, param = norm.body, norm.parameters[0].name
     if body is None:                             # no expression, or one that doesn't convert: f(_) (MR3)
         body = ast.Invoke(Const(fn), [ast.Identifier(param)])

@@ -2,7 +2,8 @@
 case worked out from the rule. ``show`` prints a constant as <value> and a constant function as <name> or <fn ...>."""
 import pytest
 
-from pbix_mcp.m import evaluate
+from pbix_mcp.m import ast, evaluate
+from pbix_mcp.m.values import MError
 from pbix_mcp.m.normalize import convertible, expression_of, normalize, show
 
 
@@ -161,7 +162,6 @@ def test_mr3_the_shapes_that_convert(text, ok):
 def test_mn14_list_sum_of_a_literal_list_expands():
     s = "<List.Sum>(_[v])"
     assert n("each List.Sum({List.Sum([v]), null, 2})") == f"(_) => (if ({s} = <None>) then <0> else {s} + <2>)"
-    assert n('each List.Sum({"a"}) + [v]') == "(_) => (<'a'> + _[v])"     # the failed call (MN7), then MN14
     assert n("each List.Sum({List.Sum([v]), List.Sum([w])})").startswith(
         f"(_) => if (({s} = <None>) and (<List.Sum>(_[w]) = <None>)) then <None> else (if")
     assert n("each List.Sum({})") == "(_) => <None>"
@@ -258,3 +258,32 @@ def test_mn9_an_if_is_typed_by_the_union_of_its_branches():
     assert n("each (if [v] = 1 then [v] > 3 else [v] > 2) and false") == "(_) => <False>"
     assert n("each (if [v] = 1 then null else [v] > 2) and false") == "(_) => <False>"
     assert n("each (if [v] = 1 then List.First([v]) else true) and false") != "(_) => <False>"
+
+
+def test_mn14_a_constant_list_is_read_and_never_expanded():
+    """Review 2026-12-01 (B-N3): TryAsListExpression's constant case reads a buffered list's items, then answers
+    false (CFV 636-644): List.Sum of a constant list stays an invocation; an error item's error leaves the normalizer
+    (nothing catches it). Code only."""
+    assert n('each List.Sum({"a"}) + [v]') == "(_) => (<List.Sum>(<{'a'}>) + _[v])"
+    with pytest.raises(MError) as e:
+        norm('let xs = {1, error "e"} in each List.Sum(xs) + [v]')
+    assert e.value.message == "e"
+    eleven = ", ".join(["1"] * 10) + ', error "e"'
+    assert n(f"let xs = {{{eleven}}} in each List.Sum(xs) + [v]").startswith("(_) => (<List.Sum>(")   # > 10: not read
+
+
+def test_mn13_list_contains_reads_every_constant_item_uncaught():
+    """Review 2026-12-01 (B-S4, B-N4): the List.Contains fold reads each item's value with no catch (CFV 262-273).
+    Code only; probe e_B-S4 pending."""
+    with pytest.raises(MError) as e:
+        norm('let bad = {error "e"} in each List.Contains(bad, [v])')
+    assert e.value.message == "e"
+
+
+def test_mn10_a_failed_access_keeps_its_question_mark():
+    """Review 2026-12-01 (B-S1): the fold tries a required access; its error leaves the node as written (CFV 324-338)."""
+    body = norm("each {1}{5}? = [v]").body
+    assert isinstance(body.left, ast.ItemAccess) and body.left.optional is True
+    body = norm("each {1}{5} = [v]").body
+    assert isinstance(body.left, ast.ItemAccess) and body.left.optional is False
+    assert n("each {1, 2}{1}? = [v]") == "(_) => (<2> = _[v])"

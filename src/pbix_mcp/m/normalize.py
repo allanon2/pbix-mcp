@@ -8,7 +8,9 @@ folding, inlining and nested-function collapsing (MN3), stopping early when a ro
 expression has grown by more than 500 nodes. ``convertible`` is the shape test the rewriter runs after it (MR3).
 
 Known differences: the folding rules that rewrite a comparison or a logical against a constant keeping the other side
-(MN9's identity cases, MN13), and List.Sum/List.Product of a literal list (MN14), aren't ported: see the audit.
+(MN9's identity cases, MN13), and List.Product of a literal list (MN14), aren't ported: see the audit. An error the
+normalizer meets reading a constant list's items (MN13's List.Contains, MN14's constant list) is not caught: it leaves
+``normalize`` as an MError, as Desktop's escapes its normalizer.
 """
 from __future__ import annotations
 
@@ -161,7 +163,10 @@ def fold(node: ast.Node, ev: Any) -> ast.Node:
     if isinstance(node, ast.Invoke):
         return _fold_invoke(node, ev)
     if isinstance(node, ast.ItemAccess) and _is_const(node.target) and _is_const(node.index):    # MN10
-        return _try_const(ev, replace(node, optional=False))
+        try:                                         # a required access; an error leaves the node as written, its
+            return Const(_evaluate(ev, replace(node, optional=False)))      # `?` kept (CFV 324-338)
+        except MError:
+            return node
     if isinstance(node, ast.ListExpr) and all(_is_const(x) for x in node.items):                  # MN11
         return Const([x.value for x in node.items])
     if isinstance(node, ast.RecordExpr) and all(_is_const(f.value) for f in node.fields) \
@@ -423,13 +428,15 @@ def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
 
 
 def _as_list_expression(node: ast.Node, most: int) -> Optional[list]:
-    """A list literal, or a constant list, of at most ``most`` members (MN14)."""
+    """A list literal of at most ``most`` members (MN14). A constant list never is: Desktop reads its items and
+    declines (review 2026-12-01)."""
     if isinstance(node, ast.ListExpr) and not any(isinstance(x, ast.Range) for x in node.items):
         return list(node.items) if len(node.items) <= most else None
-    if isinstance(node, Const) and isinstance(node.value, list) and len(node.value) <= most:
+    if isinstance(node, Const) and type(node.value) is list and len(node.value) <= most:
         from .values import force
-        return [Const(force(x)) for x in node.value]
-    return None
+        for x in node.value:                         # a buffered constant list: every item read (an error item's
+            force(x)                                 # error is not caught), then not expanded (CFV 636-644: the
+    return None                                      # constant case never answers true)
 
 
 def _expand_sum(members: list) -> ast.Node:

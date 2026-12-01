@@ -39,6 +39,10 @@ def test_j31_a_let_generator_is_added_above():
 def test_sort_key_kinds_after_the_normalizer():
     cols = ["v"]
     assert _key_kind(evaluate("each [v]"), cols) == "column"
+    assert _key_kind(evaluate("each if true then [v] else [w]"), cols) == "column"              # B-N7: MN13 first
+    inner = evaluate('Table.AddColumn(#table({"v"}, {{1}}), "f", each (x) => [v]){0}[f]')     # an outer each's [v]
+    assert _key_kind(inner, cols) == "constant"                                                # B-N7
+    assert _key_kind(evaluate("(x) => x[v]"), cols) == "column"
     assert _key_kind(evaluate("each let a = [v] in a"), cols) == "untranslatable"               # MN18
     assert _key_kind(evaluate("each [v] + List.Sum({1, 2})"), cols) == "computed"
     assert _key_kind(evaluate("each {[v]}{0}"), cols) == "untranslatable"                       # MN11
