@@ -35,7 +35,8 @@ from typing import Any, Callable, Optional
 from . import ast
 from .tables import _need_table, row_record
 from .tables import _raiser
-from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, Thunk, force, keep_row, kind_of
+from .values import (ANY, CellError, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, Thunk, force,
+                     keep_row, kind_of)
 
 ASCENDING, DESCENDING = 0, 1                      # Order.Type
 BUFFER_EAGER, BUFFER_DELAYED = 1, 2               # BufferMode.Type
@@ -592,7 +593,12 @@ def _buffer(table: Any, options: Any = None) -> Table:
             mode = int(value)
 
     def read() -> Table:
-        return carry_keys(Table(list(t.columns), [keep_row(r, list(r)) for r in t.rows], list(t.types)), t)
+        rows = []
+        for r in t.rows:                           # buffering reads every row: one whose read fails fails it (J7)
+            if isinstance(r, ReadErrorRow):
+                raise r.error
+            rows.append(keep_row(r, list(r)))
+        return carry_keys(Table(list(t.columns), rows, list(t.types)), t)
     if mode == BUFFER_EAGER:
         return read()
     return carry_keys(LazyTable(read), t)

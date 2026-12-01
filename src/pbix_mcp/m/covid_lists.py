@@ -15,7 +15,8 @@ from typing import Any, Callable, Optional
 
 from .tables import MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL
 from .table_ops import _NO_TYPE, _aggregations
-from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, force
+from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force,
+                     keep_row, project_row)
 
 NULL_TYPE = MType("null", True)
 
@@ -432,6 +433,9 @@ def _transform_columns(table: Any, operations: Any, default: Any = None, missing
     def load() -> Table:
         out = []
         for r in t.rows:                             # transformed columns stay in place (M33)
+            if isinstance(r, ErrorRow):              # ReplaceColumns is row-wise (``TV`` 1094-1123): over a row
+                out.append(keep_row(r, [*r, *[None] * len(appended)]))   # error nothing runs, the row stays one
+                continue
             row = [c if p is None else _transformed(p[0], c, n) for p, c, n in zip(plans, r, columns)]
             out.append(row + [None] * len(appended))
         return Table(columns + appended, out, [ANY] * (len(columns) + len(appended)))
@@ -525,7 +529,9 @@ def _transform_column_names(table: Any, generator: Any, options: Any = None) -> 
     columns = [final[i] for i in range(len(t.columns))]
     if columns == list(t.columns):
         return t                                     # the same table (M47)
-    return Table(columns, [list(r) for r in t.rows], list(t.types))   # one rename at once: swaps allowed (M47)
+    every = list(range(len(columns)))                # one rename at once: swaps allowed (M47); read lazily, each
+    return LazyTable(lambda: Table(columns, [project_row(r, every) for r in t.rows], [ANY] * len(columns)),
+                     lambda: list(columns), lambda: list(t.types))      # as it is (``TV`` 785-819; B-S3, A-N5)
 
 
 def _fn(name: str, call: Callable[..., Any], lo: int, hi: int) -> Function:

@@ -293,6 +293,8 @@ class _Evaluator:
             match = None
             for row in target.rows:                                    # SelectRows(key).Take(2): no further
                 if all(_equal(force(row[i]), v) for i, v in keys):
+                    if match is None and isinstance(row, ErrorRow):   # the first match's value is read before
+                        raise row.error                    # a second is looked for (``TV`` 613-627; D-N3)
                     if match is not None:
                         raise MError("Expression.Error", "The key matched more than one row in the table.", where)
                     match = row

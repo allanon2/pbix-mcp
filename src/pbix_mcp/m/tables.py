@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, MError, MType, Record, Table, Thunk, force,
-                     keep_row, kind_of, project_row)
+from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, LazyTable, MError, MType, Record, Table,
+                     Thunk, force, keep_row, kind_of, project_row)
 
 MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL = 0, 1, 2      # MissingField.Type (Microsoft's reference)
 FROM_START, FROM_END = 0, 1                                     # RelativePosition.Type
@@ -26,6 +26,14 @@ def _keys(out: Table, src: Table, mapping: Any = None) -> Table:
 def _derived(out: Table, src: Table, rebuild: Any, colmap: list) -> Table:
     from .table_ops import derived                # Unordered() passes through these row-wise steps (audit J14)
     return derived(out, src, rebuild, colmap)
+
+
+def _lazy(columns: list[str], rows: Any, types: Any) -> Table:
+    """A row-wise step's result as Power Query's query is: its columns known at once, its rows (``rows()``) and
+    types (``types()``) read when asked, so a row that fails fails where it is read, not when the step is made
+    (ProjectColumnsQuery, AddColumnsQuery, ``TV`` 785-819; review 2026-12-01, A-O2, B-S3). Reading the rows never
+    reads the types (B-N6): the loaded table's are placeholders, ``types`` answers."""
+    return LazyTable(lambda: Table(list(columns), rows(), [ANY] * len(columns)), lambda: list(columns), types)
 
 
 def _error(message: str, reason: str = "Expression.Error") -> MError:
@@ -108,7 +116,8 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     if len(set(columns)) != len(columns):
         dup = next(c for c in columns if columns.count(c) > 1)
         raise _error(f"The field '{dup}' already exists in the record.")
-    return _derived(_keys(Table(columns, [keep_row(r, list(r)) for r in t.rows], list(t.types)), t), t,
+    every = list(range(len(columns)))             # a rename keeps each row as it is, an ExtraValuesRow too (A-N5)
+    return _derived(_keys(_lazy(columns, lambda: [project_row(r, every) for r in t.rows], lambda: list(t.types)), t), t,
                     lambda u: _rename_columns(u, renames, missing), list(range(len(columns))))
 
 
@@ -133,8 +142,8 @@ def _remove_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     if below is not None:
         return below
     colmap = [keep.index(i) if i in keep else None for i in range(len(t.columns))]
-    return _derived(_keys(Table([t.columns[i] for i in keep], [project_row(r, keep) for r in t.rows],
-                                [t.types[i] for i in keep]), t, colmap), t,
+    return _derived(_keys(_lazy([t.columns[i] for i in keep], lambda: [project_row(r, keep) for r in t.rows],
+                                lambda: [t.types[i] for i in keep]), t, colmap), t,
                     lambda u: _remove_columns(u, columns, missing), colmap)
 
 
@@ -157,9 +166,9 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
     below = _select_below_added(t, names, columns, missing)
     if below is not None:
         return below
-    rows = [project_row(r, idx) for r in t.rows]
     colmap = [idx.index(i) if i in idx else None for i in range(len(t.columns))]
-    return _derived(_keys(Table(names, rows, [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
+    return _derived(_keys(_lazy(names, lambda: [project_row(r, idx) for r in t.rows],
+                                lambda: [ANY if i is None else t.types[i] for i in idx]), t, colmap), t,
                     lambda u: _select_columns(u, columns, missing), colmap)
 
 
@@ -227,15 +236,17 @@ def _add_column(table: Any, name: Any, generator: Any, column_type: Any = None) 
     moved = below(name, generator, column_type) if below is not None else None
     if moved is not None:
         return moved
-    rows = []
-    for r in t.rows:
-        cell: Any
-        try:
-            cell = generator.invoke([row_record(t, r)])
-        except MError as e:
-            cell = CellError(e)
-        rows.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
-    out = _derived(_keys(Table([*t.columns, name], rows, [*t.types, column_type or ANY]), t), t,
+    def rows() -> list:
+        out = []
+        for r in t.rows:
+            cell: Any
+            try:
+                cell = generator.invoke([row_record(t, r)])
+            except MError as e:
+                cell = CellError(e)
+            out.append(keep_row(r, [*r, cell]))     # over an error row the generator never runs: the row stays one
+        return out
+    out = _derived(_keys(_lazy([*t.columns, name], rows, lambda: [*t.types, column_type or ANY]), t), t,
                    lambda u: _add_column(u, name, generator, column_type), list(range(len(t.columns))))
     out.added_column = (t, name, generator, column_type)   # for a selection pushed below it (#105d)
     return out
@@ -280,7 +291,8 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
             counter += 1
             candidate = f"{name}_{counter}"
         names.append(candidate)
-    return _keys(Table(names, [list(r) for r in t.rows[1:]], [ANY] * len(names)), t)
+    every = list(range(len(names)))              # Skip(1) of the source's rows: a row error stays one (A-S4)
+    return _keys(Table(names, [project_row(r, every) for r in t.rows[1:]], [ANY] * len(names)), t)
 
 
 _SCALARS = ("number", "text", "logical", "date", "datetime", "datetimezone", "time", "duration")

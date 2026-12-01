@@ -99,7 +99,10 @@ def _row(rows: list[list[Any]], i: int) -> list[Any]:
 
 
 def _keyer(rows: list[list[Any]], cols: list[int]) -> Callable[[int], list[Any]]:
-    return lambda i: [force(c) for c in (_row(rows, i)[j] for j in cols)]
+    def key(i: int) -> list[Any]:
+        row = _row(rows, i)                       # the row is read even with no key columns (review 2026-12-01, A-N8)
+        return [force(row[j]) for j in cols]
+    return key
 
 
 class _Group:
@@ -286,18 +289,18 @@ def _index_join(nl: int, nr: int, lkey: Callable, rkey: Callable, kind: int, ind
     order, those keys' rows pairwise-hash joined with the other side's rows whose key is one of them (the other
     side re-read per batch)."""
     groups = _Groups()
-    keys: list[list[Any]] = []
-    for i in range(nl if index_left else nr):
+    keys: list[tuple[list[Any], _Group]] = []     # each group kept, not found again: a NaN key never finds itself
+    for i in range(nl if index_left else nr):     # (its own group, matching nothing; review 2026-12-01, A-S1)
         key = (lkey if index_left else rkey)(i)
         g = groups.find(key, True)
         assert g is not None
         if not g.left:
-            keys.append(key)
+            keys.append((key, g))
         g.left.append(i)
     out: Pairs = []
     for start in range(0, len(keys), _INDEX_BATCH):
-        batch = keys[start:start + _INDEX_BATCH]
-        buffered = [i for k in batch for i in groups.find(k, False).left]     # type: ignore[union-attr]
+        batch = [k for k, _ in keys[start:start + _INDEX_BATCH]]
+        buffered = [i for _, g in keys[start:start + _INDEX_BATCH] for i in g.left]
         other_key = rkey if index_left else lkey
         others = [i for i in range(nr if index_left else nl)
                   if any(all(_equal(a, b) for a, b in zip(other_key(i), k)) for k in batch)]
@@ -775,7 +778,6 @@ def _generic_expand(t: Table, at: int, fields: list[str], names: list[str]) -> T
     """J16-J19: per row, in order: null is one row of nulls; a list, one row per item; anything else is read as a
     table, one row per nested row; empty is one row of nulls. A cell that is an error or not a table fails the
     whole read there (J16, J19). Then each item's fields (E1-E7)."""
-    column_type = t.types[at] if at < len(t.types) else ANY
     columns = [*t.columns[:at], *names, *t.columns[at + 1:]]
 
     def read() -> Table:
@@ -796,6 +798,7 @@ def _generic_expand(t: Table, at: int, fields: list[str], names: list[str]) -> T
         return Table(list(columns), rows, [])
 
     def types() -> list[MType]:                    # J18: the row type made nullable, then E6
+        column_type = t.types[at] if at < len(t.types) else ANY     # read with the types only (A-N4)
         known = dict(column_type.fields or ()) if column_type.kind == "table" else {}
         new = [known[f].with_nullable() if f in known else ANY for f in fields]
         return [*t.types[:at], *new, *t.types[at + 1:]]
