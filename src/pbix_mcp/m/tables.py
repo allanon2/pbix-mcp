@@ -203,6 +203,13 @@ def _select_below_added(t: Table, names: list, columns: Any, missing: Any) -> Op
     """AddColumnsQuery.SelectColumns (#105d, row_load_selected): when the added column's expression is known, the
     selection reaches the input as the columns kept plus those the kept added column reads, and the column is
     added again over that narrower input; a Table.FromList below never meets its extra values then."""
+    replaced = getattr(t, "transformed", None)       # Table.TransformColumns: ReplaceColumns is AddColumns whose
+    if replaced is not None:                         # columns read their own input column only (#105e)
+        inner, again = replaced
+        needed = [c for c in inner.columns if c in names]
+        if len(needed) == len(inner.columns):
+            return None
+        return _select_columns(again(_select_columns(inner, needed)), columns, missing)
     added = getattr(t, "added_column", None)
     if added is None:
         return None

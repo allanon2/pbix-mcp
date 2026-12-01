@@ -423,12 +423,23 @@ def _transform_columns(table: Any, operations: Any, default: Any = None, missing
         elif mode == MISSING_USE_NULL:
             appended.append(name)                    # all null, never transformed (M32)
 
-    def plan(i: int) -> Optional[tuple[Function, Any]]:
-        if i in by_column:
-            return by_column[i]
-        return None if default is None else (default, _NO_TYPE)
+    by_name = {columns[i]: plan for i, plan in by_column.items()}
 
-    plans = [plan(i) for i in range(len(columns))]
+    def plan(name: str) -> Optional[tuple[Function, Any]]:
+        if name in by_name:
+            return by_name[name]
+        return None if default is None else (default, _NO_TYPE)
+    return _replaced(t, plan, appended)
+
+
+def _replaced(t: Table, plan: Callable[[str], Optional[tuple[Function, Any]]], appended: list[str]) -> Table:
+    """ReplaceColumns (``TV`` 1094-1145): AddColumns of the transformed columns, each ``each f(_[column])`` (the
+    TransformColumnFunctionValue's expression: it reads its own column only, whatever ``f`` is), then a projection
+    putting them in place, then the missing columns as nulls. A selection over it is AddColumnsQuery.SelectColumns:
+    the input narrowed to the input columns it keeps, the transforms made again over that (``transformed``; Desktop
+    measured 2026-12-01, #105e ``e_x1_tc_extra_selected``)."""
+    columns = list(t.columns)
+    plans = [plan(n) for n in columns]
 
     def load() -> Table:
         out = []
@@ -445,7 +456,9 @@ def _transform_columns(table: Any, operations: Any, default: Any = None, missing
         return kept + [NULL_TYPE] * len(appended)
 
     names = columns + appended
-    return LazyTable(load, lambda: list(names), types)
+    out = LazyTable(load, lambda: list(names), types)
+    out.transformed = (t, lambda base: _replaced(base, plan, appended))   # type: ignore[attr-defined]
+    return out
 
 
 # --- Table.TransformColumnNames --------------------------------------------------------------------------------------
