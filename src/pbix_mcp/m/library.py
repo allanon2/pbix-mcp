@@ -523,6 +523,8 @@ def _binary_decompress(data: Any, compression: Any) -> Any:
     if data is None:
         return None
     _need(data, "binary", "Binary.Decompress")
+    from .values import binary_bytes
+    data = binary_bytes(data)
     try:
         if type(compression) is int and compression == 1:   # Deflate: raw, as Desktop's "Enter data" stores rows
             return zlib.decompress(data, -zlib.MAX_WBITS)
@@ -546,6 +548,9 @@ def _no_constant(name: str) -> Any:
 
 
 def _json_document(source: Any, encoding: Any = None) -> Any:
+    from .values import LazyBinary, binary_bytes
+    if isinstance(source, LazyBinary):
+        source = binary_bytes(source)
     if isinstance(source, bytes):
         if encoding not in (None, 65001):
             raise _error(f"The text encoding {encoding!r} isn't supported.")
@@ -798,12 +803,13 @@ LIBRARY: dict[str, Any] = {
 }
 
 # Tier 1 above; tier 2, the table functions a query's steps use; tier 3, local files; tier 5, Python scripts
-# (pivot-studio ADR-0020; 4 is the web, not built).
+# (pivot-studio ADR-0020); tier 4, the web (Web.Contents, ADR-0013 amendment 4).
 from .dates import DATES  # noqa: E402  (tier 1 too: dates, durations, List.Dates, Text.From, Text.PadStart)
 from .lists import LISTS  # noqa: E402  (tier 1 too: List.Sum, List.Numbers, Text.ToBinary)
 from .python import PYTHON  # noqa: E402
 from .sources import SOURCES  # noqa: E402  (they import this module's conversions lazily)
 from .tables import TABLES  # noqa: E402
+from .web import WEB  # noqa: E402
 from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buffer, index, count, expand)
 
 TABLES = {**TABLES, **TABLE_OPS}
@@ -814,8 +820,9 @@ LIBRARY.update(LISTS)
 LIBRARY.update(COVID_LISTS)
 from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.Combine … Comparer.*)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
-                         **{k: 5 for k in PYTHON}}
+                         **{k: 4 for k in WEB}, **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)
 LIBRARY.update(SOURCES)
+LIBRARY.update(WEB)
 LIBRARY.update(PYTHON)
 LIBRARY_NAMES = frozenset(LIBRARY)

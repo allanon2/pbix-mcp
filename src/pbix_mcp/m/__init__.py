@@ -11,9 +11,9 @@ from .check import MSyntaxError, compile_document, parse_document, parse_express
 from .evaluate import evaluate, force_table
 from .library import LIBRARY_NAMES, TIERS
 from .python import ScriptNotRun, script_key
-from .sources import UnmappedSource
+from .sources import SourceUnsupported, UnmappedSource
 from .values import CellError, Function, MError, MType, Record, Table
 
 __all__ = ["CellError", "Function", "LIBRARY_NAMES", "MError", "MSyntaxError", "MType", "Node", "Record", "Section",
-           "ScriptNotRun", "TIERS", "Table", "UnmappedSource", "compile_document", "evaluate", "force_table", "free_names", "parse_document",
+           "ScriptNotRun", "TIERS", "Table", "UnmappedSource", "SourceUnsupported", "compile_document", "evaluate", "force_table", "free_names", "parse_document",
            "parse_expression", "referenced_document", "script_key", "walk"]

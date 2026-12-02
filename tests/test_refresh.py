@@ -104,7 +104,7 @@ def test_a_column_the_query_no_longer_makes_fails_the_refresh(model):
 
 
 def test_names_outside_the_evaluator_fail_the_refresh(model):
-    server.pbix_set_partition_m(model, "Sales", 'Csv.Document(Web.Contents("https://example.com/x.csv"))')
+    server.pbix_set_partition_m(model, "Sales", 'Web.Page(Web.Contents("https://example.com/x.html"))')
     with pytest.raises(RefreshError, match="wasn't recognized"):
         refresh_tables(model, ["Sales"])
 

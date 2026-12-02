@@ -70,9 +70,9 @@ def test_an_error_step_and_an_error_cell(model):
 
 
 def test_functions_not_implemented_yet_are_named(model):
-    p = preview_step(model, 'let S = Other, T = Web.Contents(S), U = Web.Page(T) in U', "U")
-    assert (p.kind, p.names) == ("unsupported", ["Web.Contents", "Web.Page"])
-    assert preview_step(model, 'let S = Other, T = Web.Contents(S) in T', "S").kind == "table"
+    p = preview_step(model, 'let S = Other, T = Xml.Tables(S), U = Web.Page(T) in U', "U")
+    assert (p.kind, p.names) == ("unsupported", ["Xml.Tables", "Web.Page"])
+    assert preview_step(model, 'let S = Other, T = Xml.Tables(S) in T', "S").kind == "table"
 
 
 def test_no_such_step(model):

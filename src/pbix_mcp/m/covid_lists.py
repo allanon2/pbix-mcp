@@ -317,6 +317,7 @@ DECLARED_RETURNS: dict[str, MType] = {
     "#time": MType("time"), "#duration": MType("duration"), "#table": ANY,
     "Binary.Decompress": MType("binary", True), "Binary.FromText": MType("binary", True),
     "Csv.Document": _TABLE, "Excel.Workbook": _TABLE, "File.Contents": MType("binary"), "Json.Document": ANY,
+    "Web.Contents": MType("binary"),
     "Parquet.Document": ANY,
     "Date.Year": _INT32, "Date.Month": _INT32, "Date.Day": _INT32, "Date.QuarterOfYear": _INT32,
     "Date.WeekOfYear": _INT32, "Date.DayOfWeek": MType("number", True, facet="Day.Type"),

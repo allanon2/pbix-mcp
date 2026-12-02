@@ -98,7 +98,7 @@ class TestLanguage:
 
     def test_unknown_names_are_errors_and_resolve_finds_queries(self):
         with pytest.raises(MError, match="wasn't recognized"):
-            evaluate("Web.Contents")
+            evaluate("Web.Page")
         assert evaluate("Other + 1", resolve=lambda name: {"Other": 41}[name]) == 42
 
     def test_section_documents(self):

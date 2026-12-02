@@ -357,6 +357,50 @@ def number_literal(token: str) -> Any:
     return x
 
 
+class LazyBinary:
+    """A binary read when it is first opened (Web.Contents: the request runs where a reader opens it, so its error is
+    the reader's, as Power Query's lazy binary). A read that succeeds is kept; one that fails runs again next time
+    (Power Query re-requests, and caches only a success). Equality and order are its bytes'."""
+
+    __slots__ = ("_load", "_data")
+
+    def __init__(self, load: Callable[[], bytes]):
+        self._load: Optional[Callable[[], bytes]] = load
+        self._data: Optional[bytes] = None
+
+    def read(self) -> bytes:
+        if self._data is None:
+            data = self._load()            # an error propagates, and the next read tries again
+            self._data, self._load = data, None
+        return self._data
+
+    def __eq__(self, other: Any) -> bool:
+        return isinstance(other, (bytes, LazyBinary)) and self.read() == binary_bytes(other)
+
+    def __hash__(self) -> int:
+        return hash(self.read())
+
+    def __lt__(self, other: Any) -> bool:
+        return self.read() < binary_bytes(other)
+
+    def __gt__(self, other: Any) -> bool:
+        return self.read() > binary_bytes(other)
+
+    def __le__(self, other: Any) -> bool:
+        return self.read() <= binary_bytes(other)
+
+    def __ge__(self, other: Any) -> bool:
+        return self.read() >= binary_bytes(other)
+
+    def __len__(self) -> int:
+        return len(self.read())
+
+
+def binary_bytes(value: Any) -> bytes:
+    """A binary value's bytes: a lazy one is read here."""
+    return value.read() if isinstance(value, LazyBinary) else value
+
+
 def kind_of(value: Any) -> str:
     """The primitive type name of a value. A failed item or cell raises its error (reading it is what fails)."""
     if isinstance(value, CellError):
@@ -369,7 +413,7 @@ def kind_of(value: Any) -> str:
         return "number"
     if isinstance(value, str):
         return "text"
-    if isinstance(value, bytes):
+    if isinstance(value, (bytes, LazyBinary)):
         return "binary"
     if isinstance(value, dt.datetime):
         return "datetimezone" if value.tzinfo else "datetime"

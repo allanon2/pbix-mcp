@@ -32,7 +32,8 @@ from decimal import Decimal
 from functools import partial
 from typing import Any, Callable, Optional
 
-from .values import ANY, CellError, Function, LazyTable, MError, MType, Record, Table, force, kind_of
+from .values import (ANY, CellError, Function, LazyBinary, LazyTable, MError, MType, Record, Table, binary_bytes,
+                     force, kind_of)
 
 # Enumerations, from Microsoft's reference pages.
 QUOTE_NONE, QUOTE_CSV = 0, 1
@@ -49,6 +50,17 @@ class UnmappedSource(Exception):
         super().__init__(f"No local file is mapped for '{path}'.")
         self.path = path
         self.reason, self.message = "DataSource.NotFound", str(self)
+
+
+class SourceUnsupported(Exception):
+    """A source a refresh here can't read as Power Query would (a web source that needs sign-in, an option that needs
+    stored credentials or sends content; ADR-0013): the table keeps its saved data and is reported unsupported. Not an
+    MError, as Power Query's credential errors aren't: no ``try`` absorbs it."""
+
+    def __init__(self, path: str, message: str):
+        super().__init__(message)
+        self.path, self.message = path, message
+        self.reason = "DataSource.Error"
 
 
 def _error(message: str, reason: str = "Expression.Error") -> MError:
@@ -180,8 +192,9 @@ def _csv_columns(columns: Any, rows: list[list[str]]) -> list[str]:
 def _decode(source: Any, encoding: Any) -> str:
     if isinstance(source, str):
         return source
-    if not isinstance(source, bytes):
+    if not isinstance(source, (bytes, LazyBinary)):
         raise _error(f"Csv.Document needs text or binary, not {kind_of(source)}.")
+    source = binary_bytes(source)
     if type(encoding) is not int or encoding not in ENCODINGS:
         raise _error(f"The text encoding {encoding!r} isn't supported yet.")
     name = ENCODINGS[encoding]
@@ -231,8 +244,9 @@ def _excel_workbook(workbook: Any, use_headers: Any = None, delay_types: Any = N
         raise _error("Excel.Workbook: useHeaders and InferSheetDimensions must be logicals.")
     if delay_types is not True:
         raise _error("Excel.Workbook: column types without delayTypes aren't supported yet (Desktop writes true).")
-    if not isinstance(workbook, bytes):
+    if not isinstance(workbook, (bytes, LazyBinary)):
         raise _error(f"Excel.Workbook needs binary, not {kind_of(workbook)}.")
+    workbook = binary_bytes(workbook)
     digest = hashlib.sha256(workbook).hexdigest()
     sheets, tables, names = _malformed_is_an_error(lambda: _workbook_parts(workbook))
     if names and any(tables.values()):
@@ -513,8 +527,9 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
     one is refused here)."""
     if options is not None:
         raise _error("Parquet.Document: options aren't supported yet.")
-    if not isinstance(source, bytes):
+    if not isinstance(source, (bytes, LazyBinary)):
         raise _error(f"Parquet.Document needs binary, not {kind_of(source)}.")
+    source = binary_bytes(source)
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq

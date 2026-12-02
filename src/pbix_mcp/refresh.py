@@ -43,6 +43,7 @@ from pbix_mcp.m import (
     MSyntaxError,
     ScriptNotRun,
     Table,
+    SourceUnsupported,
     UnmappedSource,
     compile_document,
     evaluate,
@@ -68,7 +69,8 @@ class RefreshResult:
     tables: dict[str, int] = field(default_factory=dict)          # refreshed table -> rows
     calculated_columns: list[str] = field(default_factory=list)    # tables whose calculated columns were recomputed
     calculated_tables: list[str] = field(default_factory=list)     # recomputed, in order
-    unmapped: dict[str, str] = field(default_factory=dict)         # table -> a file the mapping doesn't cover
+    unmapped: dict[str, str] = field(default_factory=dict)         # table -> a file or URL the mapping doesn't cover
+    unsupported: dict[str, SourceUnsupported] = field(default_factory=dict)  # table -> a source it can't read here
     not_run: dict[str, ScriptNotRun] = field(default_factory=dict)  # table -> a Python step the runner didn't run
 
 
@@ -79,7 +81,8 @@ class StepPreview:
     ``kind``: "table" (``columns`` and the first ``rows``, ``more`` when the table has more), "value" (a value that
     isn't a table, in ``value``), "error" (the step's value is an error: ``reason`` and ``message``), "unsupported"
     (it uses library functions this evaluator doesn't implement, by name in ``names``, through the queries it reads
-    too), "unmapped" (it reads a file the caller doesn't map: ``path``), or "notRun" (a Python step not approved to
+    too), "unsupportedSource" (a source a refresh here can't read, such as a web source that needs sign-in: ``path``
+    and ``message``), "unmapped" (it reads a file or URL the caller doesn't map: ``path``), or "notRun" (a Python step not approved to
     run: ``message``).
     A table's cells are values, or ``CellError`` for a cell whose value is an error."""
     kind: str
@@ -138,7 +141,7 @@ def _unimplemented(tree: Any, meta: "_Metadata") -> list[str]:
 
 
 def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: int = 1000,
-                 files: Optional[Callable[[str], bytes]] = None,
+                 files: Optional[Callable[[str], bytes]] = None, web: Any = None,
                  python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> StepPreview:
     """``text`` (a query's M) evaluated to ``step``, one of its top-level ``let``'s variables (None: the whole query),
     over the model's other queries, its source culture, ``files`` and ``python`` as a refresh evaluates them. The
@@ -157,7 +160,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             if not texts:
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
             cache[name] = _append([evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture,
-                                            files=files, python=python, count_runes=meta.count_runes)
+                                            files=files, web=web, python=python, count_runes=meta.count_runes)
                                    for t in texts], name)
         return cache[name]
 
@@ -170,7 +173,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         missing = _unimplemented(tree, meta)
         if missing:
             return StepPreview("unsupported", names=missing)
-        value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, python=python,
+        value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
                          count_runes=meta.count_runes)
         if isinstance(value, Table):              # enumerating a lazy step raises its row error here (R10-O1)
             rows = value.rows
@@ -178,6 +181,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
                                more=len(rows) > limit)
     except UnmappedSource as e:
         return StepPreview("unmapped", path=e.path)
+    except SourceUnsupported as e:
+        return StepPreview("unsupportedSource", path=e.path, message=e.message)
     except ScriptNotRun as e:
         return StepPreview("notRun", message=str(e))
     except MError as e:
@@ -194,7 +199,7 @@ def datamodel_fingerprint(info: dict) -> str:
 
 
 def refresh_tables(alias: str, names: Sequence[str], *,
-                   files: Optional[Callable[[str], bytes]] = None,
+                   files: Optional[Callable[[str], bytes]] = None, web: Any = None,
                    python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> RefreshResult:
     """Refresh ``names`` (tables whose partitions are M) of the model open as ``alias``. ``files`` reads the files
     the M names (the caller's path mapping, raising UnmappedSource for one it doesn't map): a table whose M needs an
@@ -202,7 +207,7 @@ def refresh_tables(alias: str, names: Sequence[str], *,
     Python.Execute steps (pbix_mcp.m.python): a table whose step it doesn't run (ScriptNotRun) keeps its saved data
     and is listed in ``not_run``."""
     try:
-        return _refresh(alias, list(names), files, python)
+        return _refresh(alias, list(names), files, python, web)
     except RefreshError:
         raise
     except Exception as e:  # noqa: BLE001 - whatever failed, the model is untouched; say so as a refresh error
@@ -210,7 +215,8 @@ def refresh_tables(alias: str, names: Sequence[str], *,
 
 
 def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes]],
-             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> RefreshResult:
+             python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
+             web: Any = None) -> RefreshResult:
     from pbix_mcp import server
 
     info = server._ensure_open(alias)
@@ -231,7 +237,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
             read = compile_document if own else referenced_document
             cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
-                                                 python=python, count_runes=meta.count_runes) for t in texts], name)
+                                                 web=web, python=python, count_runes=meta.count_runes) for t in texts], name)
         return cache[name, own]
 
     for name in names:
@@ -249,6 +255,9 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
         except UnmappedSource as e:
             result.unmapped[name] = e.path
             continue
+        except SourceUnsupported as e:
+            result.unsupported[name] = e
+            continue
         except ScriptNotRun as e:
             result.not_run[name] = e
             continue
@@ -258,7 +267,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
         work[name] = {"columns": [n for n, _, _ in data], "rows": rows}
         result.tables[name] = len(rows)
 
-    names = [n for n in names if n not in result.unmapped and n not in result.not_run]
+    names = [n for n in names if n not in result.unmapped and n not in result.not_run and n not in result.unsupported]
     _recalculate(server, alias, info, ctx, meta, work, names, [], result, fingerprint)
     return result
 
