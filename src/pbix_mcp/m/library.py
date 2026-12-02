@@ -141,16 +141,6 @@ def _time_marks(text: str, culture: str) -> bool:
     return any(mark and mark.lower() in low for mark in (c.time_sep, c.am, c.pm))
 
 
-def datetime_from_text(text: str, culture: str) -> dt.datetime | None:
-    """ISO 8601 forms, else the culture's: en-US month/day/year, en-AU day/month/year, with "/", "-" or "." between,
-    month and day names, two-digit years (1950-2049), a 12- or 24-hour time with fractional seconds; a missing day
-    is the 1st, a missing year this year and a time alone is today's (#104's and #189's probes). Empty text is
-    null."""
-    if text == "":
-        return None
-    return _parse_datetime(text, culture)[0]
-
-
 _OLE_EPOCH = dt.datetime(1899, 12, 30)
 _OLE_RANGE = (-657435.0, 2958466.0)   # OLE Automation dates: 0100-01-01 to 9999-12-31
 
@@ -171,69 +161,7 @@ def datetime_to_ole(v: dt.datetime) -> float:
     return whole + frac if whole >= 0 else whole - frac
 
 
-def _finite_decimal(n: Any) -> Decimal:
-    if isinstance(n, float) and not math.isfinite(n):
-        raise _error("The number is out of range.")
-    return Decimal(str(n))
-
-
-def _round(value: Decimal, places: int) -> Decimal:
-    return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_EVEN)
-
-
-# --- conversions (the .From functions TransformColumnTypes uses) --------------
-
-def to_number(v: Any, culture: str) -> Any:
-    if v is None or isinstance(v, (int, float)) and not isinstance(v, bool):
-        return v
-    if isinstance(v, bool):
-        return 1 if v else 0
-    if isinstance(v, str):
-        return number_from_text(v, culture)
-    if isinstance(v, dt.datetime) and not v.tzinfo:
-        return datetime_to_ole(v)
-    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
-        return (v - dt.date(1899, 12, 30)).days
-    raise MError("DataFormat.Error", "We couldn't convert to Number.", v)   # Number.From's default case
-
-
-def _number_or_text(v: Any, culture: str, what: str) -> Any:
-    """Int64.From and Currency.From take a number, or text read as Number.From reads it: a Desktop refresh
-    gives Int64.From("10%") 0 and Currency.From("10%") 0.1 (#104's D1 probes). No logicals."""
-    if v is None or isinstance(v, (int, float)) and not isinstance(v, bool):
-        return v
-    if isinstance(v, str):
-        return number_from_text(v, culture)
-    raise MError("DataFormat.Error", "We couldn't convert to Number.", v)   # through Number.From
-
-
-def to_int64(v: Any, culture: str) -> Any:
-    """Int64.From: a fractional part rounds half to even (Microsoft's reference)."""
-    n = _number_or_text(v, culture, "Int64")
-    if n is None:
-        return None
-    try:
-        r = int(_round(_finite_decimal(n), 0))
-    except InvalidOperation:
-        raise _error("The number is out of range of a 64 bit integer value.") from None
-    if not _INT64[0] <= r <= _INT64[1]:
-        raise _error("The number is out of range of a 64 bit integer value.")
-    return r
-
-
-def to_currency(v: Any, culture: str) -> Any:
-    """Currency.From: rounded half to even to 4 decimal places, within the currency range (Microsoft's reference)."""
-    n = _number_or_text(v, culture, "Currency")
-    if n is None:
-        return None
-    try:
-        d = _round(_finite_decimal(n), 4)
-    except InvalidOperation:
-        raise _error("The number is out of range of a currency value.") from None
-    if not _CURRENCY[0] <= d <= _CURRENCY[1]:
-        raise _error("The number is out of range of a currency value.")
-    return int(d) if d == d.to_integral_value() else float(d)
-
+# --- conversions: Number.From and the rest are pbix_mcp.m.conversions (CV1-CV64) ---------------------------
 
 def to_text(v: Any, culture: str) -> Any:
     """Text.From, as a Desktop refresh writes it (#104's D1 probes): a whole number in full digits
@@ -280,18 +208,6 @@ def _date_text(v: dt.date, culture: str) -> str:
     if _DAY_FIRST[culture]:
         return f"{v.day}/{v.month:02d}/{v.year:04d}"
     return f"{v.month}/{v.day}/{v.year:04d}"
-
-
-def to_datetime(v: Any, culture: str) -> Any:
-    if v is None or isinstance(v, dt.datetime) and not v.tzinfo:
-        return v
-    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
-        return dt.datetime(v.year, v.month, v.day)
-    if isinstance(v, str):
-        return datetime_from_text(v, culture)
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return ole_to_datetime(v)
-    raise MError("DataFormat.Error", "We couldn't convert to DateTime.", v)   # DateTime.From's default case
 
 
 _NOT_DATE = "We couldn't convert to Date."
@@ -482,30 +398,6 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     return d.date()
 
 
-def to_logical(v: Any, culture: str) -> Any:
-    """Logical.From: "true" or "false" in any case (Microsoft's reference); a number is true unless 0."""
-    if v is None or isinstance(v, bool):
-        return v
-    if isinstance(v, str):
-        if v == "":
-            return None           # a Desktop refresh: Logical.From("") is null (#104)
-        low = v.lower()
-        if low in ("true", "false"):
-            return low == "true"
-        raise _error("Could not convert to a logical.")
-    if isinstance(v, (int, float)):
-        return v != 0
-    raise MError("DataFormat.Error", "We couldn't convert to Logical.", v)   # Logical.From's default case
-
-
-def _converter(t: MType) -> Optional[Callable[[Any, str], Any]]:
-    """The conversion a column typed ``t`` gets; None for ``any`` (no conversion)."""
-    if t.kind == "number":
-        return {None: to_number, "Int64.Type": to_int64, "Currency.Type": to_currency,
-                "Percentage.Type": to_number}.get(t.facet)
-    return {"text": to_text, "datetime": to_datetime, "date": to_date, "logical": to_logical}.get(t.kind)
-
-
 # --- the functions -----------------------------------------------------------
 
 def _binary_from_text(text: Any, encoding: Any = 0) -> Any:
@@ -600,79 +492,6 @@ def _rows_table(rows: Any, columns: Any, what: str) -> Table:
         if len(r) != len(names):
             raise _error(f"{what}: row {i} has {len(r)} values and the table {len(names)} columns.")
     return Table(names, [list(r) for r in rows], types)
-
-
-def _transform_column_types(evaluator: Any) -> Function:
-    def call(table: Any, transforms: Any, culture: Any = None) -> Table:
-        _need(table, "table", "Table.TransformColumnTypes")
-        if isinstance(culture, Record):
-            if any(k != "Culture" for k in culture.fields):
-                raise _error("Table.TransformColumnTypes: only a culture record's Culture field is supported.")
-            culture = force(culture["Culture"]) if "Culture" in culture else None
-            if culture is not None and not isinstance(culture, str):      # the option is nullable text
-                from .dates import value_source
-                src = value_source(culture)
-                if src is None:
-                    raise _error(f"Table.TransformColumnTypes: a {kind_of(culture)} Culture option isn't supported "
-                                 "yet.")
-                raise MError("Expression.Error",
-                             f"This function doesn't support the query option 'Culture' with value '{src}'.")
-        elif culture is not None and not isinstance(culture, str):
-            raise MError("Expression.Error", "The value for option 'Culture' is invalid.")
-        # GetCulture never fails: a name .NET doesn't know is C5's error where a converter reads the CultureInfo
-        unknown: Optional[MError] = None
-        name = evaluator.culture
-        if culture is not None:
-            try:
-                name = resolve_culture(culture, evaluator.culture)
-            except MError as e:
-                unknown, name = e, culture
-        if not isinstance(transforms, list):
-            raise _error("Table.TransformColumnTypes needs a list of {column, type} pairs.")
-        transforms = [force(x) for x in transforms]
-        pairs = [transforms] if len(transforms) == 2 and isinstance(transforms[0], str) else transforms
-        rows = [keep_row(r, list(r)) for r in table.rows]     # an error row stays one (#370)
-        types = list(table.types)
-        changed: set[int] = set()
-        for pair in pairs:
-            pair = [force(x) for x in pair] if isinstance(pair, list) else pair
-            if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], MType)):
-                raise _error("Table.TransformColumnTypes needs {column, type} pairs.")
-            col, t = pair
-            i = table.index(col)
-            if t.kind in ("list", "record", "table", "function"):
-                raise _error(f"A column can't be converted to type {t.kind}.")
-            conv = _converter(t)
-            if conv is None and t.kind != "any":
-                raise _error(f"Converting a column to {t.facet or t.kind} isn't supported yet.")
-            # Which cells read the culture: Date.From, DateTime.From and Text.From for every value (GetCultureInfo
-            # before their switch); the Number.From family only for text; Logical.From never
-            reads = "every" if t.kind in ("date", "datetime", "text") else "text" if t.kind == "number" else "none"
-            if conv is not None:
-                for r in rows:
-                    cell = r[i]
-                    if isinstance(cell, CellError):
-                        continue
-                    needs = reads == "every" or reads == "text" and isinstance(cell, str)
-                    try:
-                        if unknown is not None and needs:
-                            raise unknown
-                        if conv is to_date:
-                            r[i] = to_date(cell, name, evaluator.time_zone)
-                        elif needs and cell is not None and name not in CULTURES:
-                            raise _error(f"The culture '{name}' isn't supported yet.")
-                        else:
-                            r[i] = conv(cell, name)
-                    except MError as e:
-                        r[i] = CellError(e)
-            types[i] = t.with_nullable()      # HL24: the From function's declared return, always nullable
-            changed.add(i)
-        from .table_ops import carry_keys, derived  # J26: a key using a converted column is dropped
-        colmap = [None if i in changed else i for i in range(len(table.columns))]
-        # ReplaceColumns (add, reorder, remove, rename): unordered through it, a sort on a converted column lost (J14)
-        return derived(carry_keys(Table(list(table.columns), rows, types), table, colmap), table,
-                       lambda u: call(u, transforms, culture), colmap)
-    return Function("Table.TransformColumnTypes", call, 2, 3)
 
 
 def _table_combine(tables: Any, columns: Any = None) -> Table:
@@ -791,7 +610,6 @@ LIBRARY: dict[str, Any] = {
     "Json.Document": _fn("Json.Document", _json_document, 1, 2),
     "Table.FromRows": _fn("Table.FromRows", lambda rows, columns=None: _rows_table(rows, columns, "Table.FromRows"), 1, 2),
     "#table": _fn("#table", lambda columns, rows: _rows_table(rows, columns, "#table"), 2, 2),
-    "Table.TransformColumnTypes": _transform_column_types,
     "Table.Combine": _fn("Table.Combine", _table_combine, 1, 2),
     "#date": _fn("#date", _date, 3, 3),
     "#datetime": _fn("#datetime", _datetime, 6, 6),
@@ -825,6 +643,11 @@ from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.C
 from .helpers import DECLARED, HELPERS  # noqa: E402  (tier 1: types, List.Count … DateTimeZone.*)
 LIBRARY.update(HELPERS)
 from .covid_lists import DECLARED_RETURNS; DECLARED_RETURNS.update(DECLARED)  # noqa: E402,E702  (HL84)
+from .helpers2 import DECLARED2, HELPERS2  # noqa: E402  (#105x: HX1-HX66)
+LIBRARY.update(HELPERS2); DECLARED_RETURNS.update(DECLARED2)  # noqa: E702
+from .conversions import CONVERSIONS, DECLARED_CONVERSIONS, transform_column_types  # noqa: E402  (CV1-CV64)
+LIBRARY.update(CONVERSIONS); DECLARED_RETURNS.update(DECLARED_CONVERSIONS)  # noqa: E702
+LIBRARY["Table.TransformColumnTypes"] = transform_column_types
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 4 for k in WEB}, **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

@@ -515,10 +515,12 @@ def _list_dates(start: Any, count: Any, step: Any) -> list[Any]:
 # --- Text.From, Text.PadStart -----------------------------------------------------------------------------------
 def _text_from(evaluator: Any) -> Function:
     def call(value: Any, culture: Any = None) -> Optional[str]:
-        from .library import _culture, to_text
+        from .library import _culture, resolve_culture, to_text
         if culture is not None and not isinstance(culture, str):
             raise cast_error(culture, "Text")
-        name = _culture(culture, evaluator.culture)
+        # D15: GetCultureInfo first, so a name .NET doesn't know is C5's error (CV60: Table.TransformColumnTypes'
+        # text conversion is this function); a known culture whose data isn't held is refused
+        name = _culture(resolve_culture(culture, evaluator.culture), evaluator.culture)
         if kind_of(value) in ("list", "record", "table", "function", "type"):
             raise cast_error(value, "Text")
         return to_text(value, name)

@@ -10,7 +10,7 @@ handling": a failed cell doesn't stop its row from existing).
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Callable, Optional
 
@@ -164,9 +164,11 @@ class MType:
     nullable: bool = False
     facet: Optional[str] = None
     fields: Optional[tuple[tuple[str, "MType"], ...]] = None
+    open: bool = False                       # a record type's ``...`` (HX37)
+    optional: tuple[str, ...] = ()           # a record type's optional fields, a function type's optional parameters
 
     def with_nullable(self) -> "MType":
-        return MType(self.kind, True, self.facet, self.fields)
+        return replace(self, nullable=True)
 
 
 ANY = MType("any", True)

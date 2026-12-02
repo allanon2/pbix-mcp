@@ -12,6 +12,8 @@ the text is null. ``Text.Contains`` alone converts nothing until it needs to (K2
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from typing import Any, Optional
 
 from . import cultures
@@ -336,7 +338,7 @@ def _nullable(t: MType) -> bool:
 
 
 def _strip(t: MType) -> MType:
-    return MType({"any": "anynonnull", "null": "none"}.get(t.kind, t.kind), False, t.facet, t.fields)
+    return replace(t, kind={"any": "anynonnull", "null": "none"}.get(t.kind, t.kind), nullable=False)
 
 
 def _make_nullable(t: MType) -> MType:

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from . import dtparse
@@ -40,7 +41,7 @@ _KIND_NAMES = {"action": "Action", "any": "Any", "anynonnull": "Any", "binary": 
                "list": "List", "logical": "Logical", "none": "None", "null": "Null", "number": "Number",
                "record": "Record", "table": "Table", "text": "Text", "time": "Time", "type": "Type"}
 # HL4: an enum type (Day.Type) reports Number's identity
-_ENUM_FACETS = frozenset({"Day.Type"})
+_ENUM_FACETS = frozenset({"Day.Type", "RoundingMode.Type"})   # IntEnumTypeValue (HL4); CV26
 
 
 def type_kind(t: MType) -> str:
@@ -61,7 +62,7 @@ def non_nullable(t: MType) -> MType:
         return t
     if t.kind == "any":
         return MType("anynonnull", False)
-    return MType(t.kind, False, t.facet, t.fields)
+    return replace(t, nullable=False)
 
 
 def type_equal(a: MType, b: MType) -> bool:
@@ -83,7 +84,8 @@ def value_type(value: Any) -> MType:
     if kind == "null":
         return MType("null", True)
     if kind == "record":
-        return MType("record", fields=tuple((name, ANY) for name in value.fields))
+        own = getattr(value, "_own_type", None)         # a Value.ReplaceType record's given type (HX42)
+        return own if own is not None else MType("record", fields=tuple((name, ANY) for name in value.fields))
     if kind in ("table", "function"):
         # its own type object, the same at every read (TableValue.Type, FunctionValue.Type): a function's is its
         # signature's, never `type function` (HL11)
@@ -136,6 +138,8 @@ class TransformedList(SelectedList):
     """List.Transform's list (HL31-HL37): holds no items; each read calls the function on each item reached. An item
     whose source item or call fails is that item's ``CellError`` and the enumeration goes on (HL32, HL33); a
     failure of the source's enumeration (a List.Select's) raises and ends it (HL37). Its count reads no item."""
+
+    failure_ends = False                                 # its CellErrors are items' (HL32)
 
     def __init__(self, source: list, transform: Function):
         super().__init__(source, transform)

@@ -453,11 +453,15 @@ class _Evaluator:
         if isinstance(t, ast.NullableType):
             return self.type_value(t.inner, scope).with_nullable()
         if isinstance(t, ast.RecordType):
-            return MType("record", fields=self.field_types(t, scope))
+            return MType("record", fields=self.field_types(t, scope), open=t.open,
+                         optional=tuple(f.name for f in t.fields if f.optional))
         if isinstance(t, ast.ListType):
             return MType("list")
         if isinstance(t, ast.FunctionType):
-            return MType("function")
+            # its parameters, so Value.ReplaceType can count them (HX39); `type function` alone has none (abstract)
+            return MType("function", fields=tuple((p.name, ANY if p.type is None else self.type_value(p.type, scope))
+                                                  for p in t.parameters),
+                         optional=tuple(p.name for p in t.parameters if p.optional))
         if isinstance(t, ast.TableType):
             row = self.type_value(t.row, scope) if isinstance(t.row, ast.RecordType) else self.eval(t.row, scope)
             if not isinstance(row, MType) or row.kind != "record":

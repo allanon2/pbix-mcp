@@ -402,7 +402,10 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
         raise _error(f"The field '{next(n for n in names if names.count(n) > 1)}' already exists in the record.")
     width = len(names)
     rows = []
+    ends = getattr(items, "failure_ends", False)    # M20, HX16: a lazy list's enumeration failure fails the table
     for item in items:
+        if ends and isinstance(item, CellError):
+            raise item.error
         try:
             values = splitter.invoke([force(item)])
             if not isinstance(values, list):

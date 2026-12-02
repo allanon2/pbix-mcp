@@ -29,6 +29,10 @@ class SelectedList(list):
     predicate on each item reached. A failure (an error item, a predicate error, a non-logical result) ends the
     enumeration: iteration yields it as a ``CellError``, and a count, a truth test or an index past it raises it."""
 
+    # a ``CellError`` its iteration yields is the enumeration failing (M20), not an item: a reader building rows
+    # (Table.FromList) raises it instead of keeping it as an item's error. List.Transform's list yields item errors.
+    failure_ends = True
+
     def __init__(self, source: list, selection: Function):
         super().__init__()
         self._source, self._selection = source, selection

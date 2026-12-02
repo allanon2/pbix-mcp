@@ -164,7 +164,8 @@ class TestConversions:
     def test_another_culture_is_an_error_not_a_guess(self):
         # the cell that needs the culture's data refuses it (per cell, as Desktop's converters read the culture)
         cell = self.transform(['"1,5"'], "type number", '"de-DE"')[0]
-        assert isinstance(cell, CellError) and cell.error.message == "The culture 'de-DE' isn't supported yet."
+        assert isinstance(cell, CellError) and cell.error.message == "Parsing a number in the culture 'de-DE' isn't " \
+                                                                     "supported yet."
 
     def test_en_au_reads_day_first(self):
         # As a Desktop refresh reads them with an explicit "en-AU" culture.
@@ -236,9 +237,11 @@ class TestConversions:
         with pytest.raises(MError, match="column 'x'"):
             evaluate('Table.TransformColumnTypes(#table({"c"}, {}), {{"x", type text}})')
 
-    def test_an_unsupported_number_type_is_an_error(self):
-        with pytest.raises(MError, match="isn't supported"):
-            evaluate('Table.TransformColumnTypes(#table({"c"}, {}), {{"c", type duration}})')
+    def test_an_unrecognized_type_is_an_error(self):
+        # CV60 (TTH 166-173): a list, record, table, function, type, null or none target; detail the kind's name
+        with pytest.raises(MError, match="The type specified wasn't recognized.") as e:
+            evaluate('Table.TransformColumnTypes(#table({"c"}, {}), {{"c", type list}})')
+        assert e.value.detail == "List"
 
 
 class TestTables:
@@ -291,7 +294,19 @@ class TestTables:
             "DateTimeZone.ToRecord", "DateTimeZone.ZoneHours", "DateTimeZone.ZoneMinutes", "DateTimeZone.ToUtc",
             "DateTimeZone.RemoveZone", "DateTimeZone.SwitchZone", "DateTimeZone.ToLocal", "DateTimeZone.From",
             "DateTimeZone.FromText", "DateTimeZone.ToText", "DateTimeZone.UtcNow", "DateTimeZone.FixedUtcNow",
-            "DateTimeZone.LocalNow", "DateTimeZone.FixedLocalNow"}
+            "DateTimeZone.LocalNow", "DateTimeZone.FixedLocalNow",
+            # #105's conversions (pbix_mcp.m.conversions, audit CV)
+            "Number.From", "Number.FromText", "Int64.From", "Int32.From", "Int16.From", "Int8.From", "Byte.From",
+            "Single.From", "Double.From", "Decimal.From", "Currency.From", "Percentage.From", "Logical.From",
+            "Logical.FromText", "Binary.From", "Duration.From", "Duration.FromText", "DateTime.From", "Time.From",
+            "RoundingMode.Up", "RoundingMode.Down", "RoundingMode.AwayFromZero", "RoundingMode.TowardZero",
+            "RoundingMode.ToEven", "RoundingMode.Type", "Byte.Type", "Int16.Type", "Single.Type", "Double.Type",
+            "Decimal.Type",
+            # #105's sixth batch (pbix_mcp.m.helpers2, audit HX)
+            "Record.FieldNames", "Number.NaN", "Number.PositiveInfinity", "Number.NegativeInfinity", "Number.Epsilon",
+            "List.Distinct", "Table.ToRecords", "Table.Column", "Value.ReplaceType", "Number.Random",
+            "Number.RandomBetween", "DateTimeZone.FromFileTime", "DateTime.FromFileTime", "Number.IntegerDivide",
+            "Date.AddDays"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",
@@ -439,9 +454,11 @@ class TestReviewFindings:
         r = evaluate('Json.Document("{""a"": [1, 2.5, true, null, ""x""]}")')
         assert r["a"] == [1, 2.5, True, None, "x"]
 
-    def test_int64_and_currency_take_no_logical(self):
-        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{true}}), {{"c", Int64.Type}})')
-        assert isinstance(t.rows[0][0], CellError)
+    def test_int64_and_currency_take_a_logical_through_number_from(self):
+        # CV25 (L 3851-3857): FromIntType and Currency.From call Number.From first, which reads a logical as 1 or 0
+        t = evaluate('Table.TransformColumnTypes(#table({"c", "d"}, {{true, false}}), {{"c", Int64.Type}, '
+                     '{"d", Currency.Type}})')
+        assert t.rows == [[1, 0]]
 
     def test_ole_dates(self):
         assert model_value(-1.25, "dateTime") == dt.datetime(1899, 12, 29, 6)
