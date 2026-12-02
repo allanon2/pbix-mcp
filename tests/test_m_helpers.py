@@ -380,3 +380,44 @@ def test_to_text_standard_and_offset_formats(fmt, expected):
 
 def test_a_lone_k_is_no_standard_format():                                # .NET: one letter is a standard format
     assert err(f'DateTimeZone.ToText({ZT}, "K")').message == "The output DateTimeZone format specified isn't supported."
+
+
+# --- the outside review's fixes (2026-12-02) ------------------------------------------------------------------------
+
+def test_a_tables_and_a_functions_type_is_their_own():                   # TableValue.Type: one object per value
+    assert ev('let t = #table({"a"}, {{1}}) in Value.Type(t) = Value.Type(t)') is True
+    assert ev("let f = (x) => x in Value.Type(f) = Value.Type(f)") is True
+    assert ev('Value.Type(#table({"a"}, {})) = Value.Type(#table({"a"}, {}))') is False
+
+
+def test_nested_transform_reads_only_the_item_asked():                   # HL36
+    assert ev("let f = (x) => if x = 0 then @f(x) else x in List.Transform(List.Transform({0, 1}, f), "
+              "each _ * 2){1}") == 2
+    assert err('List.Transform(List.Transform({1, 2}, each if _ = 2 then error "y" else _), each _){1}').message == "y"
+
+
+def test_to_local_past_the_calendar_is_refused():
+    e = err("DateTimeZone.ToLocal(#datetimezone(9999,12,31,23,30,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=1)))
+    assert "isn't supported yet" in e.message
+
+
+def test_to_text_record_without_format_takes_its_culture_as_given():     # HL76: case-insensitive, unresolved
+    assert ev(f'DateTimeZone.ToText({ZT}, [Culture = "en-au"])') == "31/12/2010 1:30:25 AM +02:00"
+    assert ev(f'DateTimeZone.ToText({ZT}, [], "EN-AU")') == "31/12/2010 1:30:25 AM +02:00"
+    assert "process culture" in err(f'DateTimeZone.ToText({ZT}, [Culture = "xx-bogus"])').message
+
+
+def test_capital_u_is_no_datetimezone_format():                          # .NET: DateTimeOffset has no "U"
+    assert err(f'DateTimeZone.ToText({ZT}, "U")').message == "The output DateTimeZone format specified isn't supported."
+
+
+def test_the_machines_zone_from_a_copied_localtime(monkeypatch, tmp_path):
+    import os
+    from pbix_mcp.m import helpers
+    copy = tmp_path / "localtime"
+    copy.write_bytes(open("/usr/share/zoneinfo/Australia/Sydney", "rb").read())
+    real_realpath, real_open = os.path.realpath, open
+    monkeypatch.setattr(os.path, "realpath", lambda p: str(copy) if p == "/etc/localtime" else real_realpath(p))
+    monkeypatch.setattr("builtins.open", lambda p, *a, **k: real_open(copy if p == "/etc/localtime" else p, *a, **k))
+    zone = helpers._local_zone()
+    assert dt.datetime(2024, 7, 1, 12, tzinfo=zone).utcoffset() == dt.timedelta(hours=10)   # winter, not today's

@@ -84,10 +84,15 @@ def value_type(value: Any) -> MType:
         return MType("null", True)
     if kind == "record":
         return MType("record", fields=tuple((name, ANY) for name in value.fields))
-    if kind == "table":
-        return MType("table", fields=tuple(zip(value.columns, value.types)))
-    if kind == "function":
-        return MType("function", fields=())             # its own signature's type, never `type function` (HL11)
+    if kind in ("table", "function"):
+        # its own type object, the same at every read (TableValue.Type, FunctionValue.Type): a function's is its
+        # signature's, never `type function` (HL11)
+        own = getattr(value, "_own_type", None)
+        if own is None:
+            own = MType("table", fields=tuple(zip(value.columns, value.types))) if kind == "table" \
+                else MType("function", fields=())
+            object.__setattr__(value, "_own_type", own)
+        return own
     return MType(kind)
 
 
@@ -141,10 +146,28 @@ class TransformedList(SelectedList):
             and not isinstance(self._source, TransformedList)
 
     def _read(self, item: Any) -> Any:
+        return self._apply(lambda: force(item))
+
+    def _apply(self, get: Callable[[], Any]) -> Any:
         try:
-            return force(self._selection.invoke([force(item)]))   # one argument (HL34); an error item first (HL33)
+            return force(self._selection.invoke([get()]))   # one argument (HL34); an error item first (HL33)
         except MError as e:
             return CellError(e)
+
+    def _locate(self, i: int) -> Any:
+        """A reader of item i, the source enumerated to i with no item's value read (HL36: a nested List.Transform
+        runs no function for the items before i); MISSING past the end."""
+        if isinstance(self._source, TransformedList):
+            inner = self._source._locate(i)
+            if inner is MISSING:
+                return MISSING
+            return lambda: self._apply(lambda: force(inner()))
+        for k, item in enumerate(self._source):
+            if self._ends(item):
+                raise item.error
+            if k == i:
+                return lambda: self._read(item)
+        return MISSING
 
     def __iter__(self):
         for item in self._source:
@@ -157,15 +180,10 @@ class TransformedList(SelectedList):
 
     def element(self, i: int) -> Any:
         """Item i, reading only it (HL36); MISSING past the end."""
-        for k, item in enumerate(self._source):
-            if self._ends(item):
-                raise item.error
-            if k == i:
-                value = self._read(item)
-                if isinstance(value, CellError):
-                    raise value.error
-                return value
-        return MISSING
+        reader = self._locate(i)
+        if reader is MISSING:
+            return MISSING
+        return force(reader())
 
     def __len__(self) -> int:
         return len(self._source)
@@ -264,15 +282,22 @@ def _fixed(offset: dt.timedelta) -> dt.timezone:
 
 
 def _local_zone() -> dt.tzinfo:
-    """The machine's zone, with its rules when the tz database names it."""
+    """The machine's zone with its rules: the tz database's name /etc/localtime links to, else the file itself (a
+    copy, as in a container). Without either, a refusal: a fixed offset would be wrong for the other season."""
     import os
     from zoneinfo import ZoneInfo
+    target = os.path.realpath("/etc/localtime")
+    if "zoneinfo/" in target:
+        try:
+            return ZoneInfo(target.split("zoneinfo/", 1)[1])
+        except Exception:
+            pass
     try:
-        target = os.path.realpath("/etc/localtime")
-        key = target.split("zoneinfo/", 1)[1]
-        return ZoneInfo(key)
-    except Exception:                                   # no tz database name: the current fixed offset
-        return dt.datetime.now().astimezone().tzinfo   # type: ignore[return-value]
+        with open("/etc/localtime", "rb") as f:
+            return ZoneInfo.from_file(f)
+    except Exception:
+        raise MError("Expression.Error", "The machine's time zone can't be read (no /etc/localtime): give the "
+                                         "evaluation a time zone.") from None
 
 
 def engine_zone(evaluator: Any) -> dt.tzinfo:
@@ -545,7 +570,11 @@ def _to_local(evaluator: Any) -> Function:
             return None
         zone = engine_zone(evaluator)
         _windows_rules(v.astimezone(dt.timezone.utc), zone)
-        local = v.astimezone(zone)                      # HL81: the true offset, in the repeated hour too
+        try:
+            local = v.astimezone(zone)                  # HL81: the true offset, in the repeated hour too
+        except OverflowError:                           # past 0001 or 9999 on the wall clock: what Desktop does
+            raise MError("Expression.Error", "DateTimeZone.ToLocal past the calendar's range isn't supported "
+                                             "yet.") from None   # there isn't measured
         return local.replace(tzinfo=_fixed(_whole_minutes(local.utcoffset())))
     return Function("DateTimeZone.ToLocal", call, 1, 1)
 
@@ -722,16 +751,26 @@ def format_dtz(v: dt.datetime, fmt: Optional[str], c: dtparse.DateCulture) -> st
         pattern = {"d": c.short_date, "D": c.long_date, "m": c.month_day, "M": c.month_day, "y": c.year_month,
                    "Y": c.year_month, "T": c.long_time, "G": f"{c.short_date} {c.long_time}"}.get(fmt)
         if pattern is None:
-            if fmt in "fFgtU":
+            if fmt in "fFgt":                           # U: DateTimeOffset has none (FormatException)
                 raise _Unsupported(f"DateTimeZone.ToText: the standard format '{fmt}' isn't supported yet.")
             raise _BadFormat
         return _custom(pattern, v, c)
     return _custom(fmt, v, c)
 
 
+def _plain_culture(culture: Optional[str], evaluator: Any) -> str:
+    """HL76: the culture as .NET's ToString takes it (case-insensitive), never resolved: an unknown name formats in
+    Desktop's process culture (the NUC's en-AU, measured), which isn't held, so it is refused."""
+    from . import cultures
+    name = culture if culture is not None else evaluator.culture
+    if not cultures.known(name):
+        raise MError("Expression.Error", f"DateTimeZone.ToText in an unknown culture ('{name}') writes in Desktop's "
+                                         "process culture, which isn't supported yet.")
+    return cultures.canonical(name)
+
+
 def _to_text(evaluator: Any) -> Function:
     def call(value: Any, options: Any = None, culture: Any = None) -> Optional[str]:
-        from . import cultures
         from .library import resolve_culture
         v = _dtz(value)
         _nullable_text(culture)                          # every parameter converted first (HL74)
@@ -743,18 +782,13 @@ def _to_text(evaluator: Any) -> Function:
                 raise MError("Parameter.Error", "Two cultures were passed to a function that only expects one. "
                              "Please provide a single culture value.",
                              Record.of({"Culture1": rec_culture, "Culture2": culture}))
-            if fmt is None:
-                culture, fmt = rec_culture if rec_culture is not None else culture, None
-                name = culture if culture is not None else evaluator.culture
+            if fmt is None:                              # TypedInvokeNoOptions with the record's culture, else the 3rd
+                name = _plain_culture(rec_culture if rec_culture is not None else culture, evaluator)
             else:
                 name = resolve_culture(rec_culture, evaluator.culture)   # HL76: the record path resolves
         else:
             fmt = _nullable_text(options)
-            name = culture if culture is not None else evaluator.culture
-            if not cultures.known(name):                 # HL76: .NET formats with the process culture, no error
-                raise MError("Expression.Error", f"DateTimeZone.ToText in an unknown culture ('{name}') writes in "
-                                                 "Desktop's process culture, which isn't supported yet.")
-            name = cultures.canonical(name)
+            name = _plain_culture(culture, evaluator)
         if name not in dtparse.CULTURE_DATA:
             raise MError("Expression.Error", f"Writing a datetimezone in the culture '{name}' isn't supported yet.")
         try:
