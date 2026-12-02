@@ -8,8 +8,10 @@ column or the group (MR5); otherwise it takes the plain path over the group tabl
 row of a group through each rewritten invocation (MR7, MR10); a chained List.Select needs a logical (MR8); the first
 error stops that invocation and is its value (MR9); the rest of the body reads the results (MR6).
 
-Only the accumulable and chaining functions the fork's library has are recognised (List.First, List.Sum,
-Table.RowCount; List.Select): the others of MR4 and MR5 can't be named in a fork query.
+Only the accumulable and chaining functions the fork's library has are recognised (List.First, List.Sum, List.Count,
+Table.RowCount; List.Select, List.Transform): the others of MR4 and MR5 can't be named in a fork query. List.Count
+counts the rows pushed, reading none (HL28); a chained List.Transform wraps each pushed reference, its function run
+only when the value is read (HL38). List.Count directly over the group (a table) takes the plain path: unprobed.
 """
 from __future__ import annotations
 
@@ -21,8 +23,8 @@ from .normalize import Const, Hole, _map, convertible, expression_of, normalize
 from .values import CellError, Function, MError, Record, Thunk, force
 
 # name: the index of the enumerable parameter (MR4, MR5)
-ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "Table.RowCount": 0}
-CHAINING = {"List.Select": 0}
+ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "Table.RowCount": 0}
+CHAINING = {"List.Select": 0, "List.Transform": 0}
 
 
 class _Refused(Exception):
@@ -67,7 +69,7 @@ def _creates(name: str, args: list) -> bool:
     if name == "List.Sum":                       # precision: null, or a Precision value
         p = args[1].value
         return p is None or (isinstance(p, (int, float)) and not isinstance(p, bool) and p in (0, 1))
-    if name == "List.Select":                    # the selection must be a function
+    if name in ("List.Select", "List.Transform"):   # the selection or transform must be a function
         return isinstance(args[1].value, Function)
     return True
 
@@ -97,6 +99,8 @@ class _Builder:
         if chain is None:
             return None
         source, stages = chain
+        if fn.name == "List.Count" and source is None and not stages:
+            return None                          # List.Count of the group table itself: the plain path (unprobed)
         self.accumulations.append(_Accumulation(fn.name, args, source, stages))
         return Hole(len(self.accumulations) - 1)
 
@@ -148,7 +152,26 @@ def _reads_group(node: ast.Node, param: str) -> bool:
 def _read(ref: Any) -> Any:
     if isinstance(ref, CellError):
         raise ref.error
+    if isinstance(ref, _Transformed):
+        return ref.read()
     return force(ref)
+
+
+class _Transformed:
+    """A pushed reference through List.Transform's function (TransformAccumulable): run when the value is read, again
+    at each read (HL35)."""
+
+    __slots__ = ("fn", "ref")
+
+    def __init__(self, fn: Function, ref: Any):
+        self.fn, self.ref = fn, ref
+
+    def read(self) -> Any:
+        return force(self.fn.invoke([_read(self.ref)]))
+
+
+def _transformed(fn: Function, ref: Any) -> "_Transformed":
+    return _Transformed(fn, ref)
 
 
 def _row_record(columns: list, row: list) -> Record:
@@ -178,6 +201,9 @@ class _Accumulator:
         try:
             ref = _row_record(self.columns, row) if self.at is None else row[self.at]   # a lazy cell (MR7)
             for name, args in self.acc.stages:
+                if name == "List.Transform":
+                    ref = _transformed(args[1].value, ref)   # run when read (HL38)
+                    continue
                 if name == "List.Select":
                     keep = force(args[1].value.invoke([_read(ref)]))   # every row tested (MR10)
                     if not isinstance(keep, bool):
@@ -196,7 +222,7 @@ class _Accumulator:
                 self.first, self.has_first = ref, True
         elif name == "List.Sum":
             self.sum.add(_read(ref))             # read and added as it is pushed: a text value fails here
-        else:                                    # Table.RowCount
+        else:                                    # Table.RowCount, List.Count: nothing read (HL28)
             self.count += 1
 
     def current(self) -> Any:

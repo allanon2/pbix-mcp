@@ -262,6 +262,9 @@ def to_text(v: Any, culture: str) -> Any:
         return text if float(text) == v else "%.17G" % v
     if isinstance(v, dt.datetime) and culture == "":
         raise _error("Converting a datetime value to text in the invariant culture isn't supported yet.")
+    if isinstance(v, dt.datetime) and v.tzinfo:
+        from .helpers import format_dtz                  # D15: DateTimeZone.ToText's default (measured, #105h)
+        return format_dtz(v, None, dtparse.CULTURE_DATA[culture])
     if isinstance(v, dt.datetime) and not v.tzinfo and not v.microsecond:
         hour = v.hour % 12 or 12
         return f"{_date_text(v, culture)} {hour}:{v.minute:02d}:{v.second:02d} {'AM' if v.hour < 12 else 'PM'}"
@@ -662,7 +665,7 @@ def _transform_column_types(evaluator: Any) -> Function:
                             r[i] = conv(cell, name)
                     except MError as e:
                         r[i] = CellError(e)
-            types[i] = t
+            types[i] = t.with_nullable()      # HL24: the From function's declared return, always nullable
             changed.add(i)
         from .table_ops import carry_keys, derived  # J26: a key using a converted column is dropped
         colmap = [None if i in changed else i for i in range(len(table.columns))]
@@ -819,6 +822,9 @@ LIBRARY.update(DATES)
 LIBRARY.update(LISTS)
 LIBRARY.update(COVID_LISTS)
 from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.Combine … Comparer.*)
+from .helpers import DECLARED, HELPERS  # noqa: E402  (tier 1: types, List.Count … DateTimeZone.*)
+LIBRARY.update(HELPERS)
+from .covid_lists import DECLARED_RETURNS; DECLARED_RETURNS.update(DECLARED)  # noqa: E402,E702  (HL84)
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 4 for k in WEB}, **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

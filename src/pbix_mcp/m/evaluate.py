@@ -525,6 +525,9 @@ def _equal(a: Any, b: Any) -> bool:
         return False
     if ka == "list":
         return len(a) == len(b) and all(_equal(force(x), force(y)) for x, y in zip(a, b))
+    if ka == "type":
+        from .helpers import type_equal
+        return type_equal(a, b)                       # by identity (HL6)
     if ka == "record":
         return set(a.fields) == set(b.fields) and all(_equal(a[k], b[k]) for k in a.fields)
     if ka == "table":

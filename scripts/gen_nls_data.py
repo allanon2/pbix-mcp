@@ -5,6 +5,7 @@ comparison and culture list come from Windows, not from Unicode's data as Python
     python scripts/gen_nls_data.py casing   upper-invariant.tsv  > src/pbix_mcp/m/_casing_data.py
     python scripts/gen_nls_data.py cultures cultures.tsv         > src/pbix_mcp/m/_culture_data.py
     python scripts/gen_nls_data.py sortkeys <dir of sortkey-*.tsv> > src/pbix_mcp/m/_sortkey_data.py
+    python scripts/gen_nls_data.py culture-casing <dir of upper-culture-*.tsv> > src/pbix_mcp/m/_culture_casing_data.py
 
 The inputs are written by scripts/nls/dump-casing.ps1 run under Windows PowerShell 5.1 (CLR v4.0.30319):
 ``upper-invariant.tsv`` holds ``XXXX<TAB>YYYY`` for every UTF-16 unit that ``char.ToUpperInvariant`` changes (each pair
@@ -123,6 +124,59 @@ def _ranges(units: list[int]) -> list[tuple[int, int]]:
     return [tuple(r) for r in out]
 
 
+def _code_point(units: str) -> int:
+    u = [int(x, 16) for x in units.split(" ")]
+    if len(u) == 1:
+        return u[0]
+    assert len(u) == 2 and 0xD800 <= u[0] <= 0xDBFF and 0xDC00 <= u[1] <= 0xDFFF, units
+    return 0x10000 + ((u[0] - 0xD800) << 10) + (u[1] - 0xDC00)
+
+
+def _culture_table(path: str) -> dict[int, int]:
+    table = {}
+    for ln in _lines(path):
+        a, b = ln.split("\t")
+        assert len(a.split(" ")) == len(b.split(" ")), ln       # one unit to one, a pair to a pair (HL47)
+        x, y = _code_point(a), _code_point(b)
+        assert x != y and x not in table and not 0xD800 <= x <= 0xDFFF, ln
+        table[x] = y
+    return table
+
+
+def culture_casing(directory: str) -> str:
+    """upper-culture-<name>.tsv (scripts/nls/dump-culture-casing.ps1): TextInfo.ToUpper per culture. Every
+    non-Turkic culture measured has one table; tr and az differ from it at i alone; the invariant culture has its
+    own. Checked here, then written as two tables and the Turkic exception."""
+    import os
+    t = {n: _culture_table(os.path.join(directory, f"upper-culture-{n}.tsv"))
+         for n in ("en-US", "en-AU", "de-DE", "tr-TR", "az", "invariant")}
+    assert t["en-US"] == t["en-AU"] == t["de-DE"], "the non-Turkic cultures differ"
+    for name in ("tr-TR", "az"):
+        diff = {k for k in t[name].keys() | t["en-US"].keys() if t[name].get(k) != t["en-US"].get(k)}
+        assert diff == {0x69} and t[name][0x69] == 0x130, (name, diff)
+    out = [HEADER.format(what="TextInfo.ToUpper per culture (Text.Upper, audit HL47-HL48), by code point: every one "
+                              "that changes, mapped to its upper case; every\nother maps to itself. CULTURE_UPPER is "
+                              "en-US's, en-AU's and de-DE's (the same table); tr and az map i (U+0069) to U+0130 "
+                              "instead\nof I; INVARIANT_UPPER is the invariant culture's. Each UTF-16 unit and each "
+                              "code point of plane 1 was measured.",
+                         src="upper-culture-*.tsv", os=OS).replace("dump-casing.ps1", "dump-culture-casing.ps1")
+           .replace("2026-12-01", "2026-12-02")]
+    for name, key in (("CULTURE_UPPER", "en-US"), ("INVARIANT_UPPER", "invariant")):
+        pairs = sorted(t[key].items())
+        out.append(f"# {len(pairs)} code points\n{name}: dict[int, int] = {{")
+        row = []
+        for x, y in pairs:
+            row.append(f"0x{x:04X}: 0x{y:04X},")
+            if len(row) == 8:
+                out.append("    " + " ".join(row))
+                row = []
+        if row:
+            out.append("    " + " ".join(row))
+        out.append("}\n")
+    return "\n".join(out)
+
+
 if __name__ == "__main__":
     kind, src = sys.argv[1], sys.argv[2]
-    sys.stdout.write({"casing": casing, "cultures": cultures, "sortkeys": sortkeys}[kind](src))
+    sys.stdout.write({"casing": casing, "cultures": cultures, "sortkeys": sortkeys,
+                      "culture-casing": culture_casing}[kind](src))

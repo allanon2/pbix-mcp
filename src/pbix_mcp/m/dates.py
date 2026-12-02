@@ -352,10 +352,14 @@ def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
             n = _repeat(fmt, i)
             out.append(str(v.year % 100).zfill(n) if n <= 2 else str(v.year).zfill(n))
         elif ch == "z":
-            # A date or datetime has no zone, so .NET writes the machine's own offset: Desktop's, not the model's.
-            raise _Unsupported("Date.ToText: a zone ('z') in a date's format isn't supported yet.")
+            n = _repeat(fmt, i)
+            if v.tzinfo is None:
+                # A date or datetime has no zone, so .NET writes the machine's own offset: Desktop's, not the model's.
+                raise _Unsupported("Date.ToText: a zone ('z') in a date's format isn't supported yet.")
+            out.append(_offset_text(v, n))                 # a datetimezone's own offset (HL75)
         elif ch == "K":
-            pass                                           # no zone: K writes nothing
+            if v.tzinfo is not None:
+                out.append(_offset_text(v, 3))             # a DateTimeOffset's K is its offset, as zzz
         elif ch == ":":
             out.append(c.time_sep)
         elif ch == "/":
@@ -377,6 +381,19 @@ def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
             out.append(ch)
         i += n
     return "".join(out)
+
+
+def _offset_text(v: dt.datetime, n: int) -> str:
+    """.NET's FormatCustomizedTimeZone for a DateTimeOffset: z the signed hours, zz two digits, zzz and more
+    "hh:mm" (the colon literal, not the culture's time separator)."""
+    total = round((v.utcoffset() or dt.timedelta(0)).total_seconds()) // 60
+    sign = "-" if total < 0 else "+"
+    hours, minutes = divmod(abs(total), 60)
+    if n == 1:
+        return f"{sign}{hours}"
+    if n == 2:
+        return f"{sign}{hours:02d}"
+    return f"{sign}{hours:02d}:{minutes:02d}"
 
 
 class _Unsupported(Exception):

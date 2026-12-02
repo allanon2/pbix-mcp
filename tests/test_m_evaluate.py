@@ -284,7 +284,14 @@ class TestTables:
             # #105's covid batch (pbix_mcp.m.text)
             "Text.Combine", "Text.Start", "Text.Trim", "Text.Contains", "Text.Replace", "Replacer.ReplaceText",
             "Comparer.Ordinal", "Comparer.OrdinalIgnoreCase", "Comparer.FromCulture",
-            "Comparer.Equals", "Replacer.ReplaceValue", "Table.ReplaceValue"}
+            "Comparer.Equals", "Replacer.ReplaceValue", "Table.ReplaceValue",
+            # #105's helpers batch (pbix_mcp.m.helpers)
+            "Value.Type", "Table.Schema", "List.Count", "List.Transform", "Text.Length", "Text.Upper",
+            "Character.FromNumber", "Character.Type", "Int32.Type", "Day.Type", "DateTimeZone.Type",
+            "DateTimeZone.ToRecord", "DateTimeZone.ZoneHours", "DateTimeZone.ZoneMinutes", "DateTimeZone.ToUtc",
+            "DateTimeZone.RemoveZone", "DateTimeZone.SwitchZone", "DateTimeZone.ToLocal", "DateTimeZone.From",
+            "DateTimeZone.FromText", "DateTimeZone.ToText", "DateTimeZone.UtcNow", "DateTimeZone.FixedUtcNow",
+            "DateTimeZone.LocalNow", "DateTimeZone.FixedLocalNow"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",

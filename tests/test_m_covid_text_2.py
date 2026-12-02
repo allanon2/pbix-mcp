@@ -101,13 +101,16 @@ class TestTableReplaceValue:
         t = evaluate(f'Table.ReplaceValue({T}, 1, 10, Replacer.ReplaceValue, {{"b"}})')
         assert [r[1] for r in t.rows] == [10, 2]
         assert t.types[1] == ANY
+        # Changed Type makes nullable Int64.Type and nullable text (HL24, measured 2026-12-02); K44's union sets the
+        # nullability aside and puts it back: Int64 with number is number, made nullable; text with text is text,
+        # the nullable side kept
         typed = f'Table.TransformColumnTypes({T}, {{{{"b", Int64.Type}}, {{"a", type text}}}})'
         assert evaluate(f'Table.ReplaceValue({typed}, 1, 10, Replacer.ReplaceValue, {{"b"}})').types[1] == \
-            MType("number")
+            MType("number", True)
         assert evaluate(f'Table.ReplaceValue({typed}, 1, null, Replacer.ReplaceValue, {{"b"}})').types[1] == \
             MType("number", True, "Int64.Type")
         assert evaluate(f'Table.ReplaceValue({typed}, null, "x", Replacer.ReplaceValue, {{"a"}})').types[0] == \
-            MType("text")
+            MType("text", True)
         assert evaluate(f'Table.ReplaceValue({typed}, null, 5, Replacer.ReplaceValue, {{"a"}})').types[0] == ANY
 
     def test_errors_at_the_call(self):                                          # K40, K43
