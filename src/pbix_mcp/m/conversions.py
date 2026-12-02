@@ -13,7 +13,7 @@ en, invariant: Windows' data); date and time text with ``dtparse``. Another cult
 guessed. Text the fork's parsers can't read as .NET would is refused with "… isn't supported yet.": a DateTime text
 with a zone or offset (.NET converts it to the machine's local time, CV43), a Time text past the fast ISO form that
 the lenient parse reads (it needs NoCurrentDateDefault, CV47), a Time.From number that rounds to 24:00 or is NaN
-(CV46), an xsd:duration with years or months (CV40).
+(CV46).
 """
 from __future__ import annotations
 
@@ -342,10 +342,17 @@ def _percent(s: str, nf: NumberFormat) -> Any:
         return _FAIL
     d = _as_decimal(inner)
     with localcontext() as ctx:
-        ctx.prec = 28
-        d = d / 100
+        ctx.prec = 60
+        exact = d / 100                                  # review 2026-12-03: .NET's division keeps an exact
+    sign, digits, exp = exact.as_tuple()                 # quotient that fits 96 bits at scale <= 28
+    if int("".join(map(str, digits)) or "0") < 2 ** 96 and -exp <= 28:
+        d = exact
+    else:
+        with localcontext() as ctx:
+            ctx.prec = 28
+            d = d / 100
     if counts[1] == 1:
-        d = -d
+        d = d.copy_negate()
     return decimal_number(d)
 
 
@@ -512,7 +519,7 @@ def _hard(s: str, nf: NumberFormat) -> Any:
     else:
         x, d = (-0.0 if neg else 0.0), Decimal(0)
     if d is not None and neg:
-        d = -d
+        d = d.copy_negate()                              # review 2026-12-03: unary minus rounds to 28 digits
     double_ok, decimal_ok = math.isfinite(x), d is not None             # .NET Framework: an overflow is false
     if double_ok and decimal_ok:
         return DoubleDecimal(x, d) if over_15_digits(d) else _num(x)
@@ -778,7 +785,7 @@ def _xsd_duration(s: str) -> Optional[int]:
     convert by a rule the code doesn't settle (CV40): refused when either isn't 0."""
     import re
     m = re.fullmatch(r"(-)?P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.(\d+))?S)?)?",
-                     s.strip(_XML_WHITE))
+                     s.strip(_XML_WHITE), re.ASCII)               # XmlConvert reads 0-9 only (review 2026-12-03)
     if not m or not any(m.group(k) for k in range(2, 8)):
         return None
     if "T" in m.group(0) and not any(m.group(k) for k in (5, 6, 7)):
@@ -787,8 +794,7 @@ def _xsd_duration(s: str) -> Optional[int]:
     if any(p > 2 ** 31 - 1 for p in parts):
         return None
     years, months, days, hours, minutes, seconds = parts
-    if years or months:
-        raise MError("Expression.Error", "Duration.From: an xsd:duration with years or months isn't supported yet.")
+    days += years * 365 + months * 30                    # CV40: XsdDuration's year and month (measured 2026-12-03)
     ns = int(((m.group(8) or "") + "000000000")[:9])
     ticks = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 10_000_000 + ns // 100
     if ticks > (2 ** 63 if m.group(1) else 2 ** 63 - 1):
@@ -801,7 +807,7 @@ def _timespan_exact(s: str) -> Optional[int]:
     "h\\:m", "h\\:m\\:s", "h\\:m\\:s\\.FFFFFFF" (DUV 10-13): days 1-8 digits, hours, minutes and seconds 1-2 digits
     within 23, 59, 59; 1-7 fraction digits; days ≤ 10 675 199 and the total within a long."""
     import re
-    m = re.fullmatch(r"(?:(\d{1,8})\.)?(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d{0,7}))?)?|(\d{1,8})", s)
+    m = re.fullmatch(r"(?:(\d{1,8})\.)?(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d{0,7}))?)?|(\d{1,8})", s, re.ASCII)   # .NET reads 0-9 only
     if not m:
         return None
     if m.group(5) == "":

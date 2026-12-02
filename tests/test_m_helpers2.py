@@ -5,6 +5,7 @@ are Desktop 2.157's answers measured on Windows (AUS Eastern Standard Time) on 2
 fixtures x_*), or worked out by hand from the rule; none is computed by the code under test."""
 import datetime as dt
 import math
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -328,3 +329,12 @@ def test_hx16_an_enumeration_failure_fails_table_from_list():
     assert err('Table.RowCount(Table.FromList(List.Transform({1, 0}, each 1 / _ + (error "z")), '
                'Splitter.SplitByNothing()))').message == "z"
     assert ev('Table.RowCount(Table.FromList(List.Transform({1, 2}, each _), Splitter.SplitByNothing()))') == 2
+
+
+def test_review_2026_12_03_findings():
+    # Value.ReplaceType keeps a library Comparer's settings (Opus): OrdinalIgnoreCase stays case-blind
+    assert ev('List.Count(List.Distinct({"a", "A"}, Value.ReplaceType(Comparer.OrdinalIgnoreCase, '
+              'type function (x as any, y as any) as number)))') == 1
+    # a 29-digit decimal quotient isn't rounded to Python's default 28 digits (Sol)
+    assert ev('Number.IntegerDivide(12345678901234567890123456789, 1, Precision.Decimal)').decimal == \
+        Decimal("12345678901234567890123456789")

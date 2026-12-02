@@ -14,6 +14,7 @@ offset before 2008 is refused (HL53, #380).
 from __future__ import annotations
 
 import datetime as dt
+import copy
 import math
 import random
 from dataclasses import replace
@@ -260,8 +261,8 @@ def _replace_type(value: Any, t: Any) -> Any:
         count, required = len(t.fields), len(t.fields) - len(t.optional)
         if (count, required) != (value.max_args, value.min_args):
             raise _same_kind(value, t)
-        out = replace(value)
-        object.__setattr__(out, "_own_type", t)
+        out = copy.copy(value)                           # review 2026-12-03: replace() drops a Comparer's culture
+        object.__setattr__(out, "_own_type", t)          # and case flags (instance attributes, not fields)
         return out
     raise _err(f"Value.ReplaceType of a {kind} value isn't supported yet.")
 
@@ -365,10 +366,12 @@ def _integer_divide(x: Any, y: Any, precision: Any = None) -> Any:
     with localcontext() as ctx:
         ctx.prec = 120
         q = (a - a % b) / b                              # Decimal's % takes the dividend's sign, as .NET's
+        if q == q.to_integral_value():
+            q = q.normalize()                            # review 2026-12-03: in this context, never 28 digits'
     if abs(q) > _DEC_MAX:                                # OverflowException: the double result's sign only
         f = _double_divide(x, y)
         return math.nan if math.isnan(f) else math.copysign(math.inf, f) if f else 0
-    return decimal_number(q.normalize() if q == q.to_integral_value() else q)   # HX58: a decimal kind
+    return decimal_number(q)                             # HX58: a decimal kind
 
 
 # --- Date.AddDays (HX59-HX65) ---------------------------------------------------------------------------------------

@@ -327,7 +327,7 @@ def test_cv40_cv41_duration_text():
         e = err(f"Duration.From({m})")
         assert (e.reason, e.message) == ("Expression.Error", "We couldn't parse the Duration literal."), m
     assert err('Duration.From("abc")').detail == "abc"
-    assert "isn't supported yet" in err('Duration.From("P1Y")').message
+    assert ev('Duration.From("P1Y")') == dt.timedelta(days=365)   # CV40, measured 2026-12-03
 
 
 # --- DateTime, Time -----------------------------------------------------------------------------------------------
@@ -436,3 +436,21 @@ def test_cv60_a_conversion_is_the_named_function():
     f = err('Int64.From("abc")')
     assert (e.reason, e.message, e.detail) == (f.reason, f.message, f.detail) == \
         ("DataFormat.Error", "We couldn't convert to Number.", "abc")
+
+
+def test_review_2026_12_03_findings():
+    from decimal import Decimal
+    # .NET's decimal keeps an exact 29-digit quotient and a 29-digit negative (Sol)
+    assert ev('Number.From("12345678901234567890123456789%")').decimal == Decimal("123456789012345678901234567.89")
+    assert ev('Number.FromText("-12345678901234567890123456789")').decimal == Decimal("-12345678901234567890123456789")
+    # TimeSpan and XmlConvert read the ASCII digits only (Sol)
+    for t in ("١", "P١D"):
+        with pytest.raises(MError, match="Duration literal"):
+            ev(f'Duration.From("{t}")')
+
+
+def test_cv40_xsd_years_and_months():
+    # v_duration_from rows 13-14 (Desktop 2.157, 2026-12-03): a year is 365 days, a month 30
+    assert ev('Duration.From("P1Y")') == dt.timedelta(days=365)
+    assert ev('Duration.From("P1M")') == dt.timedelta(days=30)
+    assert ev('Duration.From("-P1Y2M3DT4H")') == -dt.timedelta(days=428, hours=4)
