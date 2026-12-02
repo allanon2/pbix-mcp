@@ -18,6 +18,7 @@ no metadata yet), the persistent cache, the privileged options of a custom conne
 from __future__ import annotations
 
 import posixpath
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Protocol
@@ -96,17 +97,24 @@ _QUERY_SAFE = _PATH_SAFE + "?"
 
 
 def _remove_dot_segments(path: str) -> str:
-    """RFC 3986's dot-segment removal, clamped at the root, a trailing slash kept."""
-    if not path:
-        return path
-    out = posixpath.normpath(path) if path not in ("/",) else "/"
-    if out.startswith("//"):
-        out = "/" + out.lstrip("/")
-    if out == ".":
-        out = "/"
-    if path.endswith(("/", "/.", "/..")) and not out.endswith("/"):
-        out += "/"
-    return out
+    """RFC 3986's remove_dot_segments (5.2.4): "." and ".." resolved, clamped at the root; empty segments ("//")
+    kept, as .NET's Uri keeps them."""
+    out: list[str] = []
+    segments = path.split("/")
+    for i, seg in enumerate(segments):
+        last = i == len(segments) - 1
+        if seg == ".":
+            if last:
+                out.append("")
+        elif seg == "..":
+            if len(out) > 1:
+                out.pop()
+            if last:
+                out.append("")
+        else:
+            out.append(seg)
+    result = "/".join(out)
+    return result if result.startswith("/") or not path.startswith("/") else "/" + result
 
 
 @dataclass
@@ -130,8 +138,13 @@ def parse_url(text: str) -> Url:
     """``url`` as Power Query reads it: no scheme means http; scheme and host lower-cased; the default port dropped;
     ``\\`` read as ``/`` and dot-segments removed in an http(s) path; spaces and non-ASCII percent-encoded as UTF-8."""
     s = text.strip()
-    if "://" not in s.split("?", 1)[0].split("#", 1)[0]:
-        s = "http://" + s
+    if re.match(r"[A-Za-z]:[\\/]", s) or s.startswith(("\\\\", "//")):     # C:\x, \\server\x: a file (WB58)
+        return Url("file", "", s, None, None)
+    m = re.match(r"([A-Za-z][A-Za-z0-9+.-]*):(.*)", s, re.S)
+    if m is None or (m.group(1).lower() not in ("http", "https") and re.match(r"\d+(/|$|\?|#)", m.group(2))):
+        s = "http://" + s                       # no scheme, or host:port (WB14)
+    elif not m.group(2).startswith("//"):
+        return Url(m.group(1).lower(), "", m.group(2), None, None)     # file:/x, mailto:x: no authority
     try:
         parts = urlsplit(s)
         port = parts.port
@@ -246,13 +259,9 @@ def compose(url: str, relative: Optional[str], query: Any) -> Url:
         if "://" in relative.split("?", 1)[0] or relative.startswith("//"):
             raise _error("Invalid URI: A relative URI cannot be created because the 'uriString' parameter "
                          "represents an absolute URI.", "DataFormat.Error", relative)
-        rel_text = relative.replace("\\", "/").split("#", 1)[0]
-        rel_path, has_q, rel_query = rel_text.partition("?")
-        rel = posixpath.normpath("/" + rel_path) if rel_path else "/"
-        if rel_path.endswith(("/", "/.", "/..")) and not rel.endswith("/"):
-            rel += "/"
-        if rel.startswith("//"):
-            rel = "/" + rel.lstrip("/")
+        rel_path, has_q, rel_query = relative.split("#", 1)[0].partition("?")
+        rel_path = rel_path.replace("\\", "/")
+        rel = _remove_dot_segments(rel_path if rel_path.startswith("/") else "/" + rel_path)
         rel = quote(rel, safe=_PATH_SAFE)
         if base.path.endswith("/") and rel.startswith("/"):
             rel = rel[1:]
@@ -263,7 +272,7 @@ def compose(url: str, relative: Optional[str], query: Any) -> Url:
             rel_query = quote(rel_query, safe=_QUERY_SAFE)
             base.query = rel_query if not base.query else _merge(base.query, _parse_query(rel_query))
     if isinstance(query, Record):
-        base.query = _merge(base.query, _query_groups(query))
+        base.query = _merge(base.query, _query_groups(query)) or None    # UriBuilder: an empty query has no "?"
     return base
 
 
@@ -469,7 +478,16 @@ def web_contents(evaluator: Any) -> Function:
             raise UnmappedSource(prepared.url_text)
         host.permit(prepared.resource)
         sleep = getattr(host, "sleep", None) or time.sleep
-        return LazyBinary(lambda: _read(host, prepared, sleep))
+        # Power Query caches a successful response (WB55): the same request again in one evaluation is answered
+        # from the first, so two reads of one URL agree. A failure isn't kept.
+        memo: dict = evaluator.__dict__.setdefault("_web_memo", {})
+        key = (prepared.url.text(fragment=False), repr(prepared.headers), repr(prepared.timeout), prepared.non_errors)
+
+        def load() -> bytes:
+            if key not in memo:
+                memo[key] = _read(host, prepared, sleep)
+            return memo[key]
+        return LazyBinary(load)
     return Function("Web.Contents", call, 1, 2)
 
 

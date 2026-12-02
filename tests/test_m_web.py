@@ -79,6 +79,23 @@ class TestUrls:
         assert url("Example.ORG:80/a") == "http://example.org/a"
         assert url("https://H:443/a b") == "https://h/a%20b"
 
+    def test_review_2026_12_02(self):                     # the outside review's confirmed findings
+        assert url("https://h/a//b.csv") == "https://h/a//b.csv"                       # empty segments kept
+        assert url("https://h/a/./b/../c") == "https://h/a/c"
+        assert url("https://h/a", None, Record.of({})) == "https://h/a"                # no stray "?"
+        assert url("https://h/a", "x\\y?d=a\\b") == "https://h/a/x/y?d=a%5Cb"      # \ only in the path
+        assert url("httpbin.org:8080/x") == "http://httpbin.org:8080/x"               # host:port, no scheme
+
+    @pytest.mark.parametrize("m", ['Web.Contents("C:\\data\\x.csv")', 'Web.Contents("\\\\server\\share\\x")',
+                                   'Web.Contents("file:/C:/x.csv")'])
+    def test_windows_paths_are_files_and_refused(self, m):
+        with pytest.raises(SourceUnsupported):
+            ev(f"try {m}", Host())
+
+    def test_mailto_is_an_unsupported_scheme(self):
+        with pytest.raises(MError, match="The scheme 'mailto'"):
+            ev('Web.Contents("mailto:x@example.org")', Host())
+
     def test_escape(self):                                # WB27: EscapeDataString
         assert escape("a-._~Z9 /?é") == "a-._~Z9%20%2F%3F%C3%A9"
         assert escape("𐐨") == "%F0%90%90%A8"
@@ -206,6 +223,18 @@ class TestFetch:
         assert (e["Reason"], e["Message"], e["Detail"]) == ("DataSource.Error", "The operation has timed out",
                                                             "https://h/a")
         assert len(host.requests) == 3
+
+    def test_a_redirect_to_another_scheme_is_refused(self):     # WB42
+        host = Host({"https://h/a": WebResponse(302, "Found", [("Location", "file:/etc/passwd")], b"", "https://h/a")})
+        with pytest.raises(MError, match="We cannot handle redirect from HTTP/HTTPS protocols to other dissimilar ones."):
+            ev('Json.Document(Web.Contents("https://h/a"))', host)
+        assert len(host.requests) == 1
+
+    def test_two_calls_one_request(self):                  # WB55: the first success answers the same request again
+        host = Host({"https://h/a": [b"[1]", b"[2]"]})
+        assert ev('{Json.Document(Web.Contents("https://h/a")), Json.Document(Web.Contents("https://h/a"))}', host) \
+            == [[1], [1]]
+        assert len(host.requests) == 1
 
     def test_a_read_that_succeeds_is_kept(self):
         host = Host({"https://h/a": b"[5]"})
