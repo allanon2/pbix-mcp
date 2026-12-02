@@ -71,8 +71,9 @@ class TestUrls:
         assert url("https://h/a?b=1", None, Record.of({"b": []})) == "https://h/a?b=1"   # an empty list adds nothing
         assert url("https://h/a?b=1", None, Record.of({"b": ["2", "3"]})) == "https://h/a?b=2&b=3"
 
-    def test_query_not_a_record_is_ignored(self):         # WB23
-        assert url("https://h/a?b=c+d", None, "z=1") == "https://h/a?b=c+d"
+    def test_query_not_a_record_is_an_error(self):        # Desktop 2.157 on the NUC, 2026-12-02 (not WB23's "ignored")
+        with pytest.raises(MError, match='We cannot convert the value "z=1" to type Record.'):
+            ev('Web.Contents("https://h/a", [Query = "z=1"])', Host())
 
     def test_no_scheme_is_http_and_host_lower(self):      # WB14, WB16
         assert url("Example.ORG:80/a") == "http://example.org/a"

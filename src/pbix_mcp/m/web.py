@@ -343,6 +343,8 @@ def _prepare(url: Any, options: Any) -> _Call:
     if relative is not None:
         relative = _text(relative)
     query = _get(options, "Query")
+    if query is not None and not isinstance(query, Record):    # measured on Desktop 2.157 (#105w): not ignored
+        raise _cast(query, "Record")
     composed = compose(url, relative, query)
     if composed.scheme in ("file", "ftp"):
         raise SourceUnsupported(url, f"Web.Contents of a {composed.scheme} URL: a refresh here reads only http and "
