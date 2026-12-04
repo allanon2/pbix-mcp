@@ -1280,7 +1280,8 @@ def _from_text_fn(kind: str, fn_name: str) -> Callable[[Any], Function]:
                 return None
             name = resolve_culture(culture, evaluator.culture)
             if kind == "date":
-                return to_date(s, name, evaluator.time_zone)
+                from .helpers import engine_clock, engine_zone
+                return to_date(s, name, evaluator.time_zone, engine_clock(evaluator), engine_zone(evaluator))
             if kind == "datetime":
                 return datetime_from_text(s, name, evaluator)
             return time_from_text(s, name, evaluator)

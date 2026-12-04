@@ -114,7 +114,8 @@ _ISO_FORMATS = ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "
                 "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d")
 
 
-def _parse_datetime(text: str, culture: str) -> tuple[dt.datetime, bool]:
+def _parse_datetime(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
+                    now_zone: Optional[dt.tzinfo] = None) -> tuple[dt.datetime, bool]:
     """(the value, whether the text gives a time of day): an ISO form, else as .NET's DateTime.TryParse reads the
     text in the culture (``dtparse``; #189's probes). A date with a time is one whose hour or minute isn't 0, or
     whose text holds the culture's time separator, AM or PM, as a Desktop refresh's Date.From tells them."""
@@ -128,7 +129,7 @@ def _parse_datetime(text: str, culture: str) -> tuple[dt.datetime, bool]:
         except ValueError:
             continue
     try:
-        value = dtparse.try_parse(text, culture)
+        value = dtparse.try_parse(text, culture, clock, now_zone)   # the engine's "now" (#387)
     except dtparse.Unsupported as e:
         raise _error(str(e)) from None
     if value is None:
@@ -357,7 +358,8 @@ def _match_exact(text: str, tokens: list[tuple[str, str]], c: Any) -> Optional[d
     return d
 
 
-def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
+def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None,
+            clock: Optional[Callable[[], dt.datetime]] = None, now_zone: Optional[dt.tzinfo] = None) -> Any:
     """Date.From of a value, in a resolved culture; Table.TransformColumnTypes' date conversion is the same function
     (W1-W18). A datetimezone is read in ``zone``, the engine's time zone (None: the machine's)."""
     if v is None:
@@ -389,7 +391,7 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None) -> Any:
     if exact is not None:
         return exact                                      # W13
     try:
-        d, timed = _parse_datetime(v, culture)            # W13, W14
+        d, timed = _parse_datetime(v, culture, clock, now_zone)   # W13, W14; the engine's "now" (#387)
     except MError as e:
         if e.reason != "DataFormat.Error" and not _time_marks(v, culture):
             raise                     # a refusal keeps its reason

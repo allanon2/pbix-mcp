@@ -476,7 +476,8 @@ def _date_from(evaluator: Any) -> Function:
         # W2: the culture is resolved before the value's kind is looked at (C5's error for an unknown name);
         # W17: a neutral one resolves too, and fails only where text is parsed
         name = resolve_culture(culture, evaluator.culture)
-        return to_date(value, name, evaluator.time_zone)
+        from .helpers import engine_clock, engine_zone
+        return to_date(value, name, evaluator.time_zone, engine_clock(evaluator), engine_zone(evaluator))
     return Function("Date.From", call, 1, 2)
 
 

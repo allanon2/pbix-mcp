@@ -917,14 +917,16 @@ def _ticks(fraction: float) -> dt.timedelta:
     return dt.timedelta(microseconds=round(fraction * 10_000_000) // 10)
 
 
-def try_parse(text: str, culture: str) -> Optional[dt.datetime]:
+def try_parse(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
+              zone: Optional[dt.tzinfo] = None) -> Optional[dt.datetime]:
     """DateTime.TryParse(text, culture, DateTimeStyles.None) for a culture in CULTURE_DATA: the value, or None when
-    .NET can't read it. Raises Unsupported for text naming a zone or an offset, and for what isn't measured."""
+    .NET can't read it. Raises Unsupported for text naming a zone or an offset, and for what isn't measured. "Now"
+    (GetDateTimeNow, for a default year or date) is ``clock``'s in ``zone``; None: the host's (#387)."""
     c = CULTURE_DATA[culture]
     if not text:
         return None
     try:
-        return _parse(text, c)
+        return _parse(text, c, _Result(clock=clock, zone=zone))
     except _Fail:
         return None
 
