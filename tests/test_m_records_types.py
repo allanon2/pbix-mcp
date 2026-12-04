@@ -191,3 +191,9 @@ def test_list_item_of_another_kind():
 def test_field_values_keep_errors_as_items():
     v = evaluate('Record.FieldValues([a = error "x"])')
     assert isinstance(v[0], CellError)
+
+
+def test_closures_of_one_untyped_expression_share_their_type():
+    assert evaluate("let g = () => (x) => x in Value.Type(g()) = Value.Type(g())") is True
+    assert evaluate("let fs = List.Transform({1, 2}, (i) => (x) => x + i) in Value.Type(fs{0}) = Value.Type(fs{1})") is True
+    assert evaluate("Value.Type((x) => x) = Value.Type((x) => x)") is False            # two expressions

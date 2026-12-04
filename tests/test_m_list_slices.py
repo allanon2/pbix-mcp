@@ -268,3 +268,25 @@ def test_bad_comparer():
         "List.Sort: a comparer giving inconsistent results isn't supported yet."           # LX33
     assert message('Table.Sort(Table.FromColumns({{1..40}}), (x, y) => -1)[Column1]') == \
         "The custom comparer resulted in an invalid sort."                                  # S10
+
+
+# --- review 2026-12-05 ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("m, text", [
+    ('List.FirstN(List.Sort({1, error "x"}), 0)', "x"),               # TakeEnumerator opens its source at once
+    ('List.FirstN(List.Sort({2, 1}, (x, y) => error "c"), 0)', "c"),
+    ('List.FirstN(List.Reverse(List.Select({1, 2}, each error "s")), 0)', "s"),
+    ('List.Alternate(List.Sort({1, error "x"}), 0, 0)', "x"),
+    ('List.Skip(List.Sort({1, error "x"}), 5)', "x"),
+])
+def test_an_enumerator_opens_its_source(m, text):
+    assert message(m) == text
+
+
+def test_last_n_zero_reads_nothing():
+    assert evaluate('List.LastN(List.Sort({1, error "x"}), 0)') == []     # ListValue.Empty before enumerating
+
+
+def test_combine_can_be_retyped():
+    assert evaluate("Value.Type(Value.ReplaceType(List.Combine({{1}, {2}}), type {number})) = type list") is False
+    assert evaluate("Value.ReplaceType(List.Combine({{1}, {2}}), type {number})") == [1, 2]

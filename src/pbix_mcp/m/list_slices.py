@@ -86,12 +86,18 @@ def _logical(result: Any) -> bool:
 
 def _refs(source: list) -> Iterator[Any]:
     """The source's items as references (LX7a): an item's ``CellError`` is passed on; a failure of a lazy source's
-    enumeration (a ``CellError`` from a list whose ``failure_ends``) is raised."""
+    enumeration (a ``CellError`` from a list whose ``failure_ends``) is raised. The source is opened here, at once
+    (``list.GetEnumerator()``, which a sorted or reversed source does its work in), as each .NET enumerator below
+    opens its source when it is created, whatever it then reads."""
+    it = iter(source)
     ends = getattr(source, "failure_ends", False)
-    for item in source:
-        if ends and isinstance(item, CellError):
-            raise item.error
-        yield item
+
+    def items():
+        for item in it:
+            if ends and isinstance(item, CellError):
+                raise item.error
+            yield item
+    return items()
 
 
 def _source_type(out: Any, source: list) -> Any:
@@ -167,10 +173,13 @@ class _Take(_Streamed):
         self._n = n
 
     def _enumerate(self):
+        return self._take(_refs(self._source))           # TakeEnumerator(list.GetEnumerator(), count)
+
+    def _take(self, it):
         if self._n <= 0:
             return
         taken = 0
-        for item in _refs(self._source):
+        for item in it:
             yield item
             taken += 1
             if taken == self._n:
@@ -185,7 +194,9 @@ class _Skip(_Streamed):
         self._n = n
 
     def _enumerate(self):
-        it = _refs(self._source)
+        return self._skip(_refs(self._source))           # SkipEnumerator(list.GetEnumerator(), count)
+
+    def _skip(self, it):
         for _ in range(self._n):
             if next(it, MISSING) is MISSING:
                 return
@@ -201,7 +212,9 @@ class _Alternate(_Streamed):
         self._initial, self._skip, self._take = initial_take, skip_count, take_count
 
     def _enumerate(self):
-        it = _refs(self._source)
+        return self._alternate(_refs(self._source))      # SkipManyEnumerator(list.GetEnumerator(), ...)
+
+    def _alternate(self, it):
         initial_take = self._initial
         while True:
             if initial_take > 0:
@@ -230,7 +243,10 @@ class _TakeWhile(_Streamed):
         self._whilst = whilst
 
     def _enumerate(self):
-        for item in _refs(self._source):
+        return self._take_while(_refs(self._source))     # TakeWhileEnumerator(list.GetEnumerator(), whilst)
+
+    def _take_while(self, it):
+        for item in it:
             if not _logical(self._whilst.invoke([force(item)])):
                 return
             yield item
@@ -245,7 +261,9 @@ class _SkipWhile(_Streamed):
         self._whilst = whilst
 
     def _enumerate(self):
-        it = _refs(self._source)
+        return self._skip_while(_refs(self._source))     # SkipWhileEnumerator(list.GetEnumerator(), whilst)
+
+    def _skip_while(self, it):
         for item in it:
             if not _logical(self._whilst.invoke([force(item)])):
                 yield item
@@ -361,7 +379,9 @@ class _Split(_Streamed):
         self._size = page_size
 
     def _enumerate(self):
-        it = _refs(self._source)
+        return self._pages(_refs(self._source))          # SplitEnumerator(..., enumerable.GetEnumerator())
+
+    def _pages(self, it):
         single: Optional[_SinglePage] = None
         offset = 0
         while True:
@@ -383,21 +403,19 @@ class _Combined(_Streamed):
 
     def __init__(self, lists: list):
         super().__init__(lists)
-        self._type = None
+        from .list_types import once
+        self._list_type = once(self._union)              # an attribute, so Value.ReplaceType can replace it
 
     def _enumerate(self):
         for part in _refs(self._source):
             yield from _refs(_list_arg(part))
 
-    @property
-    def _list_type(self):
-        if self._type is None:
-            from .list_types import NONE, item_type, list_type_of, new_list_type, type_union
-            acc = NONE
-            for part in _refs(self._source):
-                acc = type_union(acc, item_type(list_type_of(_list_arg(part))))
-            self._type = new_list_type(acc)
-        return self._type
+    def _union(self):
+        from .list_types import NONE, item_type, list_type_of, new_list_type, type_union
+        acc = NONE
+        for part in _refs(self._source):
+            acc = type_union(acc, item_type(list_type_of(_list_arg(part))))
+        return new_list_type(acc)
 
 
 # --- Sort (LX28-LX35) ---------------------------------------------------------------------------------------------

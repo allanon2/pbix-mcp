@@ -410,7 +410,16 @@ class _Evaluator:
         fn = Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns,
                       closure=(self, scope))
         from .records_types import own_function_type
-        fn._own_type = own_function_type(params, types, returns)   # RT14: Value.Type(f), its own signature
+        if returns is None and all(t is None for t in types):
+            # RT14: an untyped function's type is compiled once per function expression (Compiler.CompileFunction)
+            # and every closure of it shares that object
+            own = n.__dict__.get("_own_function_type")
+            if own is None:
+                own = own_function_type(params, types, None)
+                n.__dict__["_own_function_type"] = own
+            fn._own_type = own
+        else:                                            # Value.ReplaceType's rewrite: its type expression per call
+            fn._own_type = own_function_type(params, types, returns)
         # A query rewrite's part of the body as a function in the same scope (a filter split around a join, J25).
         fn.rebody = lambda body: self._Function(dataclasses.replace(n, body=body), scope)  # type: ignore[attr-defined]
         return fn
