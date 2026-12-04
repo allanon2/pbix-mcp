@@ -458,6 +458,8 @@ class _Evaluator:
         if isinstance(t, ast.NullableType):
             return self.type_value(t.inner, scope).with_nullable()
         if isinstance(t, ast.RecordType):
+            if t.open and not t.fields:
+                return MType("record")         # `type [...]` is `type record` (RecordTypeValue.New: the Any static)
             return MType("record", fields=self.field_types(t, scope), open=t.open,
                          optional=tuple(f.name for f in t.fields if f.optional))
         if isinstance(t, ast.ListType):

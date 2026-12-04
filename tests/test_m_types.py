@@ -85,9 +85,10 @@ CASES = [
                                  '= Int64.Type'), True),
     ("TY10-distinct", lets('Type.ListItem(Value.Type(List.Distinct(c))) = Int64.Type'), True),
     ("TY10-distinct-new", lets('Value.Type(List.Distinct(c)) = Value.Type(c)'), False),
-    ("TY10-transform-hyp", lets('Value.Type(List.Transform(c, each _)) = type list'), True),
-    ("TY10-transform-declared-hyp", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v"))) '
-                                         '= type text'), True),
+    ("TY14-open-record-is-record", 'type [...] = type record', True),
+    ("TY15-open-record-takes-any-record", 'Type.Is(type [a = number], type [...])', True),
+    ("TY14-closed-record-is-not-record", 'type [a = number] = type record', False),
+    ("TY14-closed-empty-record-is-not-record", 'type [] = type record', False),
     ("TY10-values", lets('{List.Select(c, each _ > 1){0}, List.Count(List.Transform(c, each _ * 2))}'), [2, 2]),
     # TY11: & is typed by the union of the item types, at the first read
     ("TY11-plain", 'Value.Type({1} & {2}) = type list', True),
@@ -257,6 +258,14 @@ ERRORS = [
     ("HX35-nullable", 'Value.ReplaceType(1, type nullable number)',
      "We cannot convert the specified value to the specified type."),
     ("HX35-kind", 'Value.ReplaceType(1, Character.Type)', "We cannot convert the value 1 to type Text."),
+    # TY10 over a column list: measured false, false on the NUC (ty_probe_03 cells 5-6), mechanism unknown (#389)
+    ("TY10-transform-type-refused", lets('Value.Type(List.Transform(c, each _)) = type list'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
+    ("TY10-select-after-transform-refused",
+     lets('Value.Type(List.Select(List.Transform(c, each _), each true)) = type list'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
+    ("TY10-transform-item-refused", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v")))'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
 ]
 
 

@@ -221,13 +221,15 @@ def list_transform(items: Any, transform: Any) -> TransformedList:
         raise cast_error(transform, "Function")
     out = TransformedList(source, transform)
     if getattr(source, "_column_item", None) is not None:
-        # TY10: over a column list, a column list of the transformed column, typed by the transform's column type
-        # (M28's declared return type, read when the type is; unsettled (code): the NUC's probe 3)
-        from .covid_lists import _declared_type
-        from .list_types import new_list_type, once
-        item = once(lambda: _declared_type(transform))
-        out._column_item = item
-        out._list_type = once(lambda: new_list_type(item()))
+        # TY10: over a column list Desktop folds into a column of the transformed table, whose type isn't the
+        # transform's declared return: measured on the NUC (2026-12-05, ty_probe_03), `each _` over an Int64.Type
+        # column is neither `type list` nor `{any}`, and the code read so far doesn't explain it. Refused until the
+        # mechanism is found (pivot-studio #389); the items themselves are unaffected.
+        def unsettled() -> MType:
+            raise MError("Expression.Error", "The type of a List.Transform over a table column's list isn't "
+                                             "supported yet.")
+        out._column_item = unsettled
+        out._list_type = unsettled
     return out
 
 
