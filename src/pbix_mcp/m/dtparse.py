@@ -501,6 +501,8 @@ def _now_for(r: _Result) -> dt.datetime:
         return (utc + dt.timedelta(microseconds=r.offset // 10)).replace(tzinfo=None)
     if r.zone is not None:
         return utc.astimezone(r.zone).replace(tzinfo=None)
+    if r.clock is not None:
+        return utc.astimezone().replace(tzinfo=None)    # the engine's instant on the machine's clock face
     return _now()
 
 

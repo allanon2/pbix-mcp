@@ -171,7 +171,7 @@ class MType:
     # a list type with an item type is its own object (TY12, TY14): equal only to itself and its nullable forms
     ident: Optional[int] = None
     # a function type's return type (FunctionTypeValue.ReturnType, #390); None is `type function`'s, any
-    returns: Optional["MType"] = field(default=None, compare=False)
+    returns: Optional["MType"] = None
 
     def with_nullable(self) -> "MType":
         """The nullable form, built once per type and kept (TY12: a list type's cached nullable form; its
