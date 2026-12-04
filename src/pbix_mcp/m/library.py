@@ -26,6 +26,7 @@ from typing import Any, Callable, Optional, TypeVar
 
 from . import dtparse
 from .covid_lists import COVID_LISTS
+from .values import unascribed                   # TY32: an ascribed number is a number
 from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_text, force,
                      keep_row, kind_of)
 
@@ -405,9 +406,9 @@ def _binary_from_text(text: Any, encoding: Any = 0) -> Any:
         return None
     _need(text, "text", "Binary.FromText")
     try:
-        if encoding is None or type(encoding) is int and encoding == 0:
+        if encoding is None or type(unascribed(encoding)) is int and encoding == 0:
             return base64.b64decode("".join(text.split()), validate=True)
-        if type(encoding) is int and encoding == 1:
+        if type(unascribed(encoding)) is int and encoding == 1:
             return bytes.fromhex(text)
     except (binascii.Error, ValueError):
         raise _error("The text isn't valid for its binary encoding.", "DataFormat.Error") from None
@@ -421,9 +422,10 @@ def _binary_decompress(data: Any, compression: Any) -> Any:
     from .values import binary_bytes
     data = binary_bytes(data)
     try:
-        if type(compression) is int and compression == 1:   # Deflate: raw, as Desktop's "Enter data" stores rows
+        # Deflate: raw, as Desktop's "Enter data" stores rows
+        if type(unascribed(compression)) is int and compression == 1:
             return zlib.decompress(data, -zlib.MAX_WBITS)
-        if type(compression) is int and compression == 0:   # Compression.GZip
+        if type(unascribed(compression)) is int and compression == 0:   # Compression.GZip
             return gzip.decompress(data)
     except (zlib.error, OSError, EOFError):
         raise _error("The data couldn't be decompressed.", "DataFormat.Error") from None
@@ -647,6 +649,8 @@ from .helpers2 import DECLARED2, HELPERS2  # noqa: E402  (#105x: HX1-HX66)
 LIBRARY.update(HELPERS2); DECLARED_RETURNS.update(DECLARED2)  # noqa: E702
 from .helpers3 import DECLARED3, HELPERS3  # noqa: E402  (#384: TB1-TB12)
 LIBRARY.update(HELPERS3); DECLARED_RETURNS.update(DECLARED3)  # noqa: E702
+from .list_types import DECLARED_LIST_TYPES, LIST_TYPES  # noqa: E402  (#384: TY15, TY17, TY29)
+LIBRARY.update(LIST_TYPES); DECLARED_RETURNS.update(DECLARED_LIST_TYPES)  # noqa: E702
 from .conversions import CONVERSIONS, DECLARED_CONVERSIONS, transform_column_types  # noqa: E402  (CV1-CV64)
 LIBRARY.update(CONVERSIONS); DECLARED_RETURNS.update(DECLARED_CONVERSIONS)  # noqa: E702
 LIBRARY["Table.TransformColumnTypes"] = transform_column_types

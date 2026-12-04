@@ -62,27 +62,37 @@ def non_nullable(t: MType) -> MType:
         return t
     if t.kind == "any":
         return MType("anynonnull", False)
-    return replace(t, nullable=False)
+    back = t.__dict__.get("_non_nullable_form")         # a cached nullable form's own object (TY12, TY20)
+    return back if back is not None else replace(t, nullable=False)
 
 
 def type_equal(a: MType, b: MType) -> bool:
     """``=`` on two types (HL6): by identity. A primitive (with its facet; an enum's is Number's) is one object per
-    nullability; a record, table, list or function type with fields is a new object each time it is built."""
+    nullability; a record, table, list or function type with fields is a new object each time it is built; a list
+    type with an item type is its own object and its nullable form's (TY12, TY14)."""
     if a is b:
         return True
     if a.fields is not None or b.fields is not None:
         return False
     fa = None if a.facet in _ENUM_FACETS else a.facet
     fb = None if b.facet in _ENUM_FACETS else b.facet
-    return (a.kind, a.nullable, fa) == (b.kind, b.nullable, fb)
+    return (a.kind, a.nullable, fa, a.ident) == (b.kind, b.nullable, fb, b.ident)
 
 
 def value_type(value: Any) -> MType:
     """Value.Type (HL9-HL11): the value's own type, never a column's: a number is ``number`` (an Int64.Type cell
-    too); a list ``list``; a record a new closed record type of ``any`` fields; a table its table type."""
+    too) unless a type was ascribed to it (TY31, TY34); a list its own type, else ``list`` (TY1); a record a new
+    closed record type of ``any`` fields; a table its table type."""
     kind = kind_of(value)                               # an error value raises its own error (HL9)
     if kind == "null":
         return MType("null", True)
+    if kind == "list":
+        from .list_types import list_type_of
+        return list_type_of(value)
+    if kind in ("number", "text"):
+        own = getattr(value, "_m_type", None)           # an ascribed facet type (TY31, TY34)
+        if own is not None:
+            return own
     if kind == "record":
         own = getattr(value, "_own_type", None)         # a Value.ReplaceType record's given type (HX42)
         return own if own is not None else MType("record", fields=tuple((name, ANY) for name in value.fields))
@@ -209,7 +219,16 @@ def list_transform(items: Any, transform: Any) -> TransformedList:
     source = _list(items)
     if not isinstance(transform, Function):
         raise cast_error(transform, "Function")
-    return TransformedList(source, transform)
+    out = TransformedList(source, transform)
+    if getattr(source, "_column_item", None) is not None:
+        # TY10: over a column list, a column list of the transformed column, typed by the transform's column type
+        # (M28's declared return type, read when the type is; unsettled (code): the NUC's probe 3)
+        from .covid_lists import _declared_type
+        from .list_types import new_list_type, once
+        item = once(lambda: _declared_type(transform))
+        out._column_item = item
+        out._list_type = once(lambda: new_list_type(item()))
+    return out
 
 
 # --- Text.Length, Text.Upper (HL40-HL50) -------------------------------------------------------------------------

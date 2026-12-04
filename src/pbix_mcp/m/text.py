@@ -12,7 +12,6 @@ the text is null. ``Text.Contains`` alone converts nothing until it needs to (K2
 """
 from __future__ import annotations
 
-from dataclasses import replace
 
 from typing import Any, Optional
 
@@ -333,50 +332,10 @@ def _replace_value(value: Any, old: Any, new: Any) -> Any:
 REPLACE_VALUE = Function("Replacer.ReplaceValue", _replace_value, 3, 3)
 
 
-def _nullable(t: MType) -> bool:
-    return t.nullable or t.kind in ("any", "null")
-
-
-def _strip(t: MType) -> MType:
-    return replace(t, kind={"any": "anynonnull", "null": "none"}.get(t.kind, t.kind), nullable=False)
-
-
-def _make_nullable(t: MType) -> MType:
-    if t.kind == "none":
-        return MType("null", True)
-    if t.kind in ("any", "anynonnull"):
-        return ANY
-    return t if t.kind == "null" else t.with_nullable()
-
-
 def type_union(t1: MType, t2: MType) -> MType:
-    """Type.Union of two types (K44): equal types are kept; nullability is set aside and put back (the side that
-    already had it is kept); one kind keeps the second type (a number or a text drops its facets); null with
-    another kind makes that kind nullable; two kinds give any."""
-    if t1 == t2:
-        return t2
-    if _nullable(t1) or _nullable(t2):
-        s1, s2 = _strip(t1), _strip(t2)
-        r = type_union(s1, s2)
-        if r == s2 and _nullable(t2):
-            return t2
-        if r == s1 and _nullable(t1):
-            return t1
-        return _make_nullable(r)
-    k1, k2 = ("any" if t.kind == "anynonnull" else t.kind for t in (t1, t2))
-    if k1 == "none":
-        return t2
-    if k1 == k2 and k1 in ("list", "record", "table", "function"):
-        raise MError("Expression.Error", f"The union of two {k1} types isn't supported yet.")
-    if k1 == k2:
-        return MType(k1) if k1 in ("number", "text") else t2
-    if k1 == "null":
-        return t2 if k2 in ("null", "any") else _make_nullable(t2)
-    if k2 == "none":
-        return t1
-    if k2 == "null":
-        return _make_nullable(t1)
-    return t2 if k2 == "any" else t1 if k1 == "any" else ANY
+    """Type.Union of two types (K44): TypeAlgebra.Union, ``list_types.type_union`` (TY18-TY27)."""
+    from .list_types import type_union as union
+    return union(t1, t2)
 
 
 def _value_type(v: Any) -> MType:

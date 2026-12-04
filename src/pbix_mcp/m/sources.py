@@ -32,6 +32,7 @@ from decimal import Decimal
 from functools import partial
 from typing import Any, Callable, Optional
 
+from .values import unascribed                   # TY32: an ascribed number is a number
 from .values import (ANY, CellError, Function, LazyBinary, LazyTable, MError, MType, Record, Table, binary_bytes,
                      force, kind_of)
 
@@ -98,7 +99,7 @@ def _csv_document(source: Any, columns: Any = None, delimiter: Any = None, extra
         columns, delimiter, encoding, extra = get("Columns"), get("Delimiter"), get("Encoding"), get("ExtraValues")
         quote = QUOTE_CSV if get("QuoteStyle") is None else get("QuoteStyle")
         style = CSV_QUOTE_AFTER_DELIMITER if get("CsvStyle") is None else get("CsvStyle")
-    if (type(quote) is not int or type(style) is not int or quote not in (QUOTE_NONE, QUOTE_CSV)
+    if (type(unascribed(quote)) is not int or type(unascribed(style)) is not int or quote not in (QUOTE_NONE, QUOTE_CSV)
             or style not in (CSV_QUOTE_AFTER_DELIMITER, CSV_QUOTE_ALWAYS)):
         raise _error("Csv.Document: unknown QuoteStyle or CsvStyle.")
     if style == CSV_QUOTE_ALWAYS:
@@ -107,7 +108,7 @@ def _csv_document(source: Any, columns: Any = None, delimiter: Any = None, extra
         delimiter = ","
     if not (isinstance(delimiter, str) and len(delimiter) == 1):
         raise _error("Csv.Document: only a single-character delimiter is supported yet.")
-    if extra is not None and not (type(extra) is int and extra in (EXTRA_LIST, EXTRA_ERROR, EXTRA_IGNORE)):
+    if extra is not None and not (type(unascribed(extra)) is int and extra in (EXTRA_LIST, EXTRA_ERROR, EXTRA_IGNORE)):
         raise _error("Csv.Document: unknown ExtraValues.")
     text = _decode(source, 65001 if encoding is None else encoding)
     rows = _csv_records(text, delimiter, quote == QUOTE_CSV)
@@ -176,7 +177,7 @@ def _csv_columns(columns: Any, rows: list[list[str]]) -> list[str]:
     """Columns: a count, names, or (none given) the first record's width, as a Desktop refresh counts them."""
     if columns is None:
         return [f"Column{i + 1}" for i in range(len(rows[0]) if rows else 0)]
-    if type(columns) is int and columns >= 0:
+    if type(unascribed(columns)) is int and columns >= 0:
         return [f"Column{i + 1}" for i in range(columns)]
     if isinstance(columns, list) and all(isinstance(force(c), str) for c in columns):
         names = [str(force(c)) for c in columns]
@@ -195,7 +196,7 @@ def _decode(source: Any, encoding: Any) -> str:
     if not isinstance(source, (bytes, LazyBinary)):
         raise _error(f"Csv.Document needs text or binary, not {kind_of(source)}.")
     source = binary_bytes(source)
-    if type(encoding) is not int or encoding not in ENCODINGS:
+    if type(unascribed(encoding)) is not int or encoding not in ENCODINGS:
         raise _error(f"The text encoding {encoding!r} isn't supported yet.")
     name = ENCODINGS[encoding]
     # A byte order mark wins over the encoding given: a Desktop refresh reads a UTF-16 file given 65001, and a

@@ -645,7 +645,8 @@ def _row_count(table: Any) -> int:
 
 
 def _column_names(table: Any) -> list[str]:
-    return list(_need_table(table, "Table.ColumnNames").columns)
+    from .list_types import TEXT_LIST, TypedList
+    return TypedList(_need_table(table, "Table.ColumnNames").columns, TEXT_LIST)   # TY3: the shared {text}
 
 
 # --- Table.ExpandRecordColumn -----------------------------------------------------------------------------------------

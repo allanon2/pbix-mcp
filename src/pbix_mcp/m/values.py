@@ -166,9 +166,22 @@ class MType:
     fields: Optional[tuple[tuple[str, "MType"], ...]] = None
     open: bool = False                       # a record type's ``...`` (HX37)
     optional: tuple[str, ...] = ()           # a record type's optional fields, a function type's optional parameters
+    # a list type's item type (TY12); None is ``type list``'s, the any type
+    item: Optional["MType"] = field(default=None, compare=False)
+    # a list type with an item type is its own object (TY12, TY14): equal only to itself and its nullable forms
+    ident: Optional[int] = None
 
     def with_nullable(self) -> "MType":
-        return replace(self, nullable=True)
+        """The nullable form, built once per type and kept (TY12: a list type's cached nullable form; its
+        non-nullable form is this object again, TY20)."""
+        if self.nullable:
+            return self
+        cached = self.__dict__.get("_nullable_form")
+        if cached is None:
+            cached = replace(self, nullable=True)
+            object.__setattr__(cached, "_non_nullable_form", self)
+            object.__setattr__(self, "_nullable_form", cached)
+        return cached
 
 
 ANY = MType("any", True)
@@ -436,6 +449,88 @@ def kind_of(value: Any) -> str:
     if isinstance(value, Function):
         return "function"
     raise TypeError(f"not an M value: {value!r}")
+
+
+# --- a facet type ascribed to a number or a text (TY30-TY34) ----------------------------------------------------------
+# The wrapper is the value with the type object it was given, which Value.Type returns (TY31, TY34). It is the number
+# or text itself for everything else: equality, ordering and hashing are the inner value's (TY32), and Python's
+# arithmetic and string operations build plain values, so the type goes with them (TY33). No ``__repr__`` of their own:
+# the number's and text's own text is what formatting reads (Text.From, TY33).
+
+class AscribedInt(int):
+    def __new__(cls, value: int, m_type: MType) -> "AscribedInt":
+        obj = super().__new__(cls, value)
+        obj._m_type = m_type
+        return obj
+
+    def __reduce__(self) -> Any:
+        return AscribedInt, (int(self), self._m_type)
+
+
+class AscribedFloat(float):
+    def __new__(cls, value: float, m_type: MType) -> "AscribedFloat":
+        obj = super().__new__(cls, value)
+        obj._m_type = m_type
+        return obj
+
+    def __reduce__(self) -> Any:
+        return AscribedFloat, (float(self), self._m_type)
+
+
+class AscribedDecimal(DoubleDecimal):
+    def __new__(cls, value: DoubleDecimal, m_type: MType) -> "AscribedDecimal":
+        obj = super().__new__(cls, float(value), value.decimal)
+        obj._m_type = m_type
+        return obj
+
+    def __reduce__(self) -> Any:
+        return AscribedDecimal, (DoubleDecimal(float(self), self.decimal), self._m_type)
+
+
+class AscribedText(str):
+    def __new__(cls, value: str, m_type: MType) -> "AscribedText":
+        obj = super().__new__(cls, value)
+        obj._m_type = m_type
+        return obj
+
+    def __reduce__(self) -> Any:
+        return AscribedText, (str.__str__(self), self._m_type)
+
+
+def unascribed(value: Any) -> Any:
+    """The plain number or text inside an ascribed one (TY31's inner value); any other value as itself."""
+    if isinstance(value, AscribedDecimal):
+        return DoubleDecimal(float(value), value.decimal)
+    if isinstance(value, AscribedInt):
+        return int(value)
+    if isinstance(value, AscribedFloat):
+        return float(value)
+    if isinstance(value, AscribedText):
+        return str.__str__(value)
+    return value
+
+
+def ascribe_number(value: Any, t: MType) -> Any:
+    """NumberValue.New(inner, meta, T) (TY31): the inner number itself when T is the ``type number`` object, else a
+    new wrapper of the inner number (so wrappers never nest, and ``type number`` gives the plain number back). An enum
+    type (Day.Type) is its own object, so it wraps (its identity is Number's, HL4). No range or integrality check."""
+    inner = unascribed(value)
+    if t.facet is None:
+        return inner
+    if isinstance(inner, DoubleDecimal):
+        return AscribedDecimal(inner, t)
+    if isinstance(inner, int):
+        return AscribedInt(inner, t)
+    return AscribedFloat(inner, t)
+
+
+def ascribe_text(value: str, t: MType) -> Any:
+    """TextValue.New(this, meta, T) (TY34): the value itself, a wrapper too, when T is the ``type text`` object, so a
+    Character.Type text re-ascribed ``type text`` keeps Character.Type (unsettled (code): the NUC's probe 10); else a
+    new wrapper of the string. No length or format check."""
+    if t.facet is None:
+        return value
+    return AscribedText(str.__str__(value), t)
 
 
 class LazyTable(Table):

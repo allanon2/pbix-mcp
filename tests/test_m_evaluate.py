@@ -311,7 +311,9 @@ class TestTables:
             "Record.FieldNames", "Number.NaN", "Number.PositiveInfinity", "Number.NegativeInfinity", "Number.Epsilon",
             "List.Distinct", "Table.ToRecords", "Table.Column", "Value.ReplaceType", "Number.Random",
             "Number.RandomBetween", "DateTimeZone.FromFileTime", "DateTime.FromFileTime", "Number.IntegerDivide",
-            "Date.AddDays"}
+            "Date.AddDays",
+            # #384 (pbix_mcp.m.helpers3, audit TB; pbix_mcp.m.list_types, audit TY)
+            "Number.IsNaN", "Number.ToText", "Table.ColumnCount", "#binary", "Type.Is", "Type.ListItem", "Type.Union"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",

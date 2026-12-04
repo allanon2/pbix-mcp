@@ -247,7 +247,8 @@ class _Evaluator:
             if n.optional and n.name not in target.columns:
                 return None
             i = target.index(n.name)
-            return [row[i] for row in target.rows]
+            from .list_types import ColumnList
+            return ColumnList([row[i] for row in target.rows], target.types[i])   # TY5
         raise MError("Expression.Error", f"Can't access field '{n.name}' of a {kind_of(target)} value.")
 
     def _FieldProjection(self, n: ast.FieldProjection, scope: _Scope) -> Any:
@@ -357,8 +358,12 @@ class _Evaluator:
             left = self.eval(n.left, scope)
             return self.eval(n.right, scope) if left is None else left  # type: ignore[arg-type]
         if op == "meta":
-            self.eval(n.right, scope)  # type: ignore[arg-type]
-            return self.eval(n.left, scope)   # metadata doesn't change the value
+            meta = self.eval(n.right, scope)  # type: ignore[arg-type]
+            value = self.eval(n.left, scope)   # metadata doesn't change the value
+            if isinstance(value, MType) and isinstance(meta, Record) and "DomainValues" in meta:
+                # TY21: a type's domain changes Type.Union's answers, and types here carry no metadata
+                raise MError("Expression.Error", "A type's DomainValues metadata isn't supported yet (TY21).")
+            return value
         left = self.eval(n.left, scope)
         if op in ("as", "is"):
             t = self.type_value(n.right, scope)  # type: ignore[arg-type]
@@ -456,7 +461,8 @@ class _Evaluator:
             return MType("record", fields=self.field_types(t, scope), open=t.open,
                          optional=tuple(f.name for f in t.fields if f.optional))
         if isinstance(t, ast.ListType):
-            return MType("list")
+            from .list_types import new_list_type
+            return new_list_type(self.type_value(t.item, scope))   # TY12: a new list type, `{any}` is `type list`
         if isinstance(t, ast.FunctionType):
             # its parameters, so Value.ReplaceType can count them (HX39); `type function` alone has none (abstract)
             return MType("function", fields=tuple((p.name, ANY if p.type is None else self.type_value(p.type, scope))
@@ -597,7 +603,8 @@ def _binary(op: str, left: Any, right: Any) -> Any:
             from .text import join_text
             return join_text(left, right)                  # UTF-16 String + String (TextValue.cs 108-117)
         if kl == kr == "list":
-            return left + right
+            from .list_types import CombinedList
+            return CombinedList(left + right, (left, right))   # TY11: typed by the union of the item types
         if kl == kr == "record":
             return Record({**left.fields, **right.fields})
         if kl == "date" and kr == "time":

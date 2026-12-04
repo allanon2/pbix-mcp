@@ -25,6 +25,7 @@ from .covid_lists import SelectedList
 from .dates import _int32, cast_error
 from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
+from .values import ascribe_number, ascribe_text  # TY31, TY34
 from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
                      decimal_number, force, kind_of)
 
@@ -52,7 +53,8 @@ def _field_names(record: Any) -> list:
     record = force(record)
     if not isinstance(record, Record):
         raise cast_error(record, "Record")               # HX1: not nullable
-    return list(record.fields)                           # HX2: keys in order, no value read
+    from .list_types import TEXT_LIST, TypedList
+    return TypedList(record.fields, TEXT_LIST)          # HX2: keys in order, no value read; TY2: the shared {text}
 
 
 # --- List.Distinct (HX8-HX22) ---------------------------------------------------------------------------------------
@@ -155,7 +157,15 @@ def _list_distinct(items: Any, criteria: Any = None) -> DistinctList:
     if not isinstance(items, list):
         raise cast_error(items, "List")                  # HX8: not nullable
     selector, equality = _distinct_criteria(criteria)    # HX9: resolved at the call
-    return DistinctList(items, selector, equality)
+    from .list_types import column_item, list_type_of, new_list_type, once
+    out = DistinctList(items, selector, equality)
+    column = getattr(items, "_column_item", None)
+    if column is not None and force(criteria) is None:  # TY10: a column list folds, a new {column type}
+        out._column_item = column
+        out._list_type = once(lambda: new_list_type(column_item(items)))
+    else:
+        out._list_type = lambda: list_type_of(items)     # HX20, TY8: the source's type object
+    return out
 
 
 # --- Table.ToRecords, Table.Column (HX23-HX32) ----------------------------------------------------------------------
@@ -185,7 +195,10 @@ def _raiser(error: MError):
 
 def _to_records(table: Any) -> list:
     t = _table(table)                                    # HX23
-    return [_row_record(t, row) for row in t.rows]       # HX24
+    from .helpers import value_type
+    from .list_types import TypedList, new_list_type, row_of
+    rows = [_row_record(t, row) for row in t.rows]       # HX24
+    return TypedList(rows, new_list_type(row_of(value_type(t))))   # TY4: a new {row type}
 
 
 def _table_column(table: Any, column: Any) -> list:
@@ -194,7 +207,8 @@ def _table_column(table: Any, column: Any) -> list:
     if not isinstance(column, str):
         raise cast_error(column, "Text")
     i = t.index(column)                                  # HX30: at the call, the name as detail
-    return [row[i] for row in t.rows]                    # HX31: an error cell is its item's error
+    from .list_types import ColumnList
+    return ColumnList([row[i] for row in t.rows], t.types[i])   # HX31; TY5: a new {column type}
 
 
 # --- Value.ReplaceType (HX33-HX42) ----------------------------------------------------------------------------------
@@ -235,12 +249,14 @@ def _replace_type(value: Any, t: Any) -> Any:
     if kind in _PRIMITIVE:
         if t.nullable:
             raise _same_kind(value, t)                   # HX35: a non-null value, a nullable type
-        if t.facet is not None:
-            raise _err(f"Value.ReplaceType to {t.facet} isn't supported yet: the value would need to carry the "
-                       f"type, which Value.Type then gives (HX35).")
-        return value
+        if kind == "number":
+            return ascribe_number(value, t)              # TY31
+        if kind == "text":
+            return ascribe_text(value, t)                # TY34
+        return value                                     # TY35: no alias types
     if kind == "list":
-        return value                                     # HX36: any list type; items not checked
+        from .list_types import cast_list
+        return cast_list(value, t)                       # HX36, TY6: any list type; items not checked
     if kind == "record":                                 # HX37: closed, same count, none optional; names by position
         names = [n for n, _ in (t.fields or ())]
         if t.fields is None or t.open or t.optional or len(names) != len(value.fields):

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from .values import unascribed                   # TY32: an ascribed number is a number
 from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, LazyTable, MError, MType, Record, Table,
                      Thunk, force, keep_row, kind_of, project_row)
 
@@ -60,7 +61,7 @@ def _names(columns: Any, what: str) -> list[str]:
 def _missing(value: Any, what: str, allowed: tuple[int, ...]) -> int:
     if value is None:
         return MISSING_ERROR
-    if type(value) is int and value in allowed:
+    if type(unascribed(value)) is int and value in allowed:
         return value
     raise _error(f"{what}: MissingField value {value!r} isn't supported.")
 
@@ -320,7 +321,8 @@ def _before_delimiter(text: Any, delimiter: Any, index: Any = None) -> Any:
         n, where = force(index[0]), force(index[1])
     elif index is not None:
         n = index
-    if not (type(n) is int and n >= 0 and type(where) is int and where in (FROM_START, FROM_END)):
+    if not (type(unascribed(n)) is int and n >= 0
+            and type(unascribed(where)) is int and where in (FROM_START, FROM_END)):
         raise _error("Text.BeforeDelimiter: the index must be a count, or {count, RelativePosition}.")
     positions = []
     start = 0

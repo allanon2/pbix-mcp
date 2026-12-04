@@ -293,7 +293,13 @@ def _list_select(items: Any, selection: Any) -> list:
     """The items the selection keeps, tested when the list is read, again on every read (M19)."""
     items = _as(items, list, "List")
     selection = _as(selection, Function, "Function")
-    return SelectedList(items, selection)
+    out = SelectedList(items, selection)
+    column = getattr(items, "_column_item", None)
+    if column is not None:                               # TY10: a column list folds, a new {column type}
+        from .list_types import column_item, new_list_type, once
+        out._column_item = column
+        out._list_type = once(lambda: new_list_type(column_item(items)))
+    return out
 
 
 # --- Table.TransformColumns --------------------------------------------------------------------------------------------

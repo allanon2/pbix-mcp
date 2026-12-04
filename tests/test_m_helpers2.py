@@ -175,8 +175,9 @@ def test_hx35_primitives():
     assert ev("Value.ReplaceType(2, type number)") == 2
 
 
-def test_hx35_a_facet_type_is_refused_not_silently_dropped():
-    assert "isn't supported yet" in err("Value.ReplaceType(1, Int64.Type)").message
+def test_hx35_a_facet_type_is_carried_ty31():
+    # was refused until the value could carry its type; now it does (TY31, measured: x_replace_type_primitive)
+    assert ev("Value.Type(Value.ReplaceType(1, Int64.Type)) = Int64.Type") is True
 
 
 def test_hx41_type_value_text():
