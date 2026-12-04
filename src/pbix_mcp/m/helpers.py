@@ -609,7 +609,7 @@ def _from(evaluator: Any) -> Function:
         if kind == "text":
             if _null_text(value):
                 return None                             # HL66
-            return _parse_no_format(value, name, zone)
+            return _parse_no_format(value, name, zone, engine_clock(evaluator))
         raise MError("DataFormat.Error", _NOT_DTZ, value)   # HL67
     return Function("DateTimeZone.From", call, 1, 2)
 
@@ -619,7 +619,14 @@ _SORTABLE = "yyyy'-'MM'-'dd HH':'mm':'ss'Z'"
 _RFC1123 = "ddd, dd MMM yyyy HH':'mm':'ss 'GMT'"
 
 
-def _parse_no_format(text: str, culture: str, zone: dt.tzinfo) -> dt.datetime:
+def engine_clock(evaluator: Any) -> Callable[[], dt.datetime]:
+    """The machine's clock as .NET reads it during a parse (DateTime.Now, UtcNow): the evaluation's instant moved on
+    by the time elapsed since it started."""
+    from .evaluate import _monotonic
+    return lambda: evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
+
+
+def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[], dt.datetime]) -> dt.datetime:
     """HL70: the fast ISO date-time-offset parse, then the sortable and RFC 1123 patterns, then the culture's lenient
     parse (a text with no offset takes the engine zone's offset of its wall time)."""
     fast = fast_iso_offset(text)
@@ -632,7 +639,7 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo) -> dt.datetime:
         return add_zone(exact, zone)
     failed = MError("DataFormat.Error", _CANT_PARSE, text)
     try:
-        got = dtparse.try_parse_offset(text, culture)   # DateTimeOffset.TryParse (#381: offsets read)
+        got = dtparse.try_parse_offset(text, culture, clock, zone)   # DateTimeOffset.TryParse (#381: offsets read)
     except dtparse.Unsupported as e:
         raise MError("Expression.Error", f"DateTimeZone: {e}") from None
     if got is None:
@@ -666,7 +673,6 @@ _TRUNCATED = "We couldn't parse your format string as it appears to be truncated
 def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[str]) -> Optional[dt.datetime]:
     """HL69 then HL71: Power Query's check of the format (only truncation applies to a datetimezone), then
     DateTimeOffset.TryParseExact with the format as given; a failure is DataFormat.Error with [Text, Format, Culture]."""
-    from .evaluate import _monotonic
     from .library import _null_text, resolve_culture
     if not dtexact.format_is_valid(fmt):
         raise MError("Parameter.Error", _TRUNCATED, Record.of({"Format": fmt}))
@@ -687,7 +693,7 @@ def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[st
 
     def now_ticks(offset: Optional[int]) -> int:
         # GetDateTimeNow: .NET reads the machine's clock here, not M's fixed instant
-        utc = evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
+        utc = engine_clock(evaluator)()
         wall = utc.replace(tzinfo=None) + dt.timedelta(microseconds=offset // 10) if offset is not None \
             else utc.astimezone(zone).replace(tzinfo=None)
         return _wall_ticks(wall)
@@ -797,7 +803,7 @@ def _from_text(evaluator: Any) -> Function:
         name = resolve_culture(culture, evaluator.culture)
         if _null_text(s):
             return None
-        return _parse_no_format(s, name, engine_zone(evaluator))
+        return _parse_no_format(s, name, engine_zone(evaluator), engine_clock(evaluator))
     return Function("DateTimeZone.FromText", call, 1, 2)
 
 

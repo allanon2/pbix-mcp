@@ -802,10 +802,17 @@ def _xsd_duration(s: str) -> Optional[int]:
     return -ticks if m.group(1) else ticks
 
 
-def _timespan_exact(s: str) -> Optional[int]:
+def _wrap64(n: int) -> int:
+    return (n + 2 ** 63) % 2 ** 64 - 2 ** 63
+
+
+def _timespan_exact(s: str, positive: bool = True) -> Optional[int]:
     """TimeSpan.TryParseExact with the formats "%d", "d\\.h\\:m", "d\\.h\\:m\\:s", "d\\.h\\:m\\:s\\.FFFFFFF",
     "h\\:m", "h\\:m\\:s", "h\\:m\\:s\\.FFFFFFF" (DUV 10-13): days 1-8 digits, hours, minutes and seconds 1-2 digits
-    within 23, 59, 59; 1-7 fraction digits; days ≤ 10 675 199 and the total within a long."""
+    within 23, 59, 59; 1-7 fraction digits; days ≤ 10 675 199. TryTimeToTicks (.NET Framework): whole milliseconds
+    within TimeSpan's, then milliseconds × 10 000 plus the fraction in Int64, which wraps; a positive parse fails on a
+    negative sum. With AssumeNegative (``positive`` False) the wrapped sum is returned for the caller to negate, so
+    TimeSpan.MinValue's text parses (Desktop, v_duration_min)."""
     import re
     m = re.fullmatch(r"(?:(\d{1,8})\.)?(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d{0,7}))?)?|(\d{1,8})", s, re.ASCII)   # .NET reads 0-9 only
     if not m:
@@ -823,8 +830,11 @@ def _timespan_exact(s: str) -> Optional[int]:
             return None
     if days > _MAX_DAYS:
         return None
-    ticks = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 10_000_000 + int((frac + "0000000")[:7])
-    return ticks if ticks <= _LONG[1] else None
+    ms = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000
+    if ms > _LONG[1] // 10_000:                  # TimeSpan.MaxMilliSeconds
+        return None
+    ticks = _wrap64(ms * 10_000 + int((frac + "0000000")[:7]))
+    return None if positive and ticks < 0 else ticks
 
 
 def duration_try_parse(text: str) -> Optional[int]:
@@ -838,11 +848,11 @@ def duration_try_parse(text: str) -> Optional[int]:
     negative = s.startswith("-")
     if negative:
         s = s[1:]
-    ticks = _timespan_exact(s)
+    ticks = _timespan_exact(s, positive=not negative)
     if ticks is None:
         return None
     if negative:
-        ticks = -ticks
+        ticks = _wrap64(-ticks)                  # TryParseByFormat: ticks = -ticks, in Int64
         if ticks > 0:
             return None
     return ticks
@@ -984,12 +994,13 @@ def datetime_from_text(text: str, name: str, evaluator: Any) -> dt.datetime:
     DateTime.TryParse, kept (IP 149) when the text has no zone, or when DateTimeOffset.TryParse(text, AssumeUniversal)
     reads it with offset zero ("Z", "+00:00"): that one is the machine's local time (CV43, #385: the engine zone's
     wall time, as .NET Framework's AdjustTimeZoneToLocal); any other offset fails the parse."""
+    from .helpers import engine_clock, engine_zone
     fast = fast_iso_datetime(text)
     if fast is not None:
         return fast
     _held_dates(name, "datetime")
     try:
-        got = dtparse.try_parse_zoned(text, name)
+        got = dtparse.try_parse_zoned(text, name, clock=engine_clock(evaluator), zone=engine_zone(evaluator))
     except dtparse.Unsupported as e:
         raise MError("Expression.Error", str(e)) from None
     if got is None:
@@ -997,7 +1008,7 @@ def datetime_from_text(text: str, name: str, evaluator: Any) -> dt.datetime:
     wall, offset, time_only = got
     if offset is None:
         return wall
-    dto = dtparse.try_parse_offset(text, name)       # with AssumeUniversal: the text's own offset, as it has one
+    dto = dtparse.try_parse_offset(text, name, engine_clock(evaluator), engine_zone(evaluator))   # AssumeUniversal: the text's own offset, as it has one
     if dto is None or dto[1] != 0:
         raise MError("DataFormat.Error", _CANT_PARSE_DATETIME, text)
     local = _to_local(wall, offset, evaluator, time_only)
@@ -1036,8 +1047,10 @@ def _to_local(wall: dt.datetime, offset: int, evaluator: Any, time_only: bool = 
             when = dt.datetime.min + dt.timedelta(microseconds=utc // 10)
             _windows_rules(when, zone)
             # GetUtcOffsetFromUtc, added in ticks (the sum may pass DateTime's range, which fails below); within two
-            # days of the range's end the offset is read two days inside it (no zone changes offset in those days)
-            near = when + dt.timedelta(days=-2 if when > dt.datetime.max - dt.timedelta(days=2) else 0)
+            # days of either end of the range the offset is read two days inside it (no zone changes offset there)
+            edge = dt.timedelta(days=2)
+            near = when - edge if when > dt.datetime.max - edge else when + edge if when < dt.datetime.min + edge \
+                else when
             off = near.replace(tzinfo=dt.timezone.utc).astimezone(zone).utcoffset()
             assert off is not None
             local = utc + int(off.total_seconds()) * 10_000_000
@@ -1082,6 +1095,7 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
     and short time patterns (NoCurrentDateDefault, AssumeLocal); then the lenient DateTime.TryParse
     (NoCurrentDateDefault), kept only when its date is 0001-01-01 and the lower-cased text holds no date separator,
     no "t" and starts with no sign (CV47, #385). Each keeps the time of day."""
+    from .helpers import engine_clock, engine_zone
     fast = fast_iso_time(text)
     if fast is not None:
         return fast
@@ -1096,7 +1110,8 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
     if c.date_sep in low or "t" in low or low.startswith(("-", "+")):
         raise failed                             # IP 75 refuses whatever the parse gives
     try:
-        zoned = dtparse.try_parse_zoned(text, name, no_current_date_default=True)
+        zoned = dtparse.try_parse_zoned(text, name, no_current_date_default=True, clock=engine_clock(evaluator),
+                                        zone=engine_zone(evaluator))
     except dtparse.Unsupported as e:
         raise MError("Expression.Error", f"Time.From: {e}") from None
     if zoned is None:
@@ -1114,11 +1129,10 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
 
 def _local_now_ticks(evaluator: Any) -> Callable[[Optional[int]], int]:
     """GetDateTimeNow for a DateTime parse: the machine's local now (the engine zone's wall time of the clock)."""
-    from .evaluate import _monotonic
-    from .helpers import _wall_ticks, engine_zone
+    from .helpers import _wall_ticks, engine_clock, engine_zone
 
     def now_ticks(_offset: Optional[int]) -> int:
-        utc = evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
+        utc = engine_clock(evaluator)()
         return _wall_ticks(utc.astimezone(engine_zone(evaluator)).replace(tzinfo=None))
     return now_ticks
 

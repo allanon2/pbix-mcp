@@ -131,10 +131,10 @@ class TestConversions:
             number_from_text(text, "en-US")
         assert e.value.reason == "DataFormat.Error"
 
-    def transform(self, cells, type_, culture='"en-US"'):
+    def transform(self, cells, type_, culture='"en-US"', **kw):
         m = (f'Table.TransformColumnTypes(#table({{"c"}}, {{{", ".join("{" + c + "}" for c in cells)}}}), '
              f'{{{{"c", {type_}}}}}, {culture})')
-        return [row[0] for row in evaluate(m).rows]
+        return [row[0] for row in evaluate(m, **kw).rows]
 
     def test_int64_rounds_half_to_even(self):
         assert self.transform(['"2.5"', '"3.5"', '"-2.5"', '"7"'], "Int64.Type") == [2, 4, -2, 7]
@@ -196,14 +196,14 @@ class TestConversions:
     def test_en_au_reads_numbers_as_en_us(self):
         assert self.transform(['"$1,000"', '"(1,000)"', '"12.5%"'], "type number", '"en-AU"') == [1000, -1000, 0.125]
 
-    def test_the_lenient_forms_a_refresh_reads(self, monkeypatch):
+    def test_the_lenient_forms_a_refresh_reads(self):
         # Each as a Desktop refresh read it on 2026-10-24 (pivot-studio #189): a time alone is today's, a day and
-        # month this year's, a month and year the 1st.
-        from pbix_mcp.m import dtparse
-        monkeypatch.setattr(dtparse, "_now", lambda: dt.datetime(2026, 10, 24, 17, 0))
+        # month this year's, a month and year the 1st. "Now" is the engine's clock in its zone (17:00 in Sydney).
+        from zoneinfo import ZoneInfo
+        kw = dict(now_utc=dt.datetime(2026, 10, 24, 6, 0, tzinfo=dt.timezone.utc), time_zone=ZoneInfo("Australia/Sydney"))
         texts = ["20-11-15", "20.11.15", "20/11/15 10:59", "Fri, 20 Nov 2015", "Friday 20 November 2015",
                  "2015.11.20", "2015-11-20 10:59 PM", "20/11/2015 10:59:30.5", "10:59", "Nov 2015", "20 Nov"]
-        assert self.transform([f'"{t}"' for t in texts], "type datetime", '"en-AU"') == [
+        assert self.transform([f'"{t}"' for t in texts], "type datetime", '"en-AU"', **kw) == [
             dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20, 10, 59),
             dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20),
             dt.datetime(2015, 11, 20, 22, 59), dt.datetime(2015, 11, 20, 10, 59, 30, 500000),

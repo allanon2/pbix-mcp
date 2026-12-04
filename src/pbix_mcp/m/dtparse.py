@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
            "November", "December")
@@ -409,6 +409,8 @@ class _Result:
     year_default: bool = False      # ParseFlags.YearDefault
     no_current_date_default: bool = False   # DateTimeStyles.NoCurrentDateDefault: no date at all is 0001-01-01
     time_only: bool = False         # bTimeOnly: the text gave no year, month or day
+    clock: Optional[Callable[[], dt.datetime]] = None   # UTC now (aware); None: the host's clock
+    zone: Optional[dt.tzinfo] = None                     # the machine's zone for "now"; None: the host's
 
 
 def _now() -> dt.datetime:
@@ -494,8 +496,11 @@ def _no_date_yet(r: _Result) -> None:
 
 def _now_for(r: _Result) -> dt.datetime:
     """GetDateTimeNow: for a DateTimeOffset parse that has read an offset, UTC now plus it; else the local time."""
+    utc = r.clock() if r.clock is not None else dt.datetime.now(dt.timezone.utc)
     if r.capture and r.offset is not None:
-        return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(microseconds=r.offset // 10)).replace(tzinfo=None)
+        return (utc + dt.timedelta(microseconds=r.offset // 10)).replace(tzinfo=None)
+    if r.zone is not None:
+        return utc.astimezone(r.zone).replace(tzinfo=None)
     return _now()
 
 
@@ -924,14 +929,15 @@ def try_parse(text: str, culture: str) -> Optional[dt.datetime]:
         return None
 
 
-def try_parse_offset(text: str, culture: str) -> Optional[tuple[dt.datetime, Optional[int]]]:
+def try_parse_offset(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
+                     zone: Optional[dt.tzinfo] = None) -> Optional[tuple[dt.datetime, Optional[int]]]:
     """DateTimeOffset.TryParse(text, culture, DateTimeStyles.None): (the wall time, its offset in ticks, or None when
     the text has none, so it takes the machine's local offset), or None when .NET can't read it. The ±14:00 and UTC
     range checks of DateTimeOffsetTimeZonePostProcessing are the caller's (with the local offset)."""
     c = CULTURE_DATA[culture]
     if not text:
         return None
-    r = _Result(zones=True, capture=True)
+    r = _Result(zones=True, capture=True, clock=clock, zone=zone)
     try:
         value = _parse(text, c, r)
     except _Fail:
@@ -939,7 +945,8 @@ def try_parse_offset(text: str, culture: str) -> Optional[tuple[dt.datetime, Opt
     return value, r.offset
 
 
-def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = False
+def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = False,
+                    clock: Optional[Callable[[], dt.datetime]] = None, zone: Optional[dt.tzinfo] = None
                     ) -> Optional[tuple[dt.datetime, Optional[int], bool]]:
     """DateTime.TryParse(text, culture, styles) with its zone read, the styles None or NoCurrentDateDefault: (the
     wall time as written, the offset in ticks or None, bTimeOnly). The caller does DetermineTimeZoneAdjustments
@@ -947,7 +954,7 @@ def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = Fal
     c = CULTURE_DATA[culture]
     if not text:
         return None
-    r = _Result(zones=True, no_current_date_default=no_current_date_default)
+    r = _Result(zones=True, no_current_date_default=no_current_date_default, clock=clock, zone=zone)
     try:
         value = _parse(text, c, r)
     except _Fail:
