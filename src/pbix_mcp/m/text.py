@@ -339,8 +339,9 @@ def type_union(t1: MType, t2: MType) -> MType:
 
 
 def _value_type(v: Any) -> MType:
-    k = kind_of(v)
-    return MType("null", True) if k == "null" else MType(k)
+    """Value.Type of the new value (K44): an ascribed facet type or a list's item type counts."""
+    from .helpers import value_type
+    return value_type(v)
 
 
 def _return_type(f: Function) -> MType:

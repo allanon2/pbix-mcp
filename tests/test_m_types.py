@@ -89,6 +89,17 @@ CASES = [
     ("TY15-open-record-takes-any-record", 'Type.Is(type [a = number], type [...])', True),
     ("TY14-closed-record-is-not-record", 'type [a = number] = type record', False),
     ("TY14-closed-empty-record-is-not-record", 'type [] = type record', False),
+    # outside review 2026-12-05 (Neon): AnyNonNull.Nullable is Any, None.Nullable is Null
+    ("TY20-nullable-anynonnull-is-any", 'type nullable anynonnull = type any', True),
+    ("TY20-nullable-none-is-null", 'type nullable none = type null', True),
+    ("TY15-nullable-none-is-nullable-text", 'Type.Is(type nullable none, type nullable text)', True),
+    ("TY18-union-nullable-anynonnull", 'Type.Union({type nullable anynonnull, type text}) = type any', True),
+    # outside review 2026-12-05 (Opus): K44 unions Value.Type of the new value, an ascribed type included
+    ("TY31-replace-value-keeps-facet", 'let t = #table(type table [a = Int64.Type], {{0}}), r = Table.ReplaceValue('
+     't, 0, Value.ReplaceType(5, Int64.Type), Replacer.ReplaceValue, {"a"}) in Table.Schema(r){0}[TypeName]',
+     "Int64.Type"),
+    ("TY31-replace-value-plain-number", 'let t = #table(type table [a = Int64.Type], {{0}}), r = Table.ReplaceValue('
+     't, 0, 5, Replacer.ReplaceValue, {"a"}) in Table.Schema(r){0}[TypeName]', "Number.Type"),
     ("TY10-values", lets('{List.Select(c, each _ > 1){0}, List.Count(List.Transform(c, each _ * 2))}'), [2, 2]),
     # TY11: & is typed by the union of the item types, at the first read
     ("TY11-plain", 'Value.Type({1} & {2}) = type list', True),

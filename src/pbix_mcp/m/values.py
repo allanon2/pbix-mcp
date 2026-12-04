@@ -176,6 +176,10 @@ class MType:
         non-nullable form is this object again, TY20)."""
         if self.nullable:
             return self
+        if self.kind == "anynonnull":                    # AnyNonNull.Nullable is Any; None.Nullable is Null
+            return ANY
+        if self.kind == "none":
+            return MType("null", True)
         cached = self.__dict__.get("_nullable_form")
         if cached is None:
             cached = replace(self, nullable=True)
