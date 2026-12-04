@@ -645,6 +645,8 @@ LIBRARY.update(HELPERS)
 from .covid_lists import DECLARED_RETURNS; DECLARED_RETURNS.update(DECLARED)  # noqa: E402,E702  (HL84)
 from .helpers2 import DECLARED2, HELPERS2  # noqa: E402  (#105x: HX1-HX66)
 LIBRARY.update(HELPERS2); DECLARED_RETURNS.update(DECLARED2)  # noqa: E702
+from .helpers3 import DECLARED3, HELPERS3  # noqa: E402  (#384: TB1-TB12)
+LIBRARY.update(HELPERS3); DECLARED_RETURNS.update(DECLARED3)  # noqa: E702
 from .conversions import CONVERSIONS, DECLARED_CONVERSIONS, transform_column_types  # noqa: E402  (CV1-CV64)
 LIBRARY.update(CONVERSIONS); DECLARED_RETURNS.update(DECLARED_CONVERSIONS)  # noqa: E702
 LIBRARY["Table.TransformColumnTypes"] = transform_column_types
