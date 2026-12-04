@@ -327,14 +327,9 @@ def _union_fields_now(field1: tuple, field2: tuple, visited: list) -> tuple:
 
 
 def _functions(t1: MType, t2: MType, visited: list) -> MType:
-    """TY27: ``type function`` on either side gives the other. Two function types with parameters need their return
-    types' union, and the fork's function types carry no return type: refused, never guessed."""
-    if t1.fields is None:
-        return t2
-    if t2.fields is None:
-        return t1
-    raise MError("Expression.Error", "The union of two function types isn't supported yet: their return types "
-                                     "aren't kept (TY27).")
+    """TY27: TypeAlgebra.UnionFunctionTypes (``records_types.union_functions``)."""
+    from .records_types import union_functions
+    return union_functions(t1, t2, visited)
 
 
 _STRUCTURED = {"list": _lists, "table": _tables, "record": _records, "function": _functions}
@@ -380,7 +375,8 @@ def _type_list_item(t: Any) -> MType:
     from .dates import cast_error
     t = _need_type(t)
     if t.kind != "list":
-        raise cast_error(t, "List")                      # AsListType's cast mismatch
+        from .helpers2 import _other_kind
+        raise _other_kind(t, MType("list"))              # AsListType: "We cannot convert Type to List type." (RT2)
     return item_type(t)
 
 

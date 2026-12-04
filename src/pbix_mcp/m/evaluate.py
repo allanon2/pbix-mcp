@@ -409,6 +409,8 @@ class _Evaluator:
             return result
         fn = Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns,
                       closure=(self, scope))
+        from .records_types import own_function_type
+        fn._own_type = own_function_type(params, types, returns)   # RT14: Value.Type(f), its own signature
         # A query rewrite's part of the body as a function in the same scope (a filter split around a join, J25).
         fn.rebody = lambda body: self._Function(dataclasses.replace(n, body=body), scope)  # type: ignore[attr-defined]
         return fn
@@ -466,10 +468,12 @@ class _Evaluator:
             from .list_types import new_list_type
             return new_list_type(self.type_value(t.item, scope))   # TY12: a new list type, `{any}` is `type list`
         if isinstance(t, ast.FunctionType):
-            # its parameters, so Value.ReplaceType can count them (HX39); `type function` alone has none (abstract)
-            return MType("function", fields=tuple((p.name, ANY if p.type is None else self.type_value(p.type, scope))
-                                                  for p in t.parameters),
-                         optional=tuple(p.name for p in t.parameters if p.optional))
+            # its parameters, so Value.ReplaceType can count them (HX39); `type function` alone has none (abstract);
+            # FunctionTypeValue.New makes the optional ones nullable (RT12)
+            from .records_types import function_type
+            params = tuple((p.name, ANY if p.type is None else self.type_value(p.type, scope)) for p in t.parameters)
+            return function_type(params, sum(1 for p in t.parameters if not p.optional),
+                                 self.type_value(t.return_type, scope))
         if isinstance(t, ast.TableType):
             row = self.type_value(t.row, scope) if isinstance(t.row, ast.RecordType) else self.eval(t.row, scope)
             if not isinstance(row, MType) or row.kind != "record":

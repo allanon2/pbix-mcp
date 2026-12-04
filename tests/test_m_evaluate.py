@@ -316,7 +316,11 @@ class TestTables:
             "Number.IsNaN", "Number.ToText", "Table.ColumnCount", "#binary", "Type.Is", "Type.ListItem", "Type.Union",
             # #390 (pbix_mcp.m.list_slices, audit LX)
             "List.Buffer", "List.Sort", "List.Reverse", "List.FirstN", "List.LastN", "List.Skip", "List.RemoveFirstN",
-            "List.Range", "List.RemoveLastN", "List.Alternate", "List.Split", "List.Combine"}
+            "List.Range", "List.RemoveLastN", "List.Alternate", "List.Split", "List.Combine",
+            # #390 (pbix_mcp.m.records_types, audit RT)
+            "Record.FieldValues", "Record.ToList", "Record.HasFields", "Text.Split", "Type.RecordFields",
+            "Type.IsOpenRecord", "Type.FunctionParameters", "Type.FunctionRequiredParameters", "Type.IsNullable",
+            "Value.Is", "Value.RemoveMetadata", "Guid.Type"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",

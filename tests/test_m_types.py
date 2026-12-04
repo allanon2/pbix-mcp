@@ -257,13 +257,11 @@ def test_types(expr, expected):
 
 
 ERRORS = [
-    ("TY17-not-a-list", 'Type.ListItem(type text)', "We cannot convert a value of type Type to type List."),
+    ("TY17-not-a-list", 'Type.ListItem(type text)', "We cannot convert Type to List type."),   # RT2 (#390)
     ("TY17-not-a-type", 'Type.ListItem(1)', "We cannot convert the value 1 to type Type."),
     ("TY15-not-a-type", 'Type.Is(type text, null)', "We cannot convert the value null to type Type."),
     ("TY29-not-a-list", 'Type.Union(null)', "We cannot convert the value null to type List."),
     ("TY29-item-not-a-type", 'Type.Union({type text, 1})', "We cannot convert the value 1 to type Type."),
-    ("TY27-refused", 'Type.Union({type function (x as number) as any, type function (y as text) as any})',
-     "The union of two function types isn't supported yet: their return types aren't kept (TY27)."),
     ("TY21-refused", '(type number meta [DomainValues = {1, 2}])',
      "A type's DomainValues metadata isn't supported yet (TY21)."),
     ("HX35-nullable", 'Value.ReplaceType(1, type nullable number)',

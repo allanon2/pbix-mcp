@@ -103,6 +103,8 @@ def value_type(value: Any) -> MType:
         if own is None:
             own = MType("table", fields=tuple(zip(value.columns, value.types))) if kind == "table" \
                 else MType("function", fields=())
+            if kind == "function":                      # a library function: its signature isn't kept (#368)
+                object.__setattr__(own, "_unknown_signature", True)
             object.__setattr__(value, "_own_type", own)
         return own
     return MType(kind)
