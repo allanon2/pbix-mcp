@@ -348,7 +348,11 @@ def test_cv43_the_fast_iso_date_time():
     e = err('DateTime.From("2024-01-01T24:00:00")')
     assert (e.reason, e.message, e.detail) == (
         "DataFormat.Error", "We couldn't parse the input provided as a DateTime value.", "2024-01-01T24:00:00")
-    assert "isn't supported yet" in err('DateTime.From("2024-01-01T10:00:00Z")').message
+    # CV43 (#385): offset zero is the engine zone's wall time; any other offset fails (Desktop, v_datetime_from_text)
+    assert ev('DateTime.From("2024-01-01T10:00:00Z")') == dt.datetime(2024, 1, 1, 21)
+    assert ev('DateTime.From("2024-01-01T10:00:00+00:00")') == dt.datetime(2024, 1, 1, 21)
+    e = err('DateTime.From("2024-01-01T10:00:00+02:00")')
+    assert (e.reason, e.detail) == ("DataFormat.Error", "2024-01-01T10:00:00+02:00")
 
 
 def test_cv45_cv46_time_from_kinds_and_numbers():
@@ -368,7 +372,10 @@ def test_cv47_time_text():
     for m in ('"24:00"', '"-13:45"', '"1/1/2024 13:45"', '"abc"'):
         e = err(f"Time.From({m})")
         assert (e.reason, e.message) == ("Expression.Error", "We couldn't parse the input provided as a Time value."), m
-    assert "isn't supported yet" in err('Time.From("1:45 PM")').message
+    # CV47 (#385): the culture's long and short time patterns, then the lenient parse (Desktop, v_time_from_text)
+    assert ev('Time.From("1:45 PM")') == dt.time(13, 45)
+    assert ev('Time.From("1:45:30 PM", "en-AU")') == dt.time(13, 45, 30)
+    assert ev('Time.From("13:45", "en-AU")') == dt.time(13, 45)
 
 
 # --- Table.TransformColumnTypes -----------------------------------------------------------------------------------

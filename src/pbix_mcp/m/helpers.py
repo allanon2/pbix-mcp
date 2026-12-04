@@ -25,7 +25,7 @@ import math
 from dataclasses import replace
 from typing import Any, Callable, Optional
 
-from . import dtparse
+from . import dtexact, dtparse
 from ._culture_casing_data import CULTURE_UPPER, INVARIANT_UPPER
 from .covid_lists import MISSING, SelectedList
 from .dates import _custom, _BadFormat, _int32, _Unsupported, cast_error
@@ -329,10 +329,9 @@ def _windows_rules(when: dt.datetime, zone: dt.tzinfo) -> None:
                                          "supported yet.")
 
 
-def add_zone(wall: dt.datetime, zone: dt.tzinfo) -> dt.datetime:
-    """A wall time in the engine zone (HL54): ``GetUtcOffset`` of it, the standard offset for an ambiguous or a
-    skipped time (Python's fold=0 would give the daylight one); a result outside DateTimeOffset's range is
-    DataFormat.Error "We couldn't convert to DateTimeZone." with the wall time as detail."""
+def wall_offset(wall: dt.datetime, zone: dt.tzinfo) -> dt.timedelta:
+    """``TimeZoneInfo.GetUtcOffset(wall)`` with NoThrowOnInvalidTime (HL54): the engine zone's offset of a wall time,
+    the standard one for an ambiguous or a skipped time (Python's fold=0 would give the daylight one)."""
     _windows_rules(wall, zone)
     a, b = wall.replace(tzinfo=zone, fold=0), wall.replace(tzinfo=zone, fold=1)
     off = a.utcoffset()
@@ -341,7 +340,14 @@ def add_zone(wall: dt.datetime, zone: dt.tzinfo) -> dt.datetime:
         if standard:
             off = standard[0].utcoffset()
     assert off is not None
-    out = wall.replace(tzinfo=_fixed(_whole_minutes(off)))
+    return _whole_minutes(off)
+
+
+def add_zone(wall: dt.datetime, zone: dt.tzinfo) -> dt.datetime:
+    """A wall time in the engine zone (HL54): ``GetUtcOffset`` of it, the standard offset for an ambiguous or a
+    skipped time (Python's fold=0 would give the daylight one); a result outside DateTimeOffset's range is
+    DataFormat.Error "We couldn't convert to DateTimeZone." with the wall time as detail."""
+    out = wall.replace(tzinfo=_fixed(wall_offset(wall, zone)))
     try:
         out.astimezone(dt.timezone.utc)
     except OverflowError:
@@ -624,13 +630,82 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo) -> dt.datetime:
     exact = _exact_pattern(text, culture)
     if exact is not None:
         return add_zone(exact, zone)
+    failed = MError("DataFormat.Error", _CANT_PARSE, text)
     try:
-        wall = dtparse.try_parse(text, culture)
+        got = dtparse.try_parse_offset(text, culture)   # DateTimeOffset.TryParse (#381: offsets read)
     except dtparse.Unsupported as e:
         raise MError("Expression.Error", f"DateTimeZone: {e}") from None
-    if wall is None:
-        raise MError("DataFormat.Error", _CANT_PARSE, text)
-    return add_zone(wall, zone)
+    if got is None:
+        raise failed
+    wall, offset = got
+    return _with_offset(wall, offset, zone, failed)
+
+
+def _with_offset(wall: dt.datetime, offset: Optional[int], zone: dt.tzinfo, failed: MError) -> dt.datetime:
+    """DateTimeOffsetTimeZonePostProcessing: no offset in the text is the engine zone's for that wall time; an
+    offset past ±14:00, or a UTC time outside DateTime's range, fails the parse (TryParse returns false)."""
+    if offset is None:
+        try:
+            return add_zone(wall, zone)
+        except MError as e:
+            if e.reason == "DataFormat.Error":
+                raise failed from None
+            raise
+    utc = _wall_ticks(wall) - offset
+    if not -_MAX_OFFSET_TICKS <= offset <= _MAX_OFFSET_TICKS or not 0 <= utc <= dtexact.MAX_TICKS:
+        raise failed
+    return wall.replace(tzinfo=_fixed(dt.timedelta(microseconds=offset // 10)))
+
+
+_MAX_OFFSET_TICKS = 14 * 60 * 600_000_000
+
+
+_TRUNCATED = "We couldn't parse your format string as it appears to be truncated."
+
+
+def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[str]) -> Optional[dt.datetime]:
+    """HL69 then HL71: Power Query's check of the format (only truncation applies to a datetimezone), then
+    DateTimeOffset.TryParseExact with the format as given; a failure is DataFormat.Error with [Text, Format, Culture]."""
+    from .evaluate import _monotonic
+    from .library import _null_text, resolve_culture
+    if not dtexact.format_is_valid(fmt):
+        raise MError("Parameter.Error", _TRUNCATED, Record.of({"Format": fmt}))
+    if _null_text(text):
+        return None
+    from . import cultures
+    name = evaluator.culture if culture is None else culture
+    if not cultures.known(name):
+        # Convert passes ResolveCulture(...).Value with no GetCultureInfo check (L 7840): an unknown name is a null
+        # provider, so .NET parses in Desktop's process culture (the NUC's en-AU, v_dtz_format_16), not held (#382)
+        raise MError("Expression.Error", f"DateTimeZone.FromText with a Format in an unknown culture ('{name}') "
+                                         "parses in Desktop's process culture, which isn't supported yet.")
+    name = resolve_culture(name, evaluator.culture)
+    if name not in dtparse.CULTURE_DATA:
+        raise MError("Expression.Error", f"Parsing a datetimezone in the culture '{name}' isn't supported yet.")
+    zone = engine_zone(evaluator)
+    failed = MError("DataFormat.Error", _CANT_PARSE, Record.of({"Text": text, "Format": fmt, "Culture": culture}))
+
+    def now_ticks(offset: Optional[int]) -> int:
+        # GetDateTimeNow: .NET reads the machine's clock here, not M's fixed instant
+        utc = evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
+        wall = utc.replace(tzinfo=None) + dt.timedelta(microseconds=offset // 10) if offset is not None \
+            else utc.astimezone(zone).replace(tzinfo=None)
+        return _wall_ticks(wall)
+    try:
+        got = dtexact.try_parse_exact(text, fmt, name, now_ticks)
+    except dtexact.FormatError:
+        raise MError("Expression.Error", f"DateTimeZone.FromText with the format '{fmt}': .NET throws a "
+                                         "FormatException that Desktop's refresh doesn't catch, so the refresh "
+                                         "fails; not supported.") from None
+    if got is None:
+        raise failed
+    wall = dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)   # the fork keeps microseconds (W26)
+    return _with_offset(wall, got.offset, zone, failed)   # dtexact has checked an explicit offset's ranges
+
+
+def _wall_ticks(wall: dt.datetime) -> int:
+    return ((wall.toordinal() - 1) * 86_400 + wall.hour * 3600 + wall.minute * 60 + wall.second) * 10_000_000 \
+        + wall.microsecond * 10
 
 
 def _exact_pattern(text: str, culture: str) -> Optional[dt.datetime]:
@@ -716,7 +791,7 @@ def _from_text(evaluator: Any) -> Function:
         if isinstance(options, Record):
             fmt, culture = _unpack(options)
             if fmt is not None:
-                raise MError("Expression.Error", "DateTimeZone.FromText with a Format isn't supported yet.")
+                return _parse_with_format(evaluator, s, fmt, culture)
         else:
             culture = _nullable_text(options)           # the legacy form: the culture
         name = resolve_culture(culture, evaluator.culture)

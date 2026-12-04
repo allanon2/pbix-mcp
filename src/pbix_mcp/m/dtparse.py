@@ -5,8 +5,13 @@ refresh falls back to when the text isn't one of M's ISO forms (pivot-studio #18
 A Python port of dotnet/runtime's ``System.Globalization.DateTimeParse`` (tag v8.0.0; MIT License, Copyright (c)
 .NET Foundation and Contributors; see THIRD_PARTY_NOTICES.md): its token table, lexer, state table and terminal
 states, for the Gregorian calendar and the cultures in ``CULTURE_DATA``. CJK and Hebrew suffixes, genitive and leap
-month names are left out (no culture here has them). A time zone ("GMT", "Z", "+10:00") is refused, not guessed:
-a refresh converts it to the machine's local time.
+month names are left out (no culture here has them). A time zone ("GMT", "Z", "+10:00") is read by ``try_parse_offset``
+(DateTimeOffset.TryParse) and ``try_parse_zoned`` (DateTime.TryParse, its caller converting to the local time): .NET
+Framework's HandleTimeZone, ParseTimeZone, GetSubString and the zone branches of Lex and ParseISO8601
+(microsoft/referencesource, MIT); ``try_parse`` refuses it. Where Desktop's .NET Framework differs from .NET 8, the
+Framework's rule is kept, each measured on the NUC (2026-12-04, 13,632 texts against DateTimeOffset.TryParse): a
+fraction after "." only, no AM/PM adjustment of a lone hour, TwoDigitYearMax 2049 in the invariant culture; and
+DateTimeStyles.NoCurrentDateDefault (Time.From's parse) is held.
 """
 from __future__ import annotations
 
@@ -40,7 +45,13 @@ class DateCulture:
     abbr_eras: tuple[str, ...] = ("AD",)
     first_day: int = 0          # DateTimeFormatInfo.FirstDayOfWeek, .NET's DayOfWeek (0 is Sunday)
     long_time: str = "h:mm:ss tt"   # LongTimePattern (Date.ToText "T": en-US, en-AU "12:00:00 AM", #105's probe)
+    short_time: str = "h:mm tt"     # ShortTimePattern (measured on the NUC 2026-12-04, dtexact's "t", "f", "g")
+    full_date_time: str = ""        # FullDateTimePattern (measured 2026-12-04, dtexact's "F"); "" is long date + time
     _tokens: list = field(default_factory=list, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if not self.full_date_time:     # measured: LongDatePattern + " " + LongTimePattern in all four cultures
+            object.__setattr__(self, "full_date_time", f"{self.long_date} {self.long_time}")
 
 
 CULTURE_DATA: dict[str, DateCulture] = {
@@ -50,10 +61,10 @@ CULTURE_DATA: dict[str, DateCulture] = {
     # FirstDayOfWeek Sunday) and parses "3/15/2024" as 2024-03-15, as Desktop's refresh does.
     "en": DateCulture("en", "M/d/yyyy", "dddd, MMMM d, yyyy", "MMMM d", "MMMM yyyy"),
     "en-AU": DateCulture("en-AU", "d/MM/yyyy", "dddd, d MMMM yyyy", "d MMMM", "MMMM yyyy", first_day=1),
-    # The invariant culture, which M names "" (.NET's invariant data; its date text is measured, #189). Its
-    # two-digit years aren't measured, so they are refused.
-    "": DateCulture("", "MM/dd/yyyy", "dddd, dd MMMM yyyy", "MMMM dd", "yyyy MMMM", two_digit_year_max=None,
-                      long_time="HH:mm:ss"),
+    # The invariant culture, which M names "" (.NET's invariant data; its date text is measured, #189; its
+    # Calendar.TwoDigitYearMax, 2049, measured on the NUC 2026-12-04, #381).
+    "": DateCulture("", "MM/dd/yyyy", "dddd, dd MMMM yyyy", "MMMM dd", "yyyy MMMM",
+                      long_time="HH:mm:ss", short_time="HH:mm"),
 }
 
 
@@ -392,6 +403,12 @@ class _Result:
     second: int = 0
     have_date: bool = False
     have_time: bool = False
+    zones: bool = False             # read a zone, as .NET always does (else refuse it: try_parse)
+    capture: bool = False           # ParseFlags.CaptureOffset: a DateTimeOffset parse
+    offset: Optional[int] = None    # ParseFlags.TimeZoneUsed with timeZoneOffset, in ticks
+    year_default: bool = False      # ParseFlags.YearDefault
+    no_current_date_default: bool = False   # DateTimeStyles.NoCurrentDateDefault: no date at all is 0001-01-01
+    time_only: bool = False         # bTimeOnly: the text gave no year, month or day
 
 
 def _now() -> dt.datetime:
@@ -475,8 +492,17 @@ def _no_date_yet(r: _Result) -> None:
         raise _Fail                                  # two dates in one text
 
 
+def _now_for(r: _Result) -> dt.datetime:
+    """GetDateTimeNow: for a DateTimeOffset parse that has read an offset, UTC now plus it; else the local time."""
+    if r.capture and r.offset is not None:
+        return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(microseconds=r.offset // 10)).replace(tzinfo=None)
+    return _now()
+
+
 def _default_year(r: _Result) -> None:
-    r.year = _now().year
+    """GetDefaultYear."""
+    r.year = _now_for(r).year
+    r.year_default = True
 
 
 def _terminal(state: int, r: _Result, raw: _Raw, c: DateCulture) -> None:
@@ -583,14 +609,91 @@ def _fraction(s: _Str) -> tuple[float, int]:
     return result, digits
 
 
-def _check_zone(s: _Str) -> None:
-    """HandleTimeZone: an offset after a time is refused."""
+def _handle_zone(s: _Str, r: _Result) -> None:
+    """HandleTimeZone: an offset after a time (white space before it allowed); refused outside a DateTimeOffset
+    parse."""
     if s.index < s.length - 1:
-        i = s.index
-        while s.value[i].isspace() and i < s.length - 1:
-            i += 1
-        if s.value[i] in "+-":
-            raise TimeZoneUnsupported
+        ch, ws = s.value[s.index], 0
+        while ch.isspace() and s.index + ws < s.length - 1:
+            ws += 1
+            ch = s.value[s.index + ws]
+        if ch in "+-":
+            if not r.zones:
+                raise TimeZoneUnsupported
+            s.index += ws
+            if r.offset is not None:
+                raise _Fail
+            off = _parse_zone(s)
+            if off is None:
+                raise _Fail
+            r.offset = off
+
+
+_MAX_NUMBER_DIGITS = 8              # DateTimeParse.MaxDateTimeNumberDigits
+
+
+def _substring(s: _Str) -> tuple[str, int, int]:
+    """__DTString.GetSubString from the index: ("number", its length, its value) for a run of digits (past 8 digits
+    "invalid"), ("other", 1, 0) for any other character, ("end", 0, 0) at the end."""
+    kind, length, value = "", 0, 0
+    while s.index + length < s.length:
+        ch = s.value[s.index + length]
+        cur = "number" if "0" <= ch <= "9" else "other"
+        if length == 0:
+            kind = cur
+        elif kind != cur:
+            break
+        length += 1
+        if cur == "number":
+            if length > _MAX_NUMBER_DIGITS:
+                return "invalid", length, value
+            value = value * 10 + ord(ch) - 48
+        else:
+            break
+    if length == 0:
+        return "end", 0, 0
+    return kind, length, value
+
+
+def _consume(s: _Str, length: int) -> None:
+    """ConsumeSubString (its substring starts at the index)."""
+    s.index += length
+    if s.index < s.length:
+        s.current = s.value[s.index]
+
+
+def _parse_zone(s: _Str) -> Optional[int]:
+    """ParseTimeZone: a sign, then hours of one or two digits with optional ":" and minutes of one or two, or
+    three or four digits of hours and minutes; minutes past 59 fail. The offset in ticks (not bounded here)."""
+    kind, length, _ = _substring(s)
+    if length != 1 or s.value[s.index] not in "+-":
+        return None
+    sign = s.value[s.index]
+    _consume(s, 1)
+    kind, length, value = _substring(s)
+    if kind != "number":
+        return None
+    minutes = 0
+    if length in (1, 2):
+        hours = value
+        _consume(s, length)
+        kind, length, _ = _substring(s)
+        if length == 1 and s.value[s.index] == ":":
+            _consume(s, 1)
+            kind, length, value = _substring(s)
+            if kind != "number" or not 1 <= length <= 2:
+                return None
+            minutes = value
+            _consume(s, length)
+    elif length in (3, 4):
+        hours, minutes = value // 100, value % 100
+        _consume(s, length)
+    else:
+        return None
+    if minutes >= 60:
+        return None
+    ticks = (hours * 60 + minutes) * 600_000_000
+    return -ticks if sign == "-" else ticks
 
 
 def _lex(state: int, s: _Str, raw: _Raw, r: _Result, c: DateCulture) -> int:
@@ -599,10 +702,10 @@ def _lex(state: int, s: _Str, raw: _Raw, r: _Result, c: DateCulture) -> int:
     if ttype in (NUMBER, YEAR_NUMBER):
         if len(raw.nums) == 3 or tvalue == -1:
             raise _Fail
-        if state == T_NNt and s.index < s.length - 1 and s.value[s.index] in ".,":
+        if state == T_NNt and s.index < s.length - 1 and s.value[s.index] == ".":   # .NET Framework: "." only
             raw.fraction = _fraction(s)[0]      # no digits after the "." only drops it
         if state in (T_NNt, T_Nt) and s.index < s.length - 1:
-            _check_zone(s)
+            _handle_zone(s, r)
         if ttype == YEAR_NUMBER:
             if raw.year != -1:
                 raise _Fail
@@ -633,11 +736,11 @@ def _lex(state: int, s: _Str, raw: _Raw, r: _Result, c: DateCulture) -> int:
             if raw.time_mark != _TM_NOT_SET:
                 return T_UNK                         # as above: the number is dropped and the parse goes on
             raw.time_mark = _TM_AM if sep == SEP_AM else _TM_PM
-            if state == D_NN:                         # "1/10 5 AM"
-                _terminal(DX_NN, r, raw, c)
+            # .NET Framework's enableAmPmParseAdjustment (DateTime.EnableAmPmParseAdjustment) is off in Desktop's
+            # refresh: "12/31 1 PM" doesn't close the date here (the differential against the NUC, 2026-12-04)
             raw.nums.append(tvalue)
             if state in (T_NNt, T_Nt):
-                _check_zone(s)
+                _handle_zone(s, r)
             return T_NUM_AMPM
         if sep == SEP_SPACE:
             raw.nums.append(tvalue)
@@ -687,8 +790,13 @@ def _lex(state: int, s: _Str, raw: _Raw, r: _Result, c: DateCulture) -> int:
         if tvalue != 1:
             raise _Fail
         return T_ERA
-    if ttype == TIME_ZONE:
-        raise TimeZoneUnsupported
+    if ttype == TIME_ZONE:                       # "GMT" or "Z"
+        if not r.zones:
+            raise TimeZoneUnsupported
+        if r.offset is not None:
+            raise _Fail
+        r.offset = 0
+        return T_TIME_ZONE
     if ttype == END_OF_STRING:
         return T_END
     if ttype in (DATE_WORD, IGNORABLE):
@@ -701,7 +809,15 @@ def _lex(state: int, s: _Str, raw: _Raw, r: _Result, c: DateCulture) -> int:
     # An unknown token: a word fails; "+" or "-" may start an offset; "#...#" and trailing NULs are allowed.
     if s.current.isalpha():
         raise _Fail
-    if s.current in "+-" and s.index + 1 < s.length and "0" <= s.value[s.index + 1] <= "9":
+    if r.zones:
+        if s.current in "+-" and r.offset is None:
+            start = s.index
+            off = _parse_zone(s)
+            if off is not None:
+                r.offset = off
+                return T_UNK
+            s.index = start                      # the index only, as .NET restores it
+    elif s.current in "+-" and s.index + 1 < s.length and "0" <= s.value[s.index + 1] <= "9":
         raise TimeZoneUnsupported
     if _valid_punctuation(s):
         return T_UNK
@@ -737,7 +853,7 @@ def _valid_punctuation(s: _Str) -> bool:
     return False
 
 
-def _iso8601(s: _Str, raw: _Raw) -> dt.datetime:
+def _iso8601(s: _Str, raw: _Raw, r: _Result) -> dt.datetime:
     """ParseISO8601: a date read as year, number, number, then "T" and the time."""
     s.index -= 1
     second, part = 0, 0.0
@@ -757,7 +873,7 @@ def _iso8601(s: _Str, raw: _Raw) -> dt.datetime:
         if sec is None:
             raise _Fail
         second = sec
-        if s.match(".") or s.match(","):
+        if s.match("."):                         # .NET Framework reads no "," here (.NET 8 does)
             part, digits = _fraction(s)
             if not digits:
                 raise _Fail
@@ -765,9 +881,17 @@ def _iso8601(s: _Str, raw: _Raw) -> dt.datetime:
         s.skip_white_spaces()
     if s.get_next():
         ch = s.value[s.index]
-        if ch in "+-zZ":
+        if ch in "+-zZ" and not r.zones:
             raise TimeZoneUnsupported
-        s.index -= 1
+        if ch in "+-":
+            off = _parse_zone(s)
+            if off is None:
+                raise _Fail
+            r.offset = off
+        elif ch in "zZ":
+            r.offset = 0
+        else:
+            s.index -= 1
         s.skip_white_spaces()
         if s.match("#"):
             if not _valid_punctuation(s):
@@ -800,9 +924,41 @@ def try_parse(text: str, culture: str) -> Optional[dt.datetime]:
         return None
 
 
-def _parse(text: str, c: DateCulture) -> dt.datetime:
+def try_parse_offset(text: str, culture: str) -> Optional[tuple[dt.datetime, Optional[int]]]:
+    """DateTimeOffset.TryParse(text, culture, DateTimeStyles.None): (the wall time, its offset in ticks, or None when
+    the text has none, so it takes the machine's local offset), or None when .NET can't read it. The ±14:00 and UTC
+    range checks of DateTimeOffsetTimeZonePostProcessing are the caller's (with the local offset)."""
+    c = CULTURE_DATA[culture]
+    if not text:
+        return None
+    r = _Result(zones=True, capture=True)
+    try:
+        value = _parse(text, c, r)
+    except _Fail:
+        return None
+    return value, r.offset
+
+
+def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = False
+                    ) -> Optional[tuple[dt.datetime, Optional[int], bool]]:
+    """DateTime.TryParse(text, culture, styles) with its zone read, the styles None or NoCurrentDateDefault: (the
+    wall time as written, the offset in ticks or None, bTimeOnly). The caller does DetermineTimeZoneAdjustments
+    (AdjustTimeZoneToLocal when an offset was read)."""
+    c = CULTURE_DATA[culture]
+    if not text:
+        return None
+    r = _Result(zones=True, no_current_date_default=no_current_date_default)
+    try:
+        value = _parse(text, c, r)
+    except _Fail:
+        return None
+    return value, r.offset, r.time_only
+
+
+def _parse(text: str, c: DateCulture, r: Optional[_Result] = None) -> dt.datetime:
     state, terminal = BEGIN, False
-    raw, r = _Raw(), _Result()
+    raw = _Raw()
+    r = _Result() if r is None else r
     s = _Str(text)
     s.get_next()
     while True:
@@ -810,7 +966,7 @@ def _parse(text: str, c: DateCulture) -> dt.datetime:
         if dtt != T_UNK:
             if dtt == T_NUM_LOCAL_MARK:
                 if state in (D_YNd, D_YN):
-                    return _iso8601(s, raw)
+                    return _iso8601(s, raw, r)
                 raise _Fail
             state = _STATES[state][dtt]
             if state == ERROR:
@@ -831,12 +987,16 @@ def _parse(text: str, c: DateCulture) -> dt.datetime:
         if not 0 <= r.hour <= 23:
             raise _Fail
         r.hour = r.hour + 12 if r.hour < 12 else r.hour
-    # CheckDefaultDateTime: a missing year is this year, a missing month or day the first, and no date at all today.
+    # CheckDefaultDateTime: for a DateTimeOffset a month or day without a year can't take an offset; a missing year is
+    # this year, a missing month or day the first, and no date at all today.
+    r.time_only = r.year == -1 and r.month == -1 and r.day == -1
+    if r.capture and (r.month != -1 or r.day != -1) and (r.year == -1 or r.year_default) and r.offset is not None:
+        raise _Fail
     if r.year == -1 or r.month == -1 or r.day == -1:
-        now = _now()
+        now = _now_for(r)
         if r.month == -1 and r.day == -1:
             if r.year == -1:
-                r.year, r.month, r.day = now.year, now.month, now.day
+                r.year, r.month, r.day = (1, 1, 1) if r.no_current_date_default else (now.year, now.month, now.day)
             else:
                 r.month = r.day = 1
         else:

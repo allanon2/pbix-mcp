@@ -222,16 +222,21 @@ class TestConversions:
                              dt.datetime(2015, 11, 20, 22)]
         assert isinstance(cells[3], CellError)
 
-    @pytest.mark.parametrize("text", ["2015-11-20 10:59 GMT", "20/11/2015 10:59 +10:00", "2015-11-20T10:59:00Z"])
-    def test_a_time_zone_is_refused(self, text):
-        [cell] = self.transform([f'"{text}"'], "type datetime", '"en-AU"')
-        assert isinstance(cell, CellError) and "time zone" in cell.error.message
+    def test_a_time_zone(self):
+        # InstantParser.TryParseDateTime keeps a zoned text only at offset zero, as the engine zone's wall time
+        # (AdjustTimeZoneToLocal; Sydney is +11:00 in November); any other offset fails (#385, CV43)
+        cells = self.transform(['"2015-11-20 10:59 GMT"', '"2015-11-20T10:59:00Z"', '"20/11/2015 10:59 +10:00"'],
+                               "type datetime", '"en-AU"')
+        assert cells[:2] == [dt.datetime(2015, 11, 20, 21, 59)] * 2
+        assert isinstance(cells[2], CellError) and cells[2].error.reason == "DataFormat.Error"
 
     def test_the_invariant_culture(self):
         m = 'Table.PromoteHeaders(#table(2, {{2.5, #date(2015, 1, 5)}, {1, 2}}), [PromoteAllScalars=true, Culture=""])'
         assert evaluate(m).columns == ["2.5", "01/05/2015"]           # a Desktop refresh's names (#189)
-        [cell] = self.transform(['"01/05/15"'], "type date", '""')
-        assert isinstance(cell, CellError) and "two-digit year" in cell.error.message
+        # The invariant culture's TwoDigitYearMax is 2049 (measured on the NUC 2026-12-04, pivot-studio #381), so "15"
+        # is 2015 and "50" 1950, as in en-US
+        cells = self.transform(['"01/05/15"', '"01/05/49"', '"01/05/50"'], "type date", '""')
+        assert cells == [dt.date(2015, 1, 5), dt.date(2049, 1, 5), dt.date(1950, 1, 5)]
 
     def test_a_missing_column_is_an_error(self):
         with pytest.raises(MError, match="column 'x'"):
@@ -298,7 +303,7 @@ class TestTables:
             # #105's conversions (pbix_mcp.m.conversions, audit CV)
             "Number.From", "Number.FromText", "Int64.From", "Int32.From", "Int16.From", "Int8.From", "Byte.From",
             "Single.From", "Double.From", "Decimal.From", "Currency.From", "Percentage.From", "Logical.From",
-            "Logical.FromText", "Binary.From", "Duration.From", "Duration.FromText", "DateTime.From", "Time.From",
+            "Logical.FromText", "Binary.From", "Duration.From", "Duration.FromText", "DateTime.From", "Time.From", "Date.FromText", "DateTime.FromText", "Time.FromText",
             "RoundingMode.Up", "RoundingMode.Down", "RoundingMode.AwayFromZero", "RoundingMode.TowardZero",
             "RoundingMode.ToEven", "RoundingMode.Type", "Byte.Type", "Int16.Type", "Single.Type", "Double.Type",
             "Decimal.Type",

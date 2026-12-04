@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal, localcontext
 from typing import Any, Callable, Optional
 
-from . import dtparse
+from . import dtexact, dtparse
 from .dates import cast_error, value_source
 from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_number, force,
                      keep_row, kind_of, net_decimal, number_from_whole, over_15_digits)
@@ -978,25 +978,72 @@ def _held_dates(name: str, what: str) -> dtparse.DateCulture:
     return dtparse.CULTURE_DATA[name]
 
 
-def datetime_from_text(text: str, name: str) -> dt.datetime:
+def datetime_from_text(text: str, name: str, evaluator: Any) -> dt.datetime:
     """InstantParser.TryParseDateTime (IP 130-161): the fast ISO date-time; then (step 2, the culture's full and
     sortable patterns: every text they read, the lenient parse reads to the same wall time: hyp) .NET's lenient
-    DateTime.TryParse, kept for a text without a zone. A text with a zone or offset is .NET's local conversion of
-    it: refused."""
+    DateTime.TryParse, kept (IP 149) when the text has no zone, or when DateTimeOffset.TryParse(text, AssumeUniversal)
+    reads it with offset zero ("Z", "+00:00"): that one is the machine's local time (CV43, #385: the engine zone's
+    wall time, as .NET Framework's AdjustTimeZoneToLocal); any other offset fails the parse."""
     fast = fast_iso_datetime(text)
     if fast is not None:
         return fast
     _held_dates(name, "datetime")
     try:
-        value = dtparse.try_parse(text, name)
-    except dtparse.TimeZoneUnsupported:
-        raise MError("Expression.Error", "DateTime.From: a text with a time zone or an offset is converted to the "
-                                         "machine's local time, which isn't supported yet.") from None
+        got = dtparse.try_parse_zoned(text, name)
     except dtparse.Unsupported as e:
         raise MError("Expression.Error", str(e)) from None
-    if value is None:
+    if got is None:
         raise MError("DataFormat.Error", _CANT_PARSE_DATETIME, text)
-    return value
+    wall, offset, time_only = got
+    if offset is None:
+        return wall
+    dto = dtparse.try_parse_offset(text, name)       # with AssumeUniversal: the text's own offset, as it has one
+    if dto is None or dto[1] != 0:
+        raise MError("DataFormat.Error", _CANT_PARSE_DATETIME, text)
+    local = _to_local(wall, offset, evaluator, time_only)
+    if local is None:
+        raise MError("DataFormat.Error", _CANT_PARSE_DATETIME, text)
+    return local
+
+
+_TICKS_PER_DAY = 864_000_000_000
+_MAX_TICKS = 3_155_378_975_999_999_999
+
+
+def _to_local(wall: dt.datetime, offset: int, evaluator: Any, time_only: bool = False) -> Optional[dt.datetime]:
+    """DetermineTimeZoneAdjustments for a DateTime read with an offset (.NET Framework: no ±14:00 check), which is
+    AdjustTimeZoneToLocal: a wall time on 0001-01-01 less the offset plus the engine zone's offset of now (bTimeOnly)
+    or of that wall time, wrapped by a day when negative; else the UTC instant (wall less offset) as the engine
+    zone's wall time, or, when that UTC time is outside DateTime's range, plus the zone's offset of the wall time.
+    A result outside the range fails (None). Before 2008 Windows' own zone rules apply, not held: refused (HL53)."""
+    from .helpers import _wall_ticks, _windows_rules, engine_zone, wall_offset
+    zone = engine_zone(evaluator)
+
+    def offset_of(w: dt.datetime) -> int:        # tz.GetUtcOffset(w), w unspecified: read as the zone's wall time
+        return int(wall_offset(w, zone).total_seconds()) * 10_000_000
+
+    ticks = _wall_ticks(wall)
+    if ticks < _TICKS_PER_DAY:
+        when = evaluator.now_utc.astimezone(zone).replace(tzinfo=None) if time_only else wall
+        local = ticks - offset + offset_of(when)
+        if local < 0:
+            local += _TICKS_PER_DAY
+    else:
+        utc = ticks - offset
+        if not 0 <= utc <= _MAX_TICKS:
+            local = utc + offset_of(wall)
+        else:
+            when = dt.datetime.min + dt.timedelta(microseconds=utc // 10)
+            _windows_rules(when, zone)
+            # GetUtcOffsetFromUtc, added in ticks (the sum may pass DateTime's range, which fails below); within two
+            # days of the range's end the offset is read two days inside it (no zone changes offset in those days)
+            near = when + dt.timedelta(days=-2 if when > dt.datetime.max - dt.timedelta(days=2) else 0)
+            off = near.replace(tzinfo=dt.timezone.utc).astimezone(zone).utcoffset()
+            assert off is not None
+            local = utc + int(off.total_seconds()) * 10_000_000
+    if not 0 <= local <= _MAX_TICKS:
+        return None                                  # Format_DateOutOfRange
+    return dt.datetime.min + dt.timedelta(microseconds=local // 10)
 
 
 def datetime_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.datetime]:
@@ -1006,7 +1053,7 @@ def datetime_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.datet
     if kind == "datetime":
         return value
     if kind == "text":
-        return None if _null_text(value) else datetime_from_text(value, name)
+        return None if _null_text(value) else datetime_from_text(value, name, evaluator)
     if kind == "date":
         return dt.datetime(value.year, value.month, value.day)
     if kind == "time":
@@ -1030,26 +1077,50 @@ _NOT_TIME = "We couldn't convert to Time."
 _CANT_PARSE_TIME = "We couldn't parse the input provided as a Time value."
 
 
-def time_from_text(text: str, name: str) -> dt.time:
-    """InstantParser.TryParseTime (IP 51-88): the fast ISO time; then the culture's time patterns
-    (NoCurrentDateDefault) and the lenient parse, kept only for a text with no date. ``dtparse`` has neither
-    NoCurrentDateDefault nor the short time pattern: a text its lenient parse reads is refused; one it can't read
-    fails as both later steps would (every text the time patterns read, the lenient parse reads: hyp)."""
+def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
+    """InstantParser.TryParseTime (IP 51-88): the fast ISO time; then DateTime.TryParseExact with the culture's long
+    and short time patterns (NoCurrentDateDefault, AssumeLocal); then the lenient DateTime.TryParse
+    (NoCurrentDateDefault), kept only when its date is 0001-01-01 and the lower-cased text holds no date separator,
+    no "t" and starts with no sign (CV47, #385). Each keeps the time of day."""
     fast = fast_iso_time(text)
     if fast is not None:
         return fast
     c = _held_dates(name, "time")
-    try:
-        value = dtparse.try_parse(text, name)
-    except dtparse.Unsupported:
-        value = True
-    # Step 3 keeps nothing whose lower-cased text holds the date separator or a "t", or starts with a sign; step 2's
-    # patterns (h, H, mm, ss, tt and ":" in these cultures, AM/PM without a "t") can't read such a text either
+    for fmt in (c.long_time, c.short_time):
+        got = dtexact.try_parse_exact(text, fmt, name, _local_now_ticks(evaluator), datetime=True,
+                                      no_current_date_default=True)
+        if got is not None:                      # these patterns read no offset: AssumeLocal leaves the ticks
+            return (dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)).time()
+    failed = MError("Expression.Error", _CANT_PARSE_TIME, text)
     low = text.lower()
-    if value is None or c.date_sep in low or "t" in low or low.startswith(("-", "+")):
-        raise MError("Expression.Error", _CANT_PARSE_TIME, text)
-    raise MError("Expression.Error", "Time.From: a time text past the ISO form (the culture's time patterns, "
-                                     "NoCurrentDateDefault) isn't supported yet.")
+    if c.date_sep in low or "t" in low or low.startswith(("-", "+")):
+        raise failed                             # IP 75 refuses whatever the parse gives
+    try:
+        zoned = dtparse.try_parse_zoned(text, name, no_current_date_default=True)
+    except dtparse.Unsupported as e:
+        raise MError("Expression.Error", f"Time.From: {e}") from None
+    if zoned is None:
+        raise failed
+    wall, offset, time_only = zoned
+    if offset is not None:
+        local = _to_local(wall, offset, evaluator, time_only)
+        if local is None:
+            raise failed
+        wall = local
+    if (wall.year, wall.month, wall.day) != (1, 1, 1):
+        raise failed
+    return wall.time()
+
+
+def _local_now_ticks(evaluator: Any) -> Callable[[Optional[int]], int]:
+    """GetDateTimeNow for a DateTime parse: the machine's local now (the engine zone's wall time of the clock)."""
+    from .evaluate import _monotonic
+    from .helpers import _wall_ticks, engine_zone
+
+    def now_ticks(_offset: Optional[int]) -> int:
+        utc = evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
+        return _wall_ticks(utc.astimezone(engine_zone(evaluator)).replace(tzinfo=None))
+    return now_ticks
 
 
 def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
@@ -1059,7 +1130,7 @@ def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
     if kind == "time":
         return value
     if kind == "text":
-        return None if _null_text(value) else time_from_text(value, name)
+        return None if _null_text(value) else time_from_text(value, name, evaluator)
     if kind == "datetime":
         return value.time()
     if kind == "datetimezone":
@@ -1114,6 +1185,95 @@ def _non_int_fn(code: str) -> Callable[[Any], Function]:
     return _culture_fn(f"{code}.From", lambda v, c, m, ev, fn: from_non_int_type(v, c, code, ev))
 
 
+# --- Date.FromText, DateTime.FromText, Time.FromText (#381) ------------------------------------------------------
+
+_CANT_PARSE_DATE = "We couldn't parse the input provided as a Date value."
+
+
+def _from_text_with_format(kind: str, text: str, fmt: str, culture: Optional[str], evaluator: Any) -> Any:
+    """FormatOptionsFunctionValue.ProcessOptions with a Format (FO 39-51), then the type's Convert (L 6554, 7511,
+    8248): the format checked for the type's components; null or white-space text is null; DateTime.TryParseExact
+    (AssumeLocal) with ResolveCulture(...).Value. Time's Convert ignores the format: the parse is Time.From's."""
+    from . import cultures
+    problem = dtexact.format_problem(kind, fmt)
+    if problem is not None:
+        raise MError("Parameter.Error", problem, Record.of({"Format": fmt}))
+    if _null_text(text):
+        return None
+    name = evaluator.culture if culture is None else culture
+    if not cultures.known(name) and kind == "time":
+        fast = fast_iso_time(text)               # IP 55: the ISO time reads no culture, so a null provider passes
+        if fast is not None:
+            return fast
+        raise MError("Expression.Error", f"Time.FromText with a Format in an unknown culture ('{name}'): .NET reads "
+                                         "the null culture's time patterns and throws, which isn't supported.")
+    if not cultures.known(name):
+        # .Value with no GetCultureInfo check: an unknown name is a null provider, so .NET parses in Desktop's
+        # process culture (v_dtz_format_16), not held (#382)
+        what = {"date": "Date", "datetime": "DateTime", "time": "Time"}[kind]
+        raise MError("Expression.Error", f"{what}.FromText with a Format in an unknown culture ('{name}') parses in "
+                                         "Desktop's process culture, which isn't supported yet.")
+    name = cultures.canonical(name)
+    if kind == "time":
+        try:
+            return time_from_text(text, name, evaluator)
+        except MError as e:
+            if e.message == _CANT_PARSE_TIME:
+                raise MError("DataFormat.Error", _CANT_PARSE_TIME,
+                             Record.of({"Input": text, "Format": fmt, "Culture": culture})) from None
+            raise
+    _held_dates(name, kind)
+    if kind == "date":
+        failed = MError("DataFormat.Error", _CANT_PARSE_DATE, Record.of({"Input": text, "Format": fmt, "Culture": culture}))
+    else:
+        failed = MError("DataFormat.Error", _CANT_PARSE_DATETIME, Record.of({"Format": fmt, "Culture": culture}))
+    try:
+        got = dtexact.try_parse_exact(text, fmt, name, _local_now_ticks(evaluator), datetime=True)
+    except dtexact.FormatError:
+        raise MError("Expression.Error", f"{kind}.FromText with the format '{fmt}': .NET throws a FormatException "
+                                         "that Desktop's refresh doesn't catch, so the refresh fails; not supported."
+                     ) from None
+    if got is None:
+        raise failed
+    wall = dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)
+    if got.offset is not None:                   # "K" or "U": DetermineTimeZoneAdjustments, to the local time
+        local = _to_local(wall, got.offset, evaluator, got.time_only)
+        if local is None:
+            raise failed
+        wall = local
+    return wall.date() if kind == "date" else wall   # DateValue keeps dateTime.Date
+
+
+def _from_text_fn(kind: str, fn_name: str) -> Callable[[Any], Function]:
+    """FormatOptionsFunctionValue.TypedInvoke (FO 21-37): null is null; options a record with a Format go to Convert,
+    else (a record without one, or the legacy culture) TypedInvokeNoOptions: white-space text is null before the
+    culture is resolved (GetCultureInfo: C5), then the type's ConvertFromText, which is X.From's text parse."""
+    def factory(evaluator: Any) -> Function:
+        from .helpers import _nullable_text as text_arg, _unpack
+        from .library import resolve_culture, to_date
+
+        def call(text: Any, options: Any = None) -> Any:
+            s = text_arg(text)
+            if s is None:
+                return None
+            if isinstance(options, Record):
+                fmt, culture = _unpack(options)
+                if fmt is not None:
+                    return _from_text_with_format(kind, s, fmt, culture, evaluator)
+            else:
+                culture = text_arg(options)
+            if _null_text(s):
+                return None
+            name = resolve_culture(culture, evaluator.culture)
+            if kind == "date":
+                return to_date(s, name, evaluator.time_zone)
+            if kind == "datetime":
+                return datetime_from_text(s, name, evaluator)
+            return time_from_text(s, name, evaluator)
+        return Function(fn_name, call, 1, 2)
+    return factory
+
+
 CONVERSIONS: dict[str, Any] = {
     "Number.From": _culture_fn("Number.From", lambda v, c, m, ev, fn: number_from(v, c, ev)),
     "Number.FromText": _number_from_text_fn,
@@ -1128,6 +1288,9 @@ CONVERSIONS: dict[str, Any] = {
     "Duration.FromText": Function("Duration.FromText", duration_from_text, 1, 1),
     "DateTime.From": _culture_fn("DateTime.From", lambda v, c, m, ev, fn: datetime_from(v, c, ev)),
     "Time.From": _culture_fn("Time.From", lambda v, c, m, ev, fn: time_from(v, c, ev)),
+    "Date.FromText": _from_text_fn("date", "Date.FromText"),
+    "DateTime.FromText": _from_text_fn("datetime", "DateTime.FromText"),
+    "Time.FromText": _from_text_fn("time", "Time.FromText"),
     "RoundingMode.Up": UP, "RoundingMode.Down": DOWN, "RoundingMode.AwayFromZero": AWAY_FROM_ZERO,
     "RoundingMode.TowardZero": TOWARD_ZERO, "RoundingMode.ToEven": TO_EVEN,
     "RoundingMode.Type": ROUNDING_MODE_TYPE,
@@ -1145,6 +1308,8 @@ DECLARED_CONVERSIONS: dict[str, MType] = {
     "Binary.From": MType("binary", True),
     "Duration.From": MType("duration", True), "Duration.FromText": MType("duration", True),
     "DateTime.From": MType("datetime", True), "Time.From": MType("time", True),
+    "Date.FromText": MType("date", True), "DateTime.FromText": MType("datetime", True),
+    "Time.FromText": MType("time", True),
 }
 
 

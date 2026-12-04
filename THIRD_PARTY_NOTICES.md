@@ -77,6 +77,18 @@ in the `pbix-mcp` distribution.
   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
   THE SOFTWARE.
 
+### microsoft/referencesource `DateTimeParse` — MIT License
+- Project: <https://github.com/microsoft/referencesource> (branch `main`,
+  `mscorlib/system/globalization/datetimeparse.cs`, `datetimeformat.cs`,
+  `gregoriancalendar.cs`, `calendar.cs`, and `mscorlib/system/datetimeoffset.cs`):
+  .NET Framework 4.8, which Power BI Desktop's refresh runs on.
+- Used for: `src/pbix_mcp/m/dtexact.py` is a Python translation of the strict
+  `DateTime.TryParseExact` and `DateTimeOffset.TryParseExact`; `dtparse.py`'s zone
+  reading (HandleTimeZone, ParseTimeZone) and its Framework-only rules follow it,
+  and `conversions.py` translates AdjustTimeZoneToLocal.
+- Notice: Copyright (c) Microsoft Corporation. Licensed under the MIT License
+  (the same permission notice as above).
+
 ## Bundled asset provenance
 
 - `src/pbix_mcp/assets/pbix_html_visual/` — the "PBIX HTML" Power BI custom
