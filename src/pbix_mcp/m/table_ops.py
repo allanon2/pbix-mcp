@@ -358,8 +358,16 @@ def _sort_rows(source: Table, order: list[tuple[Any, bool]]) -> Table:
         return 0
 
     ordered = list(range(len(rows)))
-    introsort(ordered, compare)
+    try:
+        introsort(ordered, compare)
+    except BadComparer:                            # S10: SortQuery's catch of ArgumentException
+        raise _error("The custom comparer resulted in an invalid sort.") from None
     return Table(list(source.columns), [list(rows[i]) for i in ordered], list(source.types))
+
+
+class BadComparer(Exception):
+    """An inconsistent comparer drove introsort's partition off the array (.NET: ArgumentException, "IComparer.Compare()
+    method returns inconsistent results"). Not an MError: each caller maps it as its .NET catch does."""
 
 
 def introsort(a: list[Any], compare: Callable[[Any, Any], int]) -> None:
@@ -402,6 +410,11 @@ def introsort(a: list[Any], compare: Callable[[Any, Any], int]) -> None:
             a[lo], a[lo + i - 1] = a[lo + i - 1], a[lo]
             down_heap(1, i - 1, lo)
 
+    def at(i: int) -> Any:
+        if not 0 <= i < n:                         # .NET's array bounds check: IndexOutOfRangeException, which
+            raise BadComparer                      # ArraySortHelper reports as a bad comparer (ArgumentException)
+        return a[i]
+
     def partition(lo: int, hi: int) -> int:
         mid = lo + ((hi - lo) >> 1)
         swap_if_greater(lo, mid)
@@ -412,10 +425,10 @@ def introsort(a: list[Any], compare: Callable[[Any, Any], int]) -> None:
         left, right = lo, hi - 1
         while left < right:
             left += 1
-            while compare(a[left], pivot) < 0:
+            while compare(at(left), pivot) < 0:
                 left += 1
             right -= 1
-            while compare(pivot, a[right]) < 0:
+            while compare(pivot, at(right)) < 0:
                 right -= 1
             if left >= right:
                 break

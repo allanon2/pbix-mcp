@@ -649,6 +649,8 @@ LIBRARY.update(HELPERS)
 from .covid_lists import DECLARED_RETURNS; DECLARED_RETURNS.update(DECLARED)  # noqa: E402,E702  (HL84)
 from .helpers2 import DECLARED2, HELPERS2  # noqa: E402  (#105x: HX1-HX66)
 LIBRARY.update(HELPERS2); DECLARED_RETURNS.update(DECLARED2)  # noqa: E702
+from .list_slices import DECLARED_SLICES, LIST_SLICES  # noqa: E402  (#390: LX1-LX35)
+LIBRARY.update(LIST_SLICES); DECLARED_RETURNS.update(DECLARED_SLICES)  # noqa: E702
 from .helpers3 import DECLARED3, HELPERS3  # noqa: E402  (#384: TB1-TB12)
 LIBRARY.update(HELPERS3); DECLARED_RETURNS.update(DECLARED3)  # noqa: E702
 from .list_types import DECLARED_LIST_TYPES, LIST_TYPES  # noqa: E402  (#384: TY15, TY17, TY29)

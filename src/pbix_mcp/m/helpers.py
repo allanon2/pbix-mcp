@@ -156,8 +156,7 @@ class TransformedList(SelectedList):
 
     def _ends(self, item: Any) -> bool:
         """Whether a ``CellError`` from the source is its enumeration failing (a List.Select's), not an item."""
-        return isinstance(item, CellError) and isinstance(self._source, SelectedList) \
-            and not isinstance(self._source, TransformedList)
+        return isinstance(item, CellError) and getattr(self._source, "failure_ends", False)
 
     def _read(self, item: Any) -> Any:
         return self._apply(lambda: force(item))

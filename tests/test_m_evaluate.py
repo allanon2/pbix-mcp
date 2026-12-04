@@ -313,7 +313,10 @@ class TestTables:
             "Number.RandomBetween", "DateTimeZone.FromFileTime", "DateTime.FromFileTime", "Number.IntegerDivide",
             "Date.AddDays",
             # #384 (pbix_mcp.m.helpers3, audit TB; pbix_mcp.m.list_types, audit TY)
-            "Number.IsNaN", "Number.ToText", "Table.ColumnCount", "#binary", "Type.Is", "Type.ListItem", "Type.Union"}
+            "Number.IsNaN", "Number.ToText", "Table.ColumnCount", "#binary", "Type.Is", "Type.ListItem", "Type.Union",
+            # #390 (pbix_mcp.m.list_slices, audit LX)
+            "List.Buffer", "List.Sort", "List.Reverse", "List.FirstN", "List.LastN", "List.Skip", "List.RemoveFirstN",
+            "List.Range", "List.RemoveLastN", "List.Alternate", "List.Split", "List.Combine"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",
                 "Table.PromoteHeaders", "Text.BeforeDelimiter", "Table.FromList", "Splitter.SplitByNothing",
                 "ExtraValues.List", "ExtraValues.Error", "ExtraValues.Ignore", "Table.SelectRows", "Table.Group",
