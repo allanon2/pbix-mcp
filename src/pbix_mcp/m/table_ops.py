@@ -859,6 +859,15 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
             return _int32(force(comparer.invoke([key_value(a), key_value(b)]))) == 0
         return _key_equal(a, b)
 
+    from .accumulate import creatable, plan, run
+    plans = [plan(fn, list(t.columns)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
+
+    def new_group(cells: list[Any], r: list[Any]) -> _Group:
+        for p in plans:                            # its accumulators, made as its first row arrives (#396)
+            if p is not None:
+                creatable(p)
+        return _Group(cells, r)
+
     groups: list[_Group] = []
     if adjacent:
         for r in source.rows:
@@ -868,7 +877,7 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
             if groups and same(groups[-1].key, cells):
                 groups[-1].rows.append(r)
             else:
-                groups.append(_Group(cells, r))
+                groups.append(new_group(cells, r))
     else:
         buckets: dict[tuple, list[_Group]] = {}
         for r in source.rows:
@@ -876,13 +885,11 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
             bucket = buckets.setdefault(tuple(_bucket(v) for v in cells), [])
             group = next((g for g in bucket if _key_equal(g.key, cells)), None)
             if group is None:
-                group = _Group(cells, r)
+                group = new_group(cells, r)
                 bucket.append(group)
                 groups.append(group)
             else:
                 group.rows.append(r)
-    from .accumulate import plan, run
-    plans = [plan(fn, list(t.columns)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
     rows = []
     for g in groups:
         part = Table(list(t.columns), g.rows, list(t.types))

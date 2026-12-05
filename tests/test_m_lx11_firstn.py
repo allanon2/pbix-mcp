@@ -69,7 +69,9 @@ def test_the_terminal_count_keeps_its_first_items_unread():
     assert not isinstance(v, CellError) and v[1] == 2
     # a transformed item's error is the item's, not the cell's
     w = one('each List.FirstN(List.Transform([v], each if _ = 1 then error "t" else _ * 10), 2)', "{{1, 1}, {1, 2}}")
-    assert not isinstance(w, CellError) and isinstance(w[0], CellError) and w[1] == 20
+    assert not isinstance(w, CellError)
+    got = list(w)
+    assert isinstance(got[0], CellError) and got[0].error.message == "t" and got[1] == 20
     assert one("each List.Count(List.FirstN([v], 2))", '{{1, error "e"}, {1, 2}}') == 2
     with pytest.raises(MError) as e:
         items(v)
@@ -95,3 +97,30 @@ def test_each_group_counts_afresh():
     c = cells('Table.Group(#table({"k", "v"}, {{1, 1}, {2, 10}, {1, 2}, {2, 20}}), {"k"}, '
               '{{"a", each List.Sum(List.FirstN([v], 1))}, {"b", each List.Count(List.FirstN([v], 5))}})')
     assert c == [[1, 2], [10, 2]]
+
+
+FAILING = 'Table.Group(#table({"k"}, {{1}}), {"k"}, {{"a", each List.FirstN([k], -1)}}){0}[a]'
+
+
+def test_a_transformed_item_is_read_only_when_used():
+    # the buffer holds references unread (LL 914): a transform that would fail the refresh runs only on a read
+    w = one(f"each List.FirstN(List.Transform([v], (x) => {FAILING}), 1)", "{{1, 1}}")
+    assert not isinstance(w, CellError) and len(w) == 1
+    with pytest.raises(EngineFailure):
+        list(w)
+
+
+def test_the_failure_comes_as_the_first_row_arrives_before_a_later_key_is_read():
+    # GroupQuery creates a group's accumulator when its key is first seen: row 2's key error is never reached
+    for kind in ("", ", GroupKind.Local"):
+        with pytest.raises(EngineFailure):
+            evaluate('Table.Group(#table({"k", "v"}, {{1, 1}, {error "x", 2}}), {"k"}, '
+                     f'{{{{"a", each List.FirstN([v], -1)}}}}{kind})').rows
+
+
+def test_a_count_too_large_to_reserve_is_refused_not_guessed():
+    with pytest.raises(MError) as e:
+        one("each List.FirstN([v], 2147483647)", "{{1, 1}}")
+    assert "not supported yet" in e.value.message
+    assert items(one("each List.FirstN([v], 16777216)", "{{1, 1}}")) == [1]
+    assert one("each List.Sum(List.FirstN([v], 2147483647))", "{{1, 1}}") == 1    # chained reserves nothing

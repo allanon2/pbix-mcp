@@ -212,8 +212,7 @@ class _Accumulator:
                       if name == "List.FirstN"}   # each chained FirstN's remaining count (ChainingTakeAccumulable)
         if acc.terminal == "List.FirstN":
             self.take = _take_count(acc.args[1].value)
-            if self.take < 0:                    # new List<IValueReference>(count): .NET's, not an M error (LL 911)
-                raise EngineFailure("Non-negative number required.\r\nParameter name: capacity")
+            _check_capacity(self.take)
             self.buffer: list = []
         if acc.terminal == "List.Sum":
             from .lists import SumAccumulator
@@ -251,7 +250,7 @@ class _Accumulator:
                 self.first, self.has_first = ref, True
         elif name == "List.FirstN":
             if len(self.buffer) < self.take:     # kept unread (TakeAccumulator.AccumulateNext, LL 914)
-                self.buffer.append(_lazy(ref))
+                self.buffer.append(ref)
         elif name == "List.Sum":
             self.sum.add(_read(ref))             # read and added as it is pushed: a text value fails here
         else:                                    # Table.RowCount, List.Count: nothing read (HL28)
@@ -266,20 +265,40 @@ class _Accumulator:
         if name == "List.Sum":
             return self.sum.value()
         if name == "List.FirstN":
-            return list(self.buffer)             # ListValue.New(buffer): type list (LL 904)
+            return _as_list(self.buffer)         # ListValue.New(buffer): type list (LL 904)
         return self.count
 
 
-def _lazy(ref: Any) -> Any:
-    """A pushed reference as a list item: an error cell stays the item's ``CellError``, raised when the item is read.
-    A transformed reference is read here, its error kept as the item's: M is pure, so reading it now can't be told
-    from Desktop's read on use."""
-    if isinstance(ref, _Transformed):
-        try:
-            return ref.read()
-        except MError as e:
-            return CellError(e)
-    return ref
+def _check_capacity(take: int) -> None:
+    """TakeAccumulator's ``new List<IValueReference>(count)`` (LL 911), made when a group's first row arrives: a
+    negative count is .NET's ArgumentOutOfRangeException, failing the whole refresh. The list reserves its capacity at
+    once, so a huge count fails .NET's allocation at a size not measured: refused here, never guessed (#396)."""
+    if take < 0:
+        raise EngineFailure("Non-negative number required.\r\nParameter name: capacity")
+    if take > _CAPACITY_HELD:
+        raise MError("Expression.Error", f"List.FirstN's count {take} in a Table.Group aggregation reserves more "
+                                         "than a refresh here is known to allocate: not supported yet.", take)
+
+
+_CAPACITY_HELD = 2 ** 24
+
+
+def creatable(p: Plan) -> None:
+    """Every accumulator the plan makes for a group, created as its first row arrives (GroupQuery: CreateAccumulator
+    before any later row's key is read): raises what creating one raises."""
+    for a in p.accumulations:
+        if a.terminal == "List.FirstN":
+            _check_capacity(_take_count(a.args[1].value))
+
+
+def _as_list(buffer: list) -> list:
+    """The buffered references as a list, each read only when its item is: references through List.Transform stages
+    (every item through the same stages) become List.Transform's own lazy list over the unread sources (HL35: the
+    function runs at each read)."""
+    if not buffer or not isinstance(buffer[0], _Transformed):
+        return list(buffer)
+    from .helpers import TransformedList
+    return TransformedList(_as_list([b.ref for b in buffer]), buffer[0].fn)
 
 
 def run(p: Plan, columns: list, rows: list) -> Any:
