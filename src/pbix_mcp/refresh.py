@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
 from pbix_mcp.m import (
+    EngineFailure,
     MError,
     MSyntaxError,
     ScriptNotRun,
@@ -185,6 +186,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return StepPreview("unsupportedSource", path=e.path, message=e.message)
     except ScriptNotRun as e:
         return StepPreview("notRun", message=str(e))
+    except EngineFailure as e:                    # the editor's own words for it are unmeasured: the .NET message
+        return StepPreview("error", reason=None, message=e.message)
     except MError as e:
         return StepPreview("error", reason=e.reason, message=e.message)
     except MSyntaxError as e:
@@ -263,6 +266,8 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             continue
         except (MError, MSyntaxError) as e:
             raise RefreshError(name, str(e)) from None
+        except EngineFailure as e:                # Desktop's whole refresh fails with .NET's message (#396)
+            raise RefreshError(name, e.message) from None
         rows = [[_stored(v) for v in r] for r in rows]
         work[name] = {"columns": [n for n, _, _ in data], "rows": rows}
         result.tables[name] = len(rows)

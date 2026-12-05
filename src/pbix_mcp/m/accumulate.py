@@ -9,7 +9,11 @@ row of a group through each rewritten invocation (MR7, MR10); a chained List.Sel
 error stops that invocation and is its value (MR9); the rest of the body reads the results (MR6).
 
 Only the accumulable and chaining functions the fork's library has are recognised (List.First, List.Sum, List.Count,
-Table.RowCount; List.Select, List.Transform): the others of MR4 and MR5 can't be named in a fork query. List.Count
+List.FirstN, Table.RowCount; List.Select, List.Transform, List.FirstN): the others of MR4 and MR5 can't be named in a
+fork query. List.FirstN is rewritten only for a count (LX11, LL 96-106: ``countOrCondition.AsNumber`` then Take's
+``AsInteger32``; a condition, null or a count outside Int32 is MR4's ValueException, so the plain path, as measured
+#394); with no negative check, chained it selects nothing (an empty sum is null) and as the outer accumulator its
+``new List<IValueReference>(-1)`` fails the refresh (LL 911). List.Count
 counts the rows pushed, reading none (HL28); a chained List.Transform wraps each pushed reference, its function run
 only when the value is read (HL38). List.Count directly over the group (a table) takes the plain path: unprobed.
 """
@@ -20,11 +24,11 @@ from typing import Any, Optional
 
 from . import ast
 from .normalize import Const, Hole, _map, convertible, expression_of, normalize
-from .values import CellError, Function, MError, Record, Thunk, force
+from .values import CellError, EngineFailure, Function, MError, Record, Thunk, force
 
 # name: the index of the enumerable parameter (MR4, MR5)
-ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "Table.RowCount": 0}
-CHAINING = {"List.Select": 0, "List.Transform": 0}
+ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "List.FirstN": 0, "Table.RowCount": 0}
+CHAINING = {"List.Select": 0, "List.Transform": 0, "List.FirstN": 0}
 
 
 class _Refused(Exception):
@@ -71,7 +75,20 @@ def _creates(name: str, args: list) -> bool:
         return p is None or (isinstance(p, (int, float)) and not isinstance(p, bool) and p in (0, 1))
     if name in ("List.Select", "List.Transform"):   # the selection or transform must be a function
         return isinstance(args[1].value, Function)
+    if name == "List.FirstN":                    # AsNumber, then Take's AsInteger32 (LL 96-106, 1014-1022)
+        return _take_count(args[1].value) is not None
     return True
+
+
+def _take_count(value: Any) -> Optional[int]:
+    """FirstN's count as its accumulator reads it, or None where that read throws (a ValueException: not rewritten)."""
+    from .list_slices import _int32, _is_number
+    if not _is_number(value):                    # a function, null, text: AsNumber throws
+        return None
+    try:
+        return _int32(value)                     # a fraction or a count outside Int32: AsInteger32 throws
+    except MError:
+        return None
 
 
 class _Builder:
@@ -191,6 +208,13 @@ class _Accumulator:
         self.at = None if acc.source is None else columns.index(acc.source)
         self.error: Optional[MError] = None
         self.first, self.has_first, self.count = None, False, 0
+        self.takes = {i: _take_count(args[1].value) for i, (name, args) in enumerate(acc.stages)
+                      if name == "List.FirstN"}   # each chained FirstN's remaining count (ChainingTakeAccumulable)
+        if acc.terminal == "List.FirstN":
+            self.take = _take_count(acc.args[1].value)
+            if self.take < 0:                    # new List<IValueReference>(count): .NET's, not an M error (LL 911)
+                raise EngineFailure("Non-negative number required.\r\nParameter name: capacity")
+            self.buffer: list = []
         if acc.terminal == "List.Sum":
             from .lists import SumAccumulator
             self.sum = SumAccumulator(acc.args[1].value)
@@ -200,7 +224,12 @@ class _Accumulator:
             return
         try:
             ref = _row_record(self.columns, row) if self.at is None else row[self.at]   # a lazy cell (MR7)
-            for name, args in self.acc.stages:
+            for i, (name, args) in enumerate(self.acc.stages):
+                if name == "List.FirstN":        # counts what reaches it, reading nothing; a negative count selects
+                    if self.takes[i] <= 0:       # nothing (no negative check, LL 953-961)
+                        return
+                    self.takes[i] -= 1
+                    continue
                 if name == "List.Transform":
                     ref = _transformed(args[1].value, ref)   # run when read (HL38)
                     continue
@@ -220,6 +249,9 @@ class _Accumulator:
         if name == "List.First":
             if not self.has_first:               # kept unread: an error cell raises when the result is read
                 self.first, self.has_first = ref, True
+        elif name == "List.FirstN":
+            if len(self.buffer) < self.take:     # kept unread (TakeAccumulator.AccumulateNext, LL 914)
+                self.buffer.append(_lazy(ref))
         elif name == "List.Sum":
             self.sum.add(_read(ref))             # read and added as it is pushed: a text value fails here
         else:                                    # Table.RowCount, List.Count: nothing read (HL28)
@@ -233,12 +265,26 @@ class _Accumulator:
             return _read(self.first) if self.has_first else args[1].value
         if name == "List.Sum":
             return self.sum.value()
+        if name == "List.FirstN":
+            return list(self.buffer)             # ListValue.New(buffer): type list (LL 904)
         return self.count
+
+
+def _lazy(ref: Any) -> Any:
+    """A pushed reference as a list item: an error cell stays the item's ``CellError``, raised when the item is read.
+    A transformed reference is read here, its error kept as the item's: M is pure, so reading it now can't be told
+    from Desktop's read on use."""
+    if isinstance(ref, _Transformed):
+        try:
+            return ref.read()
+        except MError as e:
+            return CellError(e)
+    return ref
 
 
 def run(p: Plan, columns: list, rows: list) -> Any:
     """The aggregation's value for one group: every row pushed through every accumulation, then the extractor (MR6,
-    MR9); its error is the cell's."""
+    MR9); its error is the cell's. An accumulator .NET can't create (a negative FirstN) raises ``EngineFailure``."""
     accs = [_Accumulator(a, columns) for a in p.accumulations]
     for r in rows:
         for a in accs:

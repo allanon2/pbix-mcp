@@ -1,0 +1,97 @@
+"""List.FirstN inside Table.Group's accumulator rewrite (pivot-studio #396; audit-m-lists LX11, measured by #394).
+
+Desktop's FirstN reads ``countOrCondition.AsNumber`` and Take's ``AsInteger32`` to build its accumulator; where either
+throws the invocation isn't rewritten (MR4), so a condition takes the plain path (Desktop's ``3``). A count has no
+negative check: chained it selects nothing (Desktop's ``null``, an empty sum), and as the outer accumulator
+``new List<IValueReference>(-1)`` fails the whole refresh with .NET's message."""
+import pytest
+
+from pbix_mcp.m import EngineFailure, evaluate
+from pbix_mcp.m.accumulate import plan
+from pbix_mcp.m.values import CellError, MError, force
+
+COLS = ["k", "v"]
+
+
+def cells(expr: str) -> list:
+    return [r[1:] for r in evaluate(expr).rows]
+
+
+def one(body: str, rows: str = "{{1, 1}, {1, 2}}") -> object:
+    c = cells(f'Table.Group(#table({{"k", "v"}}, {rows}), {{"k"}}, {{{{"a", {body}}}}})')
+    assert len(c) == 1
+    return c[0][0]
+
+
+def items(value) -> list:
+    assert isinstance(value, list), value
+    return [force(x) for x in value]
+
+
+def test_desktops_measured_answers():
+    # lx11_group_rewrite: a condition is the plain path's 3; a negative count chained is an empty sum, null
+    c = cells('Table.Group(#table({"g", "v"}, {{1, 1}, {1, 2}}), {"g"}, {{"a", each List.Sum(List.FirstN([v], '
+              'each _ > 0)), type any}, {"b", each List.Sum(List.FirstN([v], -1)), type any}})')
+    assert c == [[3, None]]
+
+
+def test_a_count_is_rewritten_a_condition_null_fraction_or_wide_count_is_not():
+    assert plan(evaluate("each List.Sum(List.FirstN([v], 1))"), COLS) is not None
+    assert plan(evaluate("each List.FirstN([v], 1)"), COLS) is not None
+    assert plan(evaluate("each List.FirstN([v], -1)"), COLS) is not None     # no negative check
+    for count in ("(x) => true", "null", "1.5", "2147483648", '"1"'):
+        assert plan(evaluate(f"each List.Sum(List.FirstN([v], {count}))"), COLS) is None, count
+        assert plan(evaluate(f"each List.FirstN([v], {count})"), COLS) is None, count
+
+
+def test_the_terminal_negative_count_fails_the_whole_evaluation_not_a_cell():
+    with pytest.raises(EngineFailure) as e:
+        one("each List.FirstN([v], -1)", "{{1, 1}}")
+    assert e.value.message == "Non-negative number required.\r\nParameter name: capacity"
+    assert not isinstance(e.value, MError)                    # no try absorbs it
+    with pytest.raises(EngineFailure):           # a try around the table doesn't absorb it either
+        evaluate('try Table.Group(#table({"k", "v"}, {{1, 1}}), {"k"}, {{"a", each List.FirstN([v], -1)}}){0} '
+                 'otherwise 0')
+    # a try inside the body isn't rewritten (MR3): the plain path's M error, which the try absorbs
+    assert one("each try List.FirstN([v], -1) otherwise 0", "{{1, 1}}") == 0
+
+
+def test_the_terminal_negative_count_over_no_groups_creates_no_accumulator():
+    assert cells('Table.Group(#table({"k", "v"}, {}), {"k"}, {{"a", each List.FirstN([v], -1)}})') == []
+
+
+def test_the_terminal_count_keeps_its_first_items_unread():
+    assert items(one("each List.FirstN([v], 2)", "{{1, 1}, {1, 2}, {1, 3}}")) == [1, 2]
+    assert items(one("each List.FirstN([v], 0)")) == []
+    # an error cell past the count is never pushed into the buffer; one inside it raises only when read
+    assert items(one("each List.FirstN([v], 1)", '{{1, 1}, {1, error "e"}}')) == [1]
+    v = one("each List.FirstN([v], 2)", '{{1, error "e"}, {1, 2}}')
+    assert not isinstance(v, CellError) and v[1] == 2
+    # a transformed item's error is the item's, not the cell's
+    w = one('each List.FirstN(List.Transform([v], each if _ = 1 then error "t" else _ * 10), 2)', "{{1, 1}, {1, 2}}")
+    assert not isinstance(w, CellError) and isinstance(w[0], CellError) and w[1] == 20
+    assert one("each List.Count(List.FirstN([v], 2))", '{{1, error "e"}, {1, 2}}') == 2
+    with pytest.raises(MError) as e:
+        items(v)
+    assert e.value.message == "e"
+
+
+def test_a_select_under_the_terminal_count_tests_every_row():
+    # rewritten, every row is pushed through the selection (MR10): row 3's "x" > 0 fails it, past the count
+    assert isinstance(one("each List.FirstN(List.Select([v], each _ > 0), 1)", '{{1, 1}, {1, 2}, {1, "x"}}'),
+                      CellError)
+
+
+def test_a_chained_count_stops_what_reaches_the_stages_after_it():
+    # FirstN closer to the source: row 2's "x" never reaches the selection
+    assert one("each List.Sum(List.Select(List.FirstN([v], 1), each _ > 0))", '{{1, 1}, {1, "x"}}') == 1
+    # FirstN after the selection counts only what the selection kept
+    assert one("each List.Sum(List.FirstN(List.Select([v], each _ > 1), 2))", "{{1, 1}, {1, 2}, {1, 3}, {1, 4}}") \
+        == 5
+    assert one("each List.Sum(List.FirstN([v], 0))") is None
+
+
+def test_each_group_counts_afresh():
+    c = cells('Table.Group(#table({"k", "v"}, {{1, 1}, {2, 10}, {1, 2}, {2, 20}}), {"k"}, '
+              '{{"a", each List.Sum(List.FirstN([v], 1))}, {"b", each List.Count(List.FirstN([v], 5))}})')
+    assert c == [[1, 2], [10, 2]]

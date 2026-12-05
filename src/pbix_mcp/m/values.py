@@ -23,6 +23,15 @@ class MError(Exception):
         self.reason, self.message, self.detail = reason, message, detail
 
 
+class EngineFailure(Exception):
+    """A .NET exception escaping Power Query's engine (not an M error): Desktop's whole refresh fails with its message
+    (pivot-studio #396: FirstN's accumulator with a negative count). Deliberately not an MError: no ``try`` absorbs it."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
 @dataclass(frozen=True)
 class CellError:
     """A list item or table cell whose value is an error: raised when it is read."""
