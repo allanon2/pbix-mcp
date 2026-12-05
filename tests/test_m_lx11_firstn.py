@@ -118,9 +118,14 @@ def test_the_failure_comes_as_the_first_row_arrives_before_a_later_key_is_read()
                      f'{{{{"a", each List.FirstN([v], -1)}}}}{kind})').rows
 
 
-def test_a_count_too_large_to_reserve_is_refused_not_guessed():
-    with pytest.raises(MError) as e:
-        one("each List.FirstN([v], 2147483647)", "{{1, 1}}")
+def test_a_count_too_large_to_reserve_fails_the_refresh_or_is_refused():
+    # measured: 2147483647 is "Evaluation ran out of memory and can't continue." (u396_huge_count)
+    for count in ("2147483647", "268435456"):
+        with pytest.raises(EngineFailure) as e:
+            one(f"each List.FirstN([v], {count})", "{{1, 1}}")
+        assert e.value.message == "Evaluation ran out of memory and can't continue."
+    with pytest.raises(MError) as e:                 # depends on the memory free: refused
+        one("each List.FirstN([v], 268435455)", "{{1, 1}}")
     assert "not supported yet" in e.value.message
     assert items(one("each List.FirstN([v], 16777216)", "{{1, 1}}")) == [1]
     assert one("each List.Sum(List.FirstN([v], 2147483647))", "{{1, 1}}") == 1    # chained reserves nothing
