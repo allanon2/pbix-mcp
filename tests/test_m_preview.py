@@ -156,3 +156,13 @@ def test_a_refreshed_tables_own_unknown_name_fails_its_refresh(model):
     with pytest.raises(RefreshError) as e:
         refresh_tables(model, ["Other"])
     assert e.value.message.endswith(UNKNOWN)
+
+
+def test_an_edited_querys_own_stored_copy_isnt_another_query(model):
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
+    edited = 'let a = Foo, b = #table({"n"}, {{6}}) in b'
+    p = preview_step(model, edited, None, query="Other")         # only this query uses Foo: Desktop's error
+    assert (p.kind, p.message) == ("error", UNKNOWN)
+    p = preview_step(model, edited, None)                         # Other's stored copy uses it too: refused
+    assert p.kind == "error" and "not supported yet" in p.message

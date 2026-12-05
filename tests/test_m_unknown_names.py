@@ -52,3 +52,48 @@ def test_the_list_is_desktops_library_only():
     assert len(DESKTOP_NAMES) == 1133
     assert {"Item", "P_u369_shared_names_d"}.isdisjoint(DESKTOP_NAMES)
     assert all(n.startswith("#") for n in LIBRARY_NAMES - DESKTOP_NAMES)
+
+
+def test_a_binding_doesnt_see_its_own_name_unless_inclusive():
+    # M's exclusive scope (the review of d309213): the initializer's own name reads outward, so it is an import
+    assert fails("let Foo = Foo in 1") == msg("Foo")
+    assert fails("let r = [a = a] in 1") == msg("a")
+    compile_document("let Foo = @Foo in 1", known=NONE)
+    compile_document("let f = (n) => if n = 0 then 1 else @f(n - 1), g = f in g(3)", known=NONE)
+    compile_document("let a = 1, b = let a = a in a in b", known=NONE)                # the outer a
+    assert fails("let b = let a = a in a in b") == msg("a")
+    compile_document("let Query1 = Query1 in 1", known={"Query1"}.__contains__)       # the section's member
+
+
+def test_a_written_underscore_and_hash_names():
+    assert fails("let a = _ in 1") == msg("_")                                       # only the implicit _ is exempt
+    compile_document("each _ + [a]", known=NONE)
+    compile_document("let a = #shared, b = #sections, c = #table({}, {}), d = #date(2024, 1, 1) in 1", known=NONE)
+    assert fails('let a = #"#Foo" in 1') == msg("#Foo")
+
+
+def test_section_access_comes_first_with_its_own_message():
+    q = {"Query1"}.__contains__
+    compile_document("Section1!Query1", known=q)
+    assert fails("let a = Foo, b = Section1!Bar in 1", known=q) == \
+        "The name 'Bar' in section 'Section1' wasn't recognized.  Make sure it's spelled correctly."
+    assert fails("Zz!Bar", known=q) == "The section 'Zz' wasn't recognized.  Make sure it's spelled correctly."
+
+
+def test_a_name_another_query_imports_too_is_refused_not_placed():
+    # Desktop locates an import at its first use in the whole section; the section's order isn't held here
+    other = {(None, "Foo")}.__contains__
+    with pytest.raises(MError) as e:
+        compile_document("let a = Foo in 1", known=NONE, elsewhere=other)
+    assert "not supported yet" in e.value.message and "'Foo'" in e.value.message
+    # an earlier name only this query uses is certainly located here: raised
+    assert compile_error("let a = Zed, b = Foo in 1", other) == msg("Zed")
+    with pytest.raises(MError) as e:
+        compile_document("let a = Foo, b = Zed in 1", known=NONE, elsewhere=other)
+    assert "not supported yet" in e.value.message
+
+
+def compile_error(text, elsewhere):
+    with pytest.raises(MError) as e:
+        compile_document(text, known=NONE, elsewhere=elsewhere)
+    return e.value.message

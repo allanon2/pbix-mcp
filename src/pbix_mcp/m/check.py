@@ -1596,7 +1596,8 @@ def parse_document(text: str) -> ast.Expr | ast.Section:
     return _parse(text)[0]
 
 
-def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -> ast.Expr | ast.Section:
+def compile_document(text: str, known: Optional[Callable[[str], bool]] = None,
+                     elsewhere: Optional[Callable[[tuple], bool]] = None) -> ast.Expr | ast.Section:
     """``parse_document`` with the compiler's source errors an evaluation raises before it runs anything: the first
     duplicate name (a variable, parameter, field, member or section member, in ``check_query``'s order) is an
     ``MError`` ``Expression.Error`` "The name '{0}' is defined more than once." (#354: Desktop's evaluator throws a
@@ -1604,11 +1605,14 @@ def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -
     one: it is an error only where it is evaluated.
 
     With ``known`` (whether a name is one of the model's queries), then the linker's (pivot-studio #369, measured
-    on Desktop 2.157): the first free name, in order of first use, that is neither Desktop's library
-    (``_desktop_names``), the evaluator's, nor a query is "The name '{0}' wasn't recognized.  Make sure it's
-    spelled correctly." (Linker.cs 500-522, SimpleDocumentEvaluator.cs 509-520), even where it is never read. An
-    implicit ``_`` (``[a]`` outside ``each``) isn't one (measured). A name Desktop knows and the evaluator doesn't
-    stays the evaluator's own refusal, where it is read."""
+    on Desktop 2.157): an import (``source_imports``) that is neither Desktop's library (``_desktop_names``), the
+    evaluator's, nor a query, is "The name '{0}' wasn't recognized.  Make sure it's spelled correctly." (a section
+    access: its member's or its section's message), even where it is never read (Linker.cs 432-485, 500-522;
+    SimpleDocumentEvaluator.cs 509-520). Desktop compiles the model's queries as one section, an import located at
+    its first use in the whole section, and throws only an error located in the evaluated query: ``elsewhere``
+    (whether another of the model's queries imports it; None: none does) marks an import whose first use could be
+    another query's. Desktop's section order isn't held here, so that one is refused, never guessed. A name Desktop
+    knows and the evaluator doesn't stays the evaluator's own refusal, where it is read."""
     tree, root = _parse(text)
     first, _verbatims = _duplicate_walk(root)
     if first is not None:
@@ -1616,26 +1620,91 @@ def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -
         name = first[1].encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         raise MError("Expression.Error", _SOURCE_DUPLICATE.format(name))
     if known is not None and not isinstance(tree, ast.Section):
-        unknown = first_unknown_name(tree, known)
-        if unknown is not None:
-            from .values import MError
-            raise MError("Expression.Error", SOURCE_UNKNOWN.format(unknown))
+        error = first_unknown_import(tree, known, elsewhere or (lambda imp: False))
+        if error is not None:
+            raise error
     return tree
 
 
 SOURCE_UNKNOWN = "The name '{0}' wasn't recognized.  Make sure it's spelled correctly."
+SOURCE_UNKNOWN_IN_SECTION = "The name '{0}' in section '{1}' wasn't recognized.  Make sure it's spelled correctly."
+SOURCE_UNKNOWN_SECTION = "The section '{0}' wasn't recognized.  Make sure it's spelled correctly."
+MODEL_SECTION = "Section1"      # the section a Power BI model's queries are members of
 
 
-def first_unknown_name(tree: ast.Node, known: Callable[[str], bool]) -> Optional[str]:
-    """The first free name of ``tree`` Desktop's linker can't bind (``compile_document``), or None."""
+def source_imports(tree: ast.Node) -> list[tuple]:
+    """The compiler's imports of ``tree``, in order of first use: ``(None, name)`` for a name no scope binds and
+    ``(section, member)`` for a section access. A let variable's or record field's own initializer doesn't see
+    its own name unless written ``@name`` (M's exclusive scope); ``[a]`` with no target reads the implicit ``_``,
+    which is no import, while a written ``_`` is one; ``#shared`` and ``#sections`` are the environment, not
+    imports (Compiler.cs 169-172)."""
+    out: dict[tuple, None] = {}
+
+    def binds(scopes: tuple, name: str, inclusive: bool) -> bool:
+        for names, own in scopes:                 # a binding's own initializer skips that binding and looks on
+            if name in names and (inclusive or name != own):     # outward (Environment.cs 150-166)
+                return True
+        return False
+
+    def visit(node: ast.Node, scopes: tuple) -> None:
+        if isinstance(node, ast.Identifier):
+            if node.name in ("#shared", "#sections") or binds(scopes, node.name, node.inclusive):
+                return
+            out.setdefault((None, node.name), None)
+            return
+        if isinstance(node, ast.SectionAccess):
+            out.setdefault((node.section, node.member), None)
+            return
+        if isinstance(node, ast.Let):
+            names = frozenset(b.name for b in node.bindings)
+            for b in node.bindings:
+                visit(b.value, scopes + ((names, b.name),))
+            visit(node.body, scopes + ((names, None),))
+            return
+        if isinstance(node, ast.RecordExpr):
+            names = frozenset(f.name for f in node.fields)
+            for f in node.fields:
+                visit(f.value, scopes + ((names, f.name),))
+            return
+        if isinstance(node, ast.Function):
+            for p in node.parameters:
+                visit(p, scopes)
+            if node.return_type is not None:
+                visit(node.return_type, scopes)
+            visit(node.body, scopes + ((frozenset(p.name for p in node.parameters), None),))
+            return
+        for child in node.children():
+            visit(child, scopes)
+
+    visit(tree, ())
+    return list(out)
+
+
+def first_unknown_import(tree: ast.Node, known: Callable[[str], bool], elsewhere: Callable[[tuple], bool]):
+    """The source error Desktop throws for ``tree``'s imports before it runs, or None (``compile_document``): the
+    linker logs the section accesses first, then the names, each in import order."""
     from ._desktop_names import DESKTOP_NAMES
-    from .analysis import free_names
     from .library import LIBRARY_NAMES
-    for name in free_names(tree):
-        if name == "_" or name.startswith("#") or name in DESKTOP_NAMES or name in LIBRARY_NAMES:
-            continue
-        if not known(name):
-            return name
+    from .values import MError
+    imports = source_imports(tree)
+    for imp in [i for i in imports if i[0] is not None] + [i for i in imports if i[0] is None]:
+        section, name = imp
+        if section is None:
+            if name in DESKTOP_NAMES or name in LIBRARY_NAMES or known(name):
+                continue
+            message = SOURCE_UNKNOWN.format(name)
+        elif section == MODEL_SECTION:
+            if known(name):
+                continue
+            message = SOURCE_UNKNOWN_IN_SECTION.format(name, section)
+        else:
+            message = SOURCE_UNKNOWN_SECTION.format(section)
+        if elsewhere(imp):
+            shown = name if section is None else f"{section}!{name}"
+            return MError("Expression.Error", f"'{shown}' isn't recognized and another query uses it too: whether "
+                                              "this query fails before it runs depends on the section's member order, "
+                                              "which isn't held here (not supported yet).")
+        return MError("Expression.Error", message)
     return None
 
 

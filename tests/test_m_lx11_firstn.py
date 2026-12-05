@@ -119,13 +119,14 @@ def test_the_failure_comes_as_the_first_row_arrives_before_a_later_key_is_read()
 
 
 def test_a_count_too_large_to_reserve_fails_the_refresh_or_is_refused():
-    # measured: 2147483647 is "Evaluation ran out of memory and can't continue." (u396_huge_count)
-    for count in ("2147483647", "268435456"):
+    # measured at 2147483647 (u396_huge_count); past 0x7FEFFFFF no .NET array holds it (code): the same failure
+    for count in ("2147483647", "2146435072"):
         with pytest.raises(EngineFailure) as e:
             one(f"each List.FirstN([v], {count})", "{{1, 1}}")
         assert e.value.message == "Evaluation ran out of memory and can't continue."
-    with pytest.raises(MError) as e:                 # depends on the memory free: refused
-        one("each List.FirstN([v], 268435455)", "{{1, 1}}")
-    assert "not supported yet" in e.value.message
+    for count in ("2146435071", "268435456"):        # depends on the GC's settings and the memory free: refused
+        with pytest.raises(MError) as e:
+            one(f"each List.FirstN([v], {count})", "{{1, 1}}")
+        assert "not supported yet" in e.value.message
     assert items(one("each List.FirstN([v], 16777216)", "{{1, 1}}")) == [1]
     assert one("each List.Sum(List.FirstN([v], 2147483647))", "{{1, 1}}") == 1    # chained reserves nothing

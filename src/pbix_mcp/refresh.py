@@ -97,6 +97,23 @@ class StepPreview:
     names: list = field(default_factory=list)
 
 
+def _imported_elsewhere(meta: "_Metadata", query: Optional[str]) -> Callable[[tuple], bool]:
+    """Whether one of the model's queries other than ``query`` (None: every query counts) imports a name
+    (``check.source_imports``): Desktop locates an import at its first use in the whole section (#369). A query that
+    doesn't parse could import anything."""
+    from pbix_mcp.m.check import parse_document, source_imports
+    seen: set = set()
+    for name, texts in meta.m.items():
+        if name == query:
+            continue
+        for t in texts:
+            try:
+                seen.update(source_imports(parse_document(t)))
+            except MSyntaxError:
+                return lambda imp: True
+    return seen.__contains__
+
+
 def _unimplemented(tree: Any, meta: "_Metadata") -> list[str]:
     """The names ``tree`` uses, directly or through the model's queries it reads, that are neither a query nor a
     function this evaluator implements, in order of first use."""
@@ -141,13 +158,15 @@ def _unimplemented(tree: Any, meta: "_Metadata") -> list[str]:
     return list(out)
 
 
-def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: int = 1000,
+def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: int = 1000, query: Optional[str] = None,
                  files: Optional[Callable[[str], bytes]] = None, web: Any = None,
                  python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None) -> StepPreview:
     """``text`` (a query's M) evaluated to ``step``, one of its top-level ``let``'s variables (None: the whole query),
     over the model's other queries, its source culture, ``files`` and ``python`` as a refresh evaluates them. The
     ``let`` is re-rooted at the step as a tree (its variables, with the step's name as the body); its text is never
-    edited. Nothing is installed: the model's data is unchanged."""
+    edited. Nothing is installed: the model's data is unchanged. ``query`` names the model's query ``text`` is (an
+    edited copy of): its stored text isn't another query's for the unknown-name check (#369); without it every query
+    counts, so an unknown name another query shares is refused rather than placed."""
     from pbix_mcp import server
     from pbix_mcp.m import ast, compile_document, referenced_document
 
@@ -166,7 +185,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return cache[name]
 
     try:
-        tree = compile_document(text, known=meta.m.__contains__)   # its source errors before it runs (#369)
+        tree = compile_document(text, known=meta.m.__contains__,   # its source errors before it runs (#369)
+                                elsewhere=_imported_elsewhere(meta, query))
         if step is not None:
             if not isinstance(tree, ast.Let) or not any(b.name == step for b in tree.bindings):
                 raise MError("Expression.Error", f"The query has no step named '{step}'.")
@@ -238,7 +258,11 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             texts = meta.m.get(name)
             if not texts:
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-            read = (lambda t: compile_document(t, known=meta.m.__contains__)) if own else referenced_document
+            if own:
+                elsewhere = _imported_elsewhere(meta, name)
+                read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
+            else:
+                read = referenced_document
             cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
                                                  web=web, python=python, count_runes=meta.count_runes) for t in texts], name)
         return cache[name, own]

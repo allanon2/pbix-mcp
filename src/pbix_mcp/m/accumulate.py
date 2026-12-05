@@ -272,12 +272,13 @@ class _Accumulator:
 def _check_capacity(take: int) -> None:
     """TakeAccumulator's ``new List<IValueReference>(count)`` (LL 911), made when a group's first row arrives: a
     negative count is .NET's ArgumentOutOfRangeException, failing the whole refresh. The list reserves its capacity at
-    once: from 2^28 references the array passes .NET's 2 GB object limit, so the allocation can only fail, and the
-    engine reports it as running out of memory (measured at 2147483647, #369's u396_huge_count). Below that it
-    depends on the memory free, so past 2^24 it is refused, never guessed (#396)."""
+    once: past 0x7FEFFFFF elements no .NET array can hold it, whatever the GC's settings, so the allocation can only
+    fail, and the engine reports it as running out of memory (measured at 2147483647, #369's u396_huge_count).
+    Below that it depends on gcAllowVeryLargeObjects (not found in the tree) and the memory free, so past 2^24 it is
+    refused, never guessed (#396)."""
     if take < 0:
         raise EngineFailure("Non-negative number required.\r\nParameter name: capacity")
-    if take >= 2 ** 28:
+    if take > 0x7FEFFFFF:
         raise EngineFailure("Evaluation ran out of memory and can't continue.")
     if take > _CAPACITY_HELD:
         raise MError("Expression.Error", f"List.FirstN's count {take} in a Table.Group aggregation reserves more "
