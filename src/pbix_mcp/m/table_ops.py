@@ -823,10 +823,10 @@ def _aggregations(aggregated: list[Any]) -> list[tuple[str, Function, Any]]:
 
 
 class _Group:
-    __slots__ = ("key", "rows")
+    __slots__ = ("key", "rows", "accs")
 
     def __init__(self, key: list[Any], row: list[Any]):
-        self.key, self.rows = key, [row]
+        self.key, self.rows, self.accs = key, [row], []
 
 
 def _key_equal(a: list[Any], b: list[Any]) -> bool:
@@ -859,14 +859,24 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
             return _int32(force(comparer.invoke([key_value(a), key_value(b)]))) == 0
         return _key_equal(a, b)
 
-    from .accumulate import creatable, plan, run
+    from .accumulate import finish, plan, push, start
     plans = [plan(fn, list(t.columns)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
+    names_in = list(t.columns)
 
     def new_group(cells: list[Any], r: list[Any]) -> _Group:
-        for p in plans:                            # its accumulators, made as its first row arrives (#396)
-            if p is not None:
-                creatable(p)
-        return _Group(cells, r)
+        g = _Group(cells, r)                       # its accumulators made as its first row arrives (GroupQuery)
+        g.accs = [None if p is None else start(p, names_in) for p in plans]
+        feed(g, r)
+        return g
+
+    def feed(g: _Group, r: list[Any]) -> None:     # each row pushed as it arrives, before the next row's key
+        for accs in g.accs:
+            if accs is not None:
+                push(accs, r)
+
+    def add(g: _Group, r: list[Any]) -> None:
+        g.rows.append(r)
+        feed(g, r)
 
     groups: list[_Group] = []
     if adjacent:
@@ -875,7 +885,7 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
             if not is_list:
                 cells = [force(cells[0])]          # a single key is read from each row
             if groups and same(groups[-1].key, cells):
-                groups[-1].rows.append(r)
+                add(groups[-1], r)
             else:
                 groups.append(new_group(cells, r))
     else:
@@ -889,14 +899,14 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
                 bucket.append(group)
                 groups.append(group)
             else:
-                group.rows.append(r)
+                add(group, r)
     rows = []
     for g in groups:
         part = Table(list(t.columns), g.rows, list(t.types))
         out = [force(c) for c in g.key]            # the result's key cells are read: a failed one fails the table
-        for (_, fn, _), p in zip(aggregations, plans):
+        for (_, fn, _), p, accs in zip(aggregations, plans, g.accs):
             if p is not None:
-                out.append(run(p, list(t.columns), g.rows))   # every row pushed through (MR7-MR10)
+                out.append(finish(p, accs))        # every row was pushed through as it arrived (MR7-MR10)
                 continue
             try:
                 out.append(fn.invoke([part]))

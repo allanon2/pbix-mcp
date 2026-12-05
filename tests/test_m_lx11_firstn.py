@@ -125,8 +125,21 @@ def test_a_count_too_large_to_reserve_fails_the_refresh_or_is_refused():
             one(f"each List.FirstN([v], {count})", "{{1, 1}}")
         assert e.value.message == "Evaluation ran out of memory and can't continue."
     for count in ("2146435071", "268435456"):        # depends on the GC's settings and the memory free: refused
-        with pytest.raises(MError) as e:
+        with pytest.raises(EngineFailure) as e:      # by a failure no try absorbs (the review of .18)
             one(f"each List.FirstN([v], {count})", "{{1, 1}}")
         assert "not supported yet" in e.value.message
+    with pytest.raises(EngineFailure):
+        evaluate('try Table.Group(#table({"k", "v"}, {{1, 1}}), {"k"}, {{"a", each List.FirstN([v], 100000000)}})'
+                 '{0}[a] otherwise 0')
     assert items(one("each List.FirstN([v], 16777216)", "{{1, 1}}")) == [1]
     assert one("each List.Sum(List.FirstN([v], 2147483647))", "{{1, 1}}") == 1    # chained reserves nothing
+
+
+def test_each_row_is_pushed_as_it_arrives_before_the_next_key_is_read():
+    # GroupQuery: AccumulateNext on each row before the next row's key (the review of .18): row 1's selection fails
+    # the refresh (a nested negative FirstN) before row 2's key error is reached
+    nested = f"(x) => Table.RowCount({FAILING.replace('{0}[a]', '')}) > 0"
+    for kind in ("", ", GroupKind.Local"):
+        with pytest.raises(EngineFailure):
+            evaluate('Table.Group(#table({"k", "v"}, {{1, 1}, {error "later key", 2}}), {"k"}, '
+                     f'{{{{"a", each List.FirstN(List.Select([v], {nested}), 1)}}}}{kind})').rows
