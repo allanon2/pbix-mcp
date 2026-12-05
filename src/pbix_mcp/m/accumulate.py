@@ -281,19 +281,37 @@ def _check_capacity(take: int) -> None:
     if take > 0x7FEFFFFF:
         raise EngineFailure("Evaluation ran out of memory and can't continue.")
     if take > _CAPACITY_HELD:
-        raise MError("Expression.Error", f"List.FirstN's count {take} in a Table.Group aggregation reserves more "
-                                         "than a refresh here is known to allocate: not supported yet.", take)
+        # a refusal no try may absorb: Desktop answers either the list or a failed refresh (the review of .18)
+        raise EngineFailure(f"List.FirstN's count {take} in a Table.Group aggregation reserves more than a refresh "
+                            "here is known to allocate: not supported yet.")
 
 
 _CAPACITY_HELD = 2 ** 24
 
 
-def creatable(p: Plan) -> None:
-    """Every accumulator the plan makes for a group, created as its first row arrives (GroupQuery: CreateAccumulator
-    before any later row's key is read): raises what creating one raises."""
-    for a in p.accumulations:
-        if a.terminal == "List.FirstN":
-            _check_capacity(_take_count(a.args[1].value))
+def start(p: Plan, columns: list) -> list:
+    """A group's accumulators, made as its first row arrives (GroupQuery: CreateAccumulator before any later row's
+    key is read): raises what making one raises (a negative FirstN: ``EngineFailure``)."""
+    return [_Accumulator(a, columns) for a in p.accumulations]
+
+
+def push(accs: list, row: list) -> None:
+    """One row through a group's accumulators, as it arrives (AccumulateNext, before the next row's key)."""
+    for a in accs:
+        a.push(row)
+
+
+def finish(p: Plan, accs: list) -> Any:
+    """The aggregation's value from its fed accumulators: the extractor (MR6, MR9); its error is the cell's."""
+    def result(a: _Accumulator) -> Function:
+        return Function("accumulation", lambda: a.current(), 0, 0)
+
+    body = _fill(p.body, [result(a) for a in accs])
+    from .evaluate import _Evaluator, _Scope
+    try:
+        return _Evaluator(None, "en-US").eval(body, _Scope({}, None))
+    except MError as e:
+        return CellError(e)
 
 
 def _as_list(buffer: list) -> list:
@@ -307,22 +325,11 @@ def _as_list(buffer: list) -> list:
 
 
 def run(p: Plan, columns: list, rows: list) -> Any:
-    """The aggregation's value for one group: every row pushed through every accumulation, then the extractor (MR6,
-    MR9); its error is the cell's. An accumulator .NET can't create (a negative FirstN) raises ``EngineFailure``."""
-    accs = [_Accumulator(a, columns) for a in p.accumulations]
+    """The aggregation's value for one group's rows: ``start``, every row ``push``ed, ``finish`` (MR7-MR10)."""
+    accs = start(p, columns)
     for r in rows:
-        for a in accs:
-            a.push(r)
-
-    def result(a: _Accumulator) -> Function:
-        return Function("accumulation", lambda: a.current(), 0, 0)
-
-    body = _fill(p.body, [result(a) for a in accs])
-    from .evaluate import _Evaluator, _Scope
-    try:
-        return _Evaluator(None, "en-US").eval(body, _Scope({}, None))
-    except MError as e:
-        return CellError(e)
+        push(accs, r)
+    return finish(p, accs)
 
 
 def _fill(node: ast.Node, results: list) -> ast.Node:
