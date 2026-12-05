@@ -166,7 +166,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return cache[name]
 
     try:
-        tree = compile_document(text)
+        tree = compile_document(text, known=meta.m.__contains__)   # its source errors before it runs (#369)
         if step is not None:
             if not isinstance(tree, ast.Let) or not any(b.name == step for b in tree.bindings):
                 raise MError("Expression.Error", f"The query has no step named '{step}'.")
@@ -238,7 +238,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             texts = meta.m.get(name)
             if not texts:
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-            read = compile_document if own else referenced_document
+            read = (lambda t: compile_document(t, known=meta.m.__contains__)) if own else referenced_document
             cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
                                                  web=web, python=python, count_runes=meta.count_runes) for t in texts], name)
         return cache[name, own]

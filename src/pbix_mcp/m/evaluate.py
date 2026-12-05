@@ -64,7 +64,8 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
              files: Optional[Callable[[str], bytes]] = None, web: Any = None,
              python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
              now_utc: Optional[dt.datetime] = None, time_zone: Optional[dt.tzinfo] = None,
-             throw_on_volatile_functions: bool = False, count_runes: bool = False) -> Any:
+             throw_on_volatile_functions: bool = False, count_runes: bool = False,
+             known: Optional[Callable[[str], bool]] = None) -> Any:
     """The value of an M expression. A section document evaluates to a record of its members. ``files`` reads a
     file File.Contents names (the caller's mapping; it raises sources.UnmappedSource for one it doesn't map); ``web``
     is the host Web.Contents asks (web.WebHost: the caller's allowlist; none: every URL is unmapped).
@@ -72,8 +73,10 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
     ``now_utc`` (an aware datetime; default the real clock) is the evaluation's fixed instant: FixedLocalNow is it,
     LocalNow it plus the time elapsed since; ``time_zone`` (default the machine's) is the engine's zone, which they
     and Date.From of a datetimezone read in (W6, W20-W23). ``throw_on_volatile_functions`` is the host's folding
-    setting under which LocalNow and FixedLocalNow are errors (W24; a Desktop refresh leaves it off)."""
-    tree = compile_document(source) if isinstance(source, str) else source
+    setting under which LocalNow and FixedLocalNow are errors (W24; a Desktop refresh leaves it off). ``known``
+    (whether a name is one of the model's queries) checks a text source's free names before it runs, as a refresh of
+    it as a query does (``check.compile_document``, #369)."""
+    tree = compile_document(source, known=known) if isinstance(source, str) else source
     ev = _Evaluator(resolve, culture, files=files, web=web, python=python, now_utc=now_utc, time_zone=time_zone,
                     throw_on_volatile_functions=throw_on_volatile_functions)
     # Text counts UTF-16 units unless the document says [CountSupplementaryCodePoints = true] (rune mode; audit K2)

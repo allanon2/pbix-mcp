@@ -32,7 +32,7 @@ import dataclasses
 import sys
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from . import ast, shorthand
 
@@ -1596,19 +1596,47 @@ def parse_document(text: str) -> ast.Expr | ast.Section:
     return _parse(text)[0]
 
 
-def compile_document(text: str) -> ast.Expr | ast.Section:
+def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -> ast.Expr | ast.Section:
     """``parse_document`` with the compiler's source errors an evaluation raises before it runs anything: the first
     duplicate name (a variable, parameter, field, member or section member, in ``check_query``'s order) is an
     ``MError`` ``Expression.Error`` "The name '{0}' is defined more than once." (#354: Desktop's evaluator throws a
     source error of the query's partition this way, with that one message for every kind). A verbatim literal isn't
-    one: it is an error only where it is evaluated."""
+    one: it is an error only where it is evaluated.
+
+    With ``known`` (whether a name is one of the model's queries), then the linker's (pivot-studio #369, measured
+    on Desktop 2.157): the first free name, in order of first use, that is neither Desktop's library
+    (``_desktop_names``), the evaluator's, nor a query is "The name '{0}' wasn't recognized.  Make sure it's
+    spelled correctly." (Linker.cs 500-522, SimpleDocumentEvaluator.cs 509-520), even where it is never read. An
+    implicit ``_`` (``[a]`` outside ``each``) isn't one (measured). A name Desktop knows and the evaluator doesn't
+    stays the evaluator's own refusal, where it is read."""
     tree, root = _parse(text)
     first, _verbatims = _duplicate_walk(root)
     if first is not None:
         from .values import MError
         name = first[1].encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         raise MError("Expression.Error", _SOURCE_DUPLICATE.format(name))
+    if known is not None and not isinstance(tree, ast.Section):
+        unknown = first_unknown_name(tree, known)
+        if unknown is not None:
+            from .values import MError
+            raise MError("Expression.Error", SOURCE_UNKNOWN.format(unknown))
     return tree
+
+
+SOURCE_UNKNOWN = "The name '{0}' wasn't recognized.  Make sure it's spelled correctly."
+
+
+def first_unknown_name(tree: ast.Node, known: Callable[[str], bool]) -> Optional[str]:
+    """The first free name of ``tree`` Desktop's linker can't bind (``compile_document``), or None."""
+    from ._desktop_names import DESKTOP_NAMES
+    from .analysis import free_names
+    from .library import LIBRARY_NAMES
+    for name in free_names(tree):
+        if name == "_" or name.startswith("#") or name in DESKTOP_NAMES or name in LIBRARY_NAMES:
+            continue
+        if not known(name):
+            return name
+    return None
 
 
 def referenced_document(text: str) -> ast.Expr | ast.Section:

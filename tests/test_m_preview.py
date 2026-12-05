@@ -126,3 +126,33 @@ def test_a_refresh_reads_a_query_with_a_duplicate_it_never_reads(model):
     assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = 1, a = 2, b = #table({"n"}, {{5}}) in b'))["success"]
     assert json.loads(server.pbix_set_partition_m(model, "Sales", 'if Other{0}[n] = 5 then #table({"a"}, {{1}}) else error "not read"'))["success"]
     assert refresh_tables(model, ["Sales"]).tables == {"Sales": 1}
+
+
+UNKNOWN = "The name 'Foo' wasn't recognized.  Make sure it's spelled correctly."
+
+
+def test_an_unknown_name_fails_every_step_before_it_runs(model):
+    # #369 (measured on Desktop 2.157): the linker's error, even where no step reads it; the model's queries are known
+    for step in ("S", "T", None):
+        p = preview_step(model, "let S = Foo, T = Other in T", step)
+        assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", UNKNOWN)
+    assert preview_step(model, "let S = Other, T = Xml.Tables in S", "S").kind == "table"   # Desktop's: not unknown
+
+
+def test_an_unknown_name_in_a_query_read_is_not_the_linkers_error(model):
+    # Desktop throws only the evaluated partition's source errors; a read query's unused Foo would give [[5]]. The
+    # preview's own pre-check (_unimplemented) walks a read query whole and refuses it, naming Foo: conservative,
+    # older than #369, and not the linker's message
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert p.kind == "unsupported" and p.names == ["Foo"]
+
+
+def test_a_refreshed_tables_own_unknown_name_fails_its_refresh(model):
+    from pbix_mcp import server
+    from pbix_mcp.refresh import RefreshError, refresh_tables
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
+    with pytest.raises(RefreshError) as e:
+        refresh_tables(model, ["Other"])
+    assert e.value.message.endswith(UNKNOWN)
