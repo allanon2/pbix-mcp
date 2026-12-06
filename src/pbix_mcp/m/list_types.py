@@ -122,9 +122,9 @@ def cast_list(value: list, t: MType) -> list:
 
 
 # --- TypeAlgebra.Union (TY18-TY27) ------------------------------------------------------------------------------------
-# Not ported: domains (TY21, TY28: a type's DomainValues metadata, merged by List.Union when both have one). The fork's
-# types carry no metadata, and `meta` refuses a DomainValues record on a type (evaluate.py), so no union here can
-# meet a domain.
+# Domains (TY21, MD33: a type's DomainValues metadata) are cleared from each core result and merged when both inputs
+# have one; the merge needs List.Union, which the fork lacks, so that case is refused (reached only below a structured
+# union of two field types of different identity).
 
 def _eq(a: MType, b: MType) -> bool:
     from .helpers import type_equal
@@ -191,7 +191,38 @@ def _union(t1: MType, t2: MType, visited: list) -> MType:
         if _eq(r, s1) and _nullable(t1):
             return t1
         return _nullable_form(r)
-    return _core(t1, t2, visited)                        # TY21's domains: not ported (above)
+    # TY21, MD33 (TypeAlgebra.Union, TypeServices.Get/Clear/SetDomain): the core result's domain cleared, its other
+    # metadata kept; both inputs' domains merged by List.Union when both have one
+    d1, d2 = _domain(t1), _domain(t2)
+    r = _clear_domain(_core(t1, t2, visited))
+    if d1 is not None and d2 is not None:
+        # SetDomain(r, List.Union({d1, d2})): List.Union's list is lazy in Desktop, and the fork lacks it, so the
+        # field refuses when read (a merged type a field union then discards is never read, ty_probe_08 row 4)
+        from .metadata import add_meta
+        from .values import Record, Thunk
+
+        def refuse() -> Any:
+            raise MError("Expression.Error", "Type.Union of two types that both have DomainValues needs List.Union, "
+                                             "which isn't ported yet (MD33).")
+        return add_meta(r, Record({"DomainValues": Thunk(refuse)}))
+    return r
+
+
+def _domain(t: MType) -> Optional[list]:
+    """TypeServices.GetDomain: the metadata's DomainValues when it is a list, else none."""
+    if t.meta is None or "DomainValues" not in t.meta.fields:
+        return None
+    v = t.meta.get_keep("DomainValues")
+    return v if isinstance(v, list) else None
+
+
+def _clear_domain(t: MType) -> MType:
+    """TypeServices.ClearDomain: NewMeta(meta without DomainValues)."""
+    if t.meta is None or "DomainValues" not in t.meta.fields:
+        return t
+    from .metadata import new_meta
+    from .values import Record
+    return new_meta(t, Record({k: v for k, v in t.meta.fields.items() if k != "DomainValues"}))
 
 
 _SAME_KIND_T2 = frozenset({"any", "time", "date", "datetime", "datetimezone", "duration", "logical", "binary", "type",

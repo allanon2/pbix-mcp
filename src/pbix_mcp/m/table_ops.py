@@ -35,7 +35,7 @@ from typing import Any, Callable, Optional
 from . import ast
 from .tables import _need_table, row_record
 from .tables import _raiser
-from .values import (ANY, CellError, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, Thunk, force,
+from .values import (ANY, CellError, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, Thunk, bare, force,
                      keep_row, kind_of)
 
 ASCENDING, DESCENDING = 0, 1                      # Order.Type
@@ -683,7 +683,7 @@ def _field_types(column_type: MType, fields: list[str]) -> list[MType]:
 def _expand_cell(cell: Any, fields: list[str]) -> list[Any]:
     if isinstance(cell, CellError):
         return [cell] * len(fields)
-    if cell is None:
+    if bare(cell) is None:                         # an annotated null too (IsNull, #392)
         return [None] * len(fields)
     if not isinstance(cell, Record):
         return [CellError(_cast(cell, "Record"))] * len(fields)
@@ -693,7 +693,7 @@ def _expand_cell(cell: Any, fields: list[str]) -> list[Any]:
             out.append(None)
             continue
         try:
-            out.append(cell[f])
+            out.append(cell.get_keep(f))          # the field's object, its metadata kept (MD27)
         except MError as e:
             out.append(CellError(e))
     return out

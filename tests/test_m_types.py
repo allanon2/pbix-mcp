@@ -1,6 +1,6 @@
 """List item types, type identity, TypeAlgebra.Union, Type.Is, Type.ListItem, Type.Union and a facet type ascribed to a
 number or a text (pbix_mcp.m.list_types, values, helpers, helpers2): Power Query's rules (pivot-studio #384, audit
-rules TY1-TY35 but the domains, TY21 and TY28). Expected values marked "measured" are Desktop 2.157's answers on
+rules TY1-TY35; the domains, TY21 and TY28, are tested with metadata in test_m_metadata.py). Expected values marked "measured" are Desktop 2.157's answers on
 Windows (pivot-studio's m-desktop fixtures x_field_names, x_to_records, x_table_column, x_replace_type_structured,
 x_replace_type_primitive); the rest are worked out by hand from the rule cited (Desktop's code, the audit's NUC probes'
 expectations), "hyp" where the audit marks the rule a hypothesis or unsettled. None is computed by the code under test.
@@ -262,8 +262,6 @@ ERRORS = [
     ("TY15-not-a-type", 'Type.Is(type text, null)', "We cannot convert the value null to type Type."),
     ("TY29-not-a-list", 'Type.Union(null)', "We cannot convert the value null to type List."),
     ("TY29-item-not-a-type", 'Type.Union({type text, 1})', "We cannot convert the value 1 to type Type."),
-    ("TY21-refused", '(type number meta [DomainValues = {1, 2}])',
-     "A type's DomainValues metadata isn't supported yet (TY21)."),
     ("HX35-nullable", 'Value.ReplaceType(1, type nullable number)',
      "We cannot convert the specified value to the specified type."),
     ("HX35-kind", 'Value.ReplaceType(1, Character.Type)', "We cannot convert the value 1 to type Text."),

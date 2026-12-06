@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 from . import ast
 from .library import LIBRARY
 from .check import compile_document
-from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, bare, force, kind_of
 
 Resolver = Callable[[str], Any]
 _monotonic = time.monotonic          # the elapsed-time clock DateTime.LocalNow adds to the base (tests replace it)
@@ -187,7 +187,8 @@ class _Evaluator:
                 # it's reached (FunctionValue.cs 149-156: equality is the function's identity)
                 bound = self.__dict__.setdefault("_bound", {})
                 if name not in bound:
-                    bound[name] = value(self)
+                    from .metadata import document_function
+                    bound[name] = document_function(value(self), name)    # documented as an export (MD29)
                 return bound[name]
             return value
         if self.resolve is not None:
@@ -245,7 +246,7 @@ class _Evaluator:
         if isinstance(target, Record):
             if n.optional and n.name not in target:
                 return None
-            return target[n.name]
+            return target.get_keep(n.name)                           # the field's object (MD24)
         if isinstance(target, Table):
             if n.optional and n.name not in target.columns:
                 return None
@@ -285,7 +286,7 @@ class _Evaluator:
             raise MError("Expression.Error", f"We cannot apply an index of type {_KIND_NAME[kind_of(index)]}.",
                          Record.of({"Value": target, "Index": index}))   # ElementAccessIndexTypeMismatch
         if not isinstance(target, Table):
-            if target is None and n.optional:                          # M51: null{i}? is null
+            if bare(target) is None and n.optional:                    # M51: null{i}? is null
                 return None
             if not isinstance(target, list):                           # M54
                 raise cast_error(target, "List")
@@ -333,40 +334,44 @@ class _Evaluator:
 
     def _Unary(self, n: ast.Unary, scope: _Scope) -> Any:
         v = self.eval(n.operand, scope)
+        b = bare(v)                                       # IsNull, AsBoolean (MD2, MD3)
         if n.op == "not":
-            if v is None or isinstance(v, bool):
-                return None if v is None else not v
-        elif v is None:
-            return None
+            if b is None or isinstance(b, bool):
+                return None if b is None else not b       # the plain true/false (MD22)
+        elif b is None:
+            return None                                   # every operator on null answers the plain null (MD2)
         elif _is_number(v):
-            return -v if n.op == "-" else v
+            if n.op == "-":
+                return -v                                 # builds a plain number (MD26)
+            from .metadata import subtract
+            return subtract(v)                            # Identity: metadata dropped, the ascribed type kept (MD26)
         raise MError("Expression.Error", f"The operator {n.op} can't be applied to a {kind_of(v)} value.")
 
     def _Binary(self, n: ast.Binary, scope: _Scope) -> Any:
         op = n.op
         if op in ("and", "or"):
             from .dates import cast_error
-            left = self.eval(n.left, scope)
+            left = bare(self.eval(n.left, scope))               # AsNullableBool: a carrier read plain (MD22)
             if left is not None and not isinstance(left, bool):
                 raise cast_error(left, "Logical")                 # BinaryOperator.AsNullableBool
             if op == "and" and left is False or op == "or" and left is True:
-                return left
+                return left                                       # the plain false/true, left's metadata dropped
             right = self.eval(n.right, scope)  # type: ignore[arg-type]
-            if right is not None and not isinstance(right, bool):
+            rb = bare(right)
+            if rb is not None and not isinstance(rb, bool):
                 raise cast_error(right, "Logical")
             if left is None:
-                return None if right is None or right is (op == "and") else right
-            return right
+                return None if rb is None or rb is (op == "and") else rb   # And(null, b): plain false or null
+            return None if rb is None else right                  # b's own object, its metadata kept (MD22)
         if op == "??":
             left = self.eval(n.left, scope)
-            return self.eval(n.right, scope) if left is None else left  # type: ignore[arg-type]
+            # an annotated null counts as null; a non-null left is returned as itself (MD23)
+            return self.eval(n.right, scope) if bare(left) is None else left  # type: ignore[arg-type]
         if op == "meta":
+            value = self.eval(n.left, scope)   # x first, then r (MD16)
             meta = self.eval(n.right, scope)  # type: ignore[arg-type]
-            value = self.eval(n.left, scope)   # metadata doesn't change the value
-            if isinstance(value, MType) and isinstance(meta, Record) and "DomainValues" in meta:
-                # TY21: a type's domain changes Type.Union's answers, and types here carry no metadata
-                raise MError("Expression.Error", "A type's DomainValues metadata isn't supported yet (TY21).")
-            return value
+            from .metadata import add_meta
+            return add_meta(value, meta)
         left = self.eval(n.left, scope)
         if op in ("as", "is"):
             t = self.type_value(n.right, scope)  # type: ignore[arg-type]
@@ -375,7 +380,7 @@ class _Evaluator:
                 return ok
             if not ok:
                 raise MError("Expression.Error", f"A {kind_of(left)} value isn't of type {t.kind}.")
-            return left
+            return left                         # x itself, its metadata kept (MD23)
         right = self.eval(n.right, scope)  # type: ignore[arg-type]
         return _binary(op, left, right)
 
@@ -386,7 +391,7 @@ class _Evaluator:
         return self.eval(n.body, inner)
 
     def _If(self, n: ast.If, scope: _Scope) -> Any:
-        cond = self.eval(n.condition, scope)
+        cond = bare(self.eval(n.condition, scope))       # AsBoolean (MD22)
         if not isinstance(cond, bool):
             raise MError("Expression.Error", f"An if condition must be logical, not {kind_of(cond)}.")
         return self.eval(n.then if cond else n.otherwise, scope)
@@ -402,7 +407,7 @@ class _Evaluator:
             for i, p in enumerate(params):
                 value = args[i] if i < len(args) else None
                 t = types[i]
-                if t is not None and not (value is None and p.optional) and not _conforms(value, t):
+                if t is not None and not (bare(value) is None and p.optional) and not _conforms(value, t):
                     raise MError("Expression.Error", f"The parameter {p.name} takes a {t.kind} value, "
                                                      f"not {kind_of(value)}.")
                 names[p.name] = Thunk.of(value)
@@ -599,6 +604,7 @@ def _compare_mismatch(op: str, left: Any, right: Any) -> MError:
 
 
 def _binary(op: str, left: Any, right: Any) -> Any:
+    left, right = bare(left), bare(right)          # operators read IsNull and AsBoolean; they build plain values (MD26)
     if op == "=":
         return _equal(left, right)
     if op == "<>":
@@ -685,6 +691,7 @@ def add_duration(left: Any, d: dt.timedelta) -> Any:
 
 
 def _conforms(value: Any, t: MType) -> bool:
+    value = bare(value)                            # Is(T) reads IsNull and the kind (MD23)
     if value is None:
         return t.nullable or t.kind in ("any", "null")
     if t.kind == "any":

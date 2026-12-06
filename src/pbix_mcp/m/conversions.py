@@ -1296,7 +1296,7 @@ CONVERSIONS: dict[str, Any] = {
     **{f"{code}.From": _non_int_fn(code) for code in ("Single", "Double", "Decimal")},
     "Currency.From": _culture_fn("Currency.From", lambda v, c, m, ev, fn: currency_from(v, c, m, ev, fn), 1),
     "Percentage.From": _culture_fn("Percentage.From", lambda v, c, m, ev, fn: percentage_from(v, c, ev)),
-    "Logical.From": Function("Logical.From", logical_from, 1, 1),
+    "Logical.From": Function("Logical.From", logical_from, 1, 1, keeps=True),   # a logical as given (MD37)
     "Logical.FromText": Function("Logical.FromText", logical_from_text, 1, 1),
     "Binary.From": Function("Binary.From", binary_from, 1, 2),
     "Duration.From": Function("Duration.From", duration_from, 1, 1),

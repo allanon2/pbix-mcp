@@ -16,7 +16,7 @@ import math
 from typing import Any, Optional
 
 from . import dtparse
-from .values import DoubleDecimal, Function, MError, MType, Record, decimal_text, force, kind_of
+from .values import DoubleDecimal, Function, MError, MType, Record, bare, decimal_text, force, kind_of
 
 INT8_TYPE = MType("number", facet="Int8.Type")
 DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")   # Day.Type: 0 is Sunday
@@ -105,6 +105,7 @@ def cast_error(v: Any, type_name: str) -> MError:
     if isinstance(v, str):
         shown = v[:20] + "..." if len(v) > 20 else v
         return _cast_mismatch(f'We cannot convert the value "{shown}" to type {type_name}.', v, type_name)
+    v = bare(v)                                          # a carrier is written as its plain value (#392)
     src = value_source(v)
     if src is None:
         return _cast_mismatch(f"We cannot convert a value of type {_KIND_NAME[kind_of(v)]} to type {type_name}.", v,
@@ -525,6 +526,9 @@ def _text_from(evaluator: Any) -> Function:
         name = _culture(resolve_culture(culture, evaluator.culture), evaluator.culture)
         if kind_of(value) in ("list", "record", "table", "function", "type"):
             raise cast_error(value, "Text")
+        if isinstance(value, str):                   # a text: SubtractMetaValue, its type kept (L 4765-4766, MD37)
+            from .metadata import subtract
+            return subtract(value)
         return to_text(value, name)
     return Function("Text.From", call, 1, 2)
 

@@ -329,7 +329,7 @@ def _replace_value(value: Any, old: Any, new: Any) -> Any:
     return new if _equal(value, old) else value              # K41: M's own =, no error across kinds
 
 
-REPLACE_VALUE = Function("Replacer.ReplaceValue", _replace_value, 3, 3)
+REPLACE_VALUE = Function("Replacer.ReplaceValue", _replace_value, 3, 3, keeps=True)   # value or new as given (MD37)
 
 
 def type_union(t1: MType, t2: MType) -> MType:
@@ -435,5 +435,5 @@ TEXT: dict[str, Any] = {
     "Comparer.FromCulture": Function("Comparer.FromCulture", _from_culture, 1, 2),
     "Comparer.Equals": Function("Comparer.Equals", _comparer_equals, 3, 3),
     "Replacer.ReplaceValue": REPLACE_VALUE,
-    "Table.ReplaceValue": Function("Table.ReplaceValue", _table_replace_value, 5, 5),
+    "Table.ReplaceValue": Function("Table.ReplaceValue", _table_replace_value, 5, 5, keeps=True),   # new as given (MD37)
 }

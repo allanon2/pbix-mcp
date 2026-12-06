@@ -22,7 +22,7 @@ from collections import deque
 from typing import Any, Iterator, Optional
 
 from .covid_lists import MISSING, SelectedList
-from .values import CellError, Function, MError, force
+from .values import force_keep, CellError, Function, MError, force
 
 _INT32_MAX = 2 ** 31 - 1
 
@@ -143,7 +143,7 @@ class _Streamed(SelectedList):
         """Item i, enumerating no further; MISSING past the end."""
         for k, item in enumerate(self):
             if k == i:
-                return force(item)
+                return force_keep(item)          # item access: the item's object (MD24)
         return MISSING
 
     def __len__(self) -> int:
@@ -538,7 +538,7 @@ class _Sorted(_Streamed):
 
     def _enumerate(self):
         from .table_ops import BadComparer, introsort
-        values = [force(item) for item in _refs(self._source)]   # ToArray: an error item fails it
+        values = [force_keep(item) for item in _refs(self._source)]   # ToArray: an error item fails it; items kept (MD37)
         try:
             introsort(values, self._compare)
         except BadComparer:
@@ -580,7 +580,7 @@ def _last_n(items: Any, count_or_condition: Any = None) -> list:
         buffered = list(_refs(items))
         run = []
         for item in reversed(buffered):
-            value = force(item)
+            value = force_keep(item)                     # the items kept (MD37)
             if not _logical(c.invoke([value])):
                 break
             run.append(value)

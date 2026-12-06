@@ -259,16 +259,6 @@ def _value_is(value: Any, t: Any) -> bool:
     return _conforms(value, _need_type(t))
 
 
-def _remove_metadata(value: Any, meta_value: Any = None) -> Any:
-    value = force(value)
-    meta_value = force(meta_value)
-    if meta_value is not None:
-        if not isinstance(meta_value, list):
-            raise _cast(meta_value, "List")              # metaValue.AsList
-        fields_selector(meta_value)                      # Record.RemoveFields' names, checked on an empty record too
-    return value                                         # no value carries metadata here (RT18)
-
-
 RECORDS_TYPES: dict[str, Any] = {
     "Record.FieldValues": Function("Record.FieldValues", _field_values, 1, 1),
     "Record.ToList": Function("Record.ToList", _field_values, 1, 1),
@@ -280,7 +270,6 @@ RECORDS_TYPES: dict[str, Any] = {
     "Type.FunctionRequiredParameters": Function("Type.FunctionRequiredParameters", _function_required_parameters, 1, 1),
     "Type.IsNullable": Function("Type.IsNullable", _is_nullable, 1, 1),
     "Value.Is": Function("Value.Is", _value_is, 2, 2),
-    "Value.RemoveMetadata": Function("Value.RemoveMetadata", _remove_metadata, 1, 2),
     "Guid.Type": GUID_TYPE,
 }
 
@@ -288,5 +277,5 @@ DECLARED_RECORDS_TYPES: dict[str, MType] = {
     "Record.FieldValues": MType("list"), "Record.ToList": MType("list"), "Record.HasFields": MType("logical"),
     "Text.Split": MType("list"), "Type.RecordFields": MType("record"), "Type.IsOpenRecord": MType("logical"),
     "Type.FunctionParameters": MType("record"), "Type.FunctionRequiredParameters": MType("number", facet="Int32.Type"),
-    "Type.IsNullable": MType("logical"), "Value.Is": MType("logical"), "Value.RemoveMetadata": ANY,
+    "Type.IsNullable": MType("logical"), "Value.Is": MType("logical"),
 }

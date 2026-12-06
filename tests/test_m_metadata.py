@@ -1,0 +1,308 @@
+"""Metadata on values (pbix_mcp.m.metadata, values, evaluate): Power Query's rules (pivot-studio #392; the rule ids
+are the audit's MD1-MD38, ``audit-m-metadata.md``). Expected values marked "measured" are Desktop 2.157's answers on
+Windows (pivot-studio's m-desktop fixtures p3_metadata, p3_guid, ty_probe_08); the rest are worked out by hand from
+the rule cited (Desktop's code). None is computed by the code under test.
+
+Documentation texts follow Desktop's missing-resource fallback (Description = the name, Category "", Examples {}):
+Microsoft's resource strings aren't carried (pivot-studio, Ken 2026-12-06), so the field names, their order and
+Documentation.Name are Desktop's and the prose isn't.
+"""
+import pytest
+
+from pbix_mcp.m import evaluate
+from pbix_mcp.m.evaluate import force_table
+from pbix_mcp.m.values import MError, MetaLogical, MetaNull, Record
+
+N = lambda m: f"List.Count(Record.FieldNames(Value.Metadata({m})))"  # noqa: E731  (the metadata's field count)
+NAMES = lambda m: f'Text.Combine(Record.FieldNames(Value.Metadata({m})), ",")'  # noqa: E731
+
+
+def ev(m: str):
+    return evaluate(m)
+
+
+def message(m: str) -> str:
+    with pytest.raises(MError) as e:
+        v = evaluate(m)
+        force_table(v, errors_as_null=False) if hasattr(v, "rows") else None
+    return e.value.message
+
+
+# --- measured (p3_metadata, p3_guid, ty_probe_08) -------------------------------------------------------------------
+
+MEASURED = [
+    ("p3-0 unannotated", N("1"), 0),
+    ("p3-1 merge order", NAMES("(1 meta [a = 1, b = 2]) meta [b = 3, c = 4]"), "a,b,c"),
+    ("p3-2 later wins", "Value.Metadata((1 meta [a = 1, b = 2]) meta [b = 3, c = 4])[b]", 3),
+    ("p3-3 remove names", NAMES('Value.RemoveMetadata(1 meta [a = 1, b = 2], {"a", "z"})'), "b"),
+    ("p3-6 null carries", "Value.Metadata(null meta [a = 1])[a]", 1),
+    ("p3-7 logical carries", "Value.Metadata(true meta [a = 1])[a]", 1),
+    ("p3-8 enum type documented", N("RoundingMode.Type") + " > 0", True),
+    ("p3-9 library function type", N("Value.Type(Text.Split)"), 5),
+    ("guid-0", "Guid.Type = type text", False),
+    ("guid-1", "Type.Is(type text, Guid.Type)", True),
+    ("guid-2", 'Value.Is("not a guid", Guid.Type)', True),
+    ("guid-3", "Type.IsNullable(Guid.Type)", False),
+    ("guid-4 documented", N("Guid.Type"), 5),
+]
+
+D = ("let d1 = type number meta [DomainValues = {1, 2}], d2 = type number meta [DomainValues = {2, 3}], "
+     "r = Type.Union({type [a = (type number meta [DomainValues = {1}])], type [a = (Int64.Type meta "
+     "[DomainValues = {2}])]}) in ")
+MEASURED += [
+    ("ty8-0 same identity: the later", D + 'Text.Combine(List.Transform(Value.Metadata(Type.Union({d1, d2}))'
+                                           '[DomainValues], Text.From), ",")', "2,3"),
+    ("ty8-1 none ∪ t clears", D + 'Record.HasFields(Value.Metadata(Type.Union({d1})), "DomainValues")', False),
+    ("ty8-2", D + 'Record.HasFields(Value.Metadata(Type.Union({d1, type number})), "DomainValues")', False),
+    ("ty8-3", D + 'Record.HasFields(Value.Metadata(Type.Union({type number, d1})), "DomainValues")', True),
+    ("ty8-4 field union keeps field1", D + 'Text.Combine(List.Transform(Value.Metadata(Type.RecordFields(r)[a]'
+                                           '[Type])[DomainValues], Text.From), ",")', "1"),
+    ("ty8-5", D + "Type.Union({d1, d2}) = type number", True),
+]
+
+
+@pytest.mark.parametrize("name,m,want", MEASURED, ids=[c[0] for c in MEASURED])
+def test_measured(name, m, want):
+    got = ev(m)
+    assert got == want and type(got) is type(want) or isinstance(want, int) and got == want
+
+
+def test_measured_errors():
+    assert message('Value.RemoveMetadata(1, "a")') == 'We cannot convert the value "a" to type List.'   # p3-4
+    assert message("1 meta null") == "We cannot apply operator & to types Record and Null."              # p3-5
+
+
+# --- the operators (MD16-MD23, MD26) --------------------------------------------------------------------------------
+
+RULES = [
+    ("MD16 left first", '(try ((error "L") meta (error "R")))[Error][Message]', "L"),
+    ("MD17 empty then r", NAMES("1 meta [] meta [a = 1]"), "a"),
+    ("MD17 lazy field", N('1 meta [a = error "unread"]'), 1),
+    ("MD18 its record", "Value.Metadata(1 meta [a = 1])[a]", 1),
+    ("MD19 null removes all", N("Value.RemoveMetadata(1 meta [a = 1], null)"), 0),
+    ("MD19 annotated null too", N("Value.RemoveMetadata(1 meta [a = 1], null meta [x = 1])"), 0),
+    ("MD20 replaces", NAMES("Value.ReplaceMetadata(1 meta [a = 1], [b = 2])"), "b"),
+    ("MD20 null is []", N("Value.ReplaceMetadata(1 meta [a = 1], null)"), 0),
+    ("MD21 null equal", "(null meta [a = 1]) = null", True),
+    ("MD21 logical equal", "(true meta [a = 1]) = true", True),
+    ("MD21 number equal", "(1 meta [a = 1]) = 1", True),
+    ("MD21 ordered", "(1 meta [a = 1]) < 2", True),
+    ("MD21 logical ordered", "(false meta [a = 1]) < true", True),
+    ("MD21 list equal", "({1} meta [a = 1]) = {1}", True),
+    ("MD21 function identity", "(Text.From meta [a = 1]) = Text.From", True),
+    ("MD32 type identity", "let t = type [a = number] in (t meta [m = 1]) = t", True),
+    ("MD22 if reads it", "if (false meta [a = 1]) then 1 else 2", 2),
+    ("MD22 not is plain", N("not (true meta [a = 1])"), 0),
+    ("MD22 and keeps b", N("true and (true meta [a = 1])"), 1),
+    ("MD22 and drops a", N("(true meta [a = 1]) and true"), 0),
+    ("MD22 false and: plain", N("(false meta [a = 1]) and true"), 0),
+    ("MD22 or keeps b", N("false or (false meta [a = 1])"), 1),
+    ("MD22 null and false: plain", N("null and (false meta [a = 1])"), 0),
+    ("MD22 null and: null", "(null meta [a = 1]) and true", None),
+    ("MD23 ?? annotated null", "(null meta [a = 1]) ?? 5", 5),
+    ("MD23 ?? keeps left", N("(1 meta [a = 1]) ?? 5"), 1),
+    ("MD23 as keeps", N("(1 meta [a = 1]) as number"), 1),
+    ("MD23 is reads kind", "(null meta [a = 1]) is null", True),
+    ("MD26 arithmetic plain", N("(1 meta [a = 1]) + 0"), 0),
+    ("MD26 minus plain", N("-(1 meta [a = 1])"), 0),
+    ("MD26 plus drops metadata", N("+(1 meta [a = 1])"), 0),
+    ("MD26 plus keeps the type", "Value.Type(+(Value.ReplaceType(1, Int64.Type) meta [a = 1])) = Int64.Type", True),
+    ("MD26 text & plain", N('("a" meta [a = 1]) & "b"'), 0),
+    ("MD26 null op plain", N("(null meta [a = 1]) + 1"), 0),
+    ("MD25 Value.Type plain", N("Value.Type(1 meta [a = 1])"), 0),
+    ("MD25 ReplaceType keeps", N("Value.ReplaceType(1 meta [a = 1], Int64.Type)"), 1),
+    ("MD25 ReplaceType list keeps", N("Value.ReplaceType({1} meta [a = 1], type {number})"), 1),
+    ("MD25 ReplaceType null keeps", N("Value.ReplaceType(null meta [a = 1], type null)"), 1),
+    ("MD4 RemoveMetadata keeps the type",
+     "Value.Type(Value.RemoveMetadata(Value.ReplaceType(2, Int64.Type) meta [m = 1])) = Int64.Type", True),
+    ("MD6 date carries", "Value.Metadata(#date(2020, 1, 2) meta [a = 1])[a]", 1),
+    ("MD6 date arithmetic plain", N("(#date(2020, 1, 2) meta [a = 1]) + #duration(1, 0, 0, 0)"), 0),
+    ("MD7 duration carries", "Value.Metadata(#duration(1, 0, 0, 0) meta [a = 1])[a]", 1),
+    ("MD8 binary carries", 'Value.Metadata(#binary({1}) meta [a = 1])[a]', 1),
+    ("MD9 list carries", "Value.Metadata({1} meta [a = 1])[a]", 1),
+    ("MD9 nothing read", 'Value.Metadata({error "x"} meta [a = 1])[a]', 1),
+    ("MD9 its type", "let l = Value.ReplaceType({1}, type {number}) in Value.Type(l meta [a = 1]) = Value.Type(l)", True),
+    ("MD10 record carries", "Value.Metadata([x = 1] meta [a = 1])[a]", 1),
+    ("MD10 fields unread", 'Value.Metadata([x = error "x"] meta [a = 1])[a]', 1),
+    ("MD11 table carries", 'Value.Metadata(#table({"c"}, {{1}}) meta [a = 1])[a]', 1),
+    ("MD12 function carries", "Value.Metadata(Text.From meta [a = 1])[a]", 1),
+    ("MD12 still invoked", '(Text.Upper meta [a = 1])("a")', "A"),
+    ("MD13 type carries", "Value.Metadata(type text meta [a = 1])[a]", 1),
+    ("MD35 nullable drops it", N("type nullable Int64.Type"), 0),
+    ("MD35 nullable carrier drops", N("type nullable (type number meta [a = 1])"), 0),
+]
+
+
+@pytest.mark.parametrize("name,m,want", RULES, ids=[c[0] for c in RULES])
+def test_rules(name, m, want):
+    got = ev(m)
+    if want is None:
+        assert got is None
+    else:
+        assert got == want
+
+
+def test_error_texts():
+    assert message("1 meta 2") == "We cannot apply operator & to types Record and Number."             # MD16
+    assert message("Value.RemoveMetadata(1, [a = 1])") == "We cannot convert a value of type Record to type List."
+    assert message("Value.ReplaceMetadata(1, 2)") == "We cannot convert the value 2 to type Record."  # MD20
+    assert message("Value.ReplaceMetadata(1, {})") == "We cannot convert a value of type List to type Record."
+    assert message("Value.RemoveMetadata(1, {1})") == "We expected a FieldsSelector value."              # MD19, RT6
+    assert message("Value.RemoveMetadata(1, {\"a\", \"a\"})") == "The field 'a' already exists in the record."
+
+
+# --- what keeps and what drops (MD24, MD27, MD37) ------------------------------------------------------------------
+
+X = {"null": "(null meta [k = 1])", "true": "(true meta [k = 1])", "num": "(7 meta [k = 1])"}
+KEEP = [
+    ("List.First item", "List.First({X})", "null true num"),
+    ("List.First default", "List.First({}, X)", "null true num"),
+    ("List.LastN item", "List.LastN({0, X}, 1){0}", "null true num"),
+    ("List.Buffer item", "List.Buffer({X}){0}", "null true num"),
+    ("List.FirstN item", "List.FirstN({X, 1}, 1){0}", "null true num"),
+    ("List.Skip item", "List.Skip({0, X}, 1){0}", "null true num"),
+    ("List.Range item", "List.Range({0, X}, 1, 1){0}", "null true num"),
+    ("List.RemoveFirstN item", "List.RemoveFirstN({0, X}, 1){0}", "null true num"),
+    ("List.RemoveLastN item", "List.RemoveLastN({X, 0}, 1){0}", "null true num"),
+    ("List.Reverse item", "List.Reverse({X, 0}){1}", "null true num"),
+    ("List.Sort item", "List.Sort({X}){0}", "null true num"),
+    ("List.Distinct item", "List.Distinct({X}){0}", "null true num"),
+    ("List.Select item", "List.Select({X}, each true){0}", "true num"),
+    ("List.Combine item", "List.Combine({{X}, {0}}){0}", "null true num"),
+    ("List.Split item", "List.Split({X, 0}, 1){0}{0}", "null true num"),
+    ("List.Alternate item", "List.Alternate({X, 0}, 1, 1, 1){0}", "null true num"),
+    ("List.Transform result", "List.Transform({0}, each X){0}", "null true num"),
+    ("item access", "{X}{0}", "null true num"),
+    ("field access", "[a = X][a]", "null true num"),
+    ("Record.FieldValues item", "Record.FieldValues([a = X]){0}", "null true num"),
+    ("Record.ToList item", "Record.ToList([a = X]){0}", "null true num"),
+    ("#table cell", '#table({"a"}, {{X}}){0}[a]', "null true num"),
+    ("Table.FromRows cell", 'Table.FromRows({{X}}, {"a"}){0}[a]', "null true num"),
+    ("Table.FromColumns cell", 'Table.FromColumns({{X}}, {"a"}){0}[a]', "null true num"),
+    ("Table.Buffer cell", 'Table.Buffer(#table({"a"}, {{X}})){0}[a]', "null true num"),
+    ("Table.ToRecords cell", 'Table.ToRecords(#table({"a"}, {{X}})){0}[a]', "null true num"),
+    ("Table.Column cell", 'Table.Column(#table({"a"}, {{X}}), "a"){0}', "null true num"),
+    ("Table.AddIndexColumn cell", 'Table.AddIndexColumn(#table({"a"}, {{X}}), "i"){0}[a]', "null true num"),
+    ("Table.AddIndexColumn initial, row 0", 'Table.AddIndexColumn(#table({"a"}, {{0}}), "i", X){0}[i]', "num"),
+    ("Table.SelectRows cell", 'Table.SelectRows(#table({"a"}, {{X}}), each true){0}[a]', "null true num"),
+    ("Table.ExpandRecordColumn cell",
+     'Table.ExpandRecordColumn(#table({"r"}, {{[a = X]}}), "r", {"a"}){0}[a]', "null true num"),
+    ("Table.FromList item", 'Table.FromList({X}, each {_}, {"a"}){0}[a]', "null true num"),
+    ("Table.AddColumn result", 'Table.AddColumn(#table({"a"}, {{0}}), "b", each X){0}[b]', "null true num"),
+    ("Table.ReplaceValue new",
+     'Table.ReplaceValue(#table({"a"}, {{0}}), 0, X, Replacer.ReplaceValue, {"a"}){0}[a]', "null true num"),
+    ("Replacer.ReplaceValue value", "Replacer.ReplaceValue(X, 5, 6)", "null true num"),
+    ("Replacer.ReplaceValue new", "Replacer.ReplaceValue(0, 0, X)", "null true num"),
+    ("Splitter.SplitByNothing", "Splitter.SplitByNothing()(X){0}", "null true num"),
+    ("Number.From a number", "Number.From(X)", "num"),
+    ("Logical.From a logical", "Logical.From(X)", "true"),
+    ("let", "let v = X in v", "null true num"),
+    ("try's Value", "(try X)[Value]", "null true num"),
+    ("M function result", "((x) => x)(X)", "null true num"),
+]
+KEEP_CASES = [(f"{n} [{k}]", m.replace("X", X[k])) for n, m, kinds in KEEP for k in kinds.split()]
+DROP = [
+    ("Text.From of a text", 'Text.From("a" meta [k = 1])'),                       # MD37: SubtractMetaValue
+    ("Text.Replace replacing", 'Text.Replace("ab" meta [k = 1], "a", "c")'),
+    ("Text.Replace not found", 'Text.Replace("ab" meta [k = 1], "z", "c")'),
+    ("Text.Start cut", 'Text.Start("abc" meta [k = 1], 1)'),
+    ("Table.AddIndexColumn row 1", 'Table.AddIndexColumn(#table({"a"}, {{0}, {0}}), "i", 7 meta [k = 1]){1}[i]'),
+]
+
+
+@pytest.mark.parametrize("name,m", KEEP_CASES, ids=[c[0] for c in KEEP_CASES])
+def test_kept(name, m):
+    assert ev(N(m)) == 1
+
+
+@pytest.mark.parametrize("name,m", DROP, ids=[c[0] for c in DROP])
+def test_dropped(name, m):
+    assert ev(N(m)) == 0
+
+
+def test_text_start_whole_and_replace_of_empty_keep():
+    assert ev(N('Text.Start("abc" meta [k = 1], 5)')) == 1                       # MD37: count ≥ length
+    assert ev(N('Text.Replace("ab" meta [k = 1], "", "c")')) == 1                # old "": the text itself
+
+
+# --- a carrier read as data is its plain value (consumers) -----------------------------------------------------------
+
+def test_consumers_read_the_plain_value():
+    assert ev("List.Select({null meta [a = 1], 1}, each _ <> null)") == [1]
+    assert ev('Text.Combine({"a", null meta [a = 1], "b"}, "-")') == "a-b"
+    assert ev("List.Sum({null meta [a = 1], 2})") == 2
+    assert ev("List.Count(List.Select({1, 2}, each true meta [a = 1]))") == 2
+    assert ev('Table.RowCount(Table.SelectRows(#table({"a"}, {{1}, {2}}), each false meta [a = 1]))') == 0
+    assert ev("Logical.From(null meta [a = 1])") is None
+    assert ev('Text.From(true meta [a = 1])') == "true"
+    assert ev("List.Contains({null}, null meta [a = 1])") is True
+    assert ev("Number.From(null meta [a = 1])") is None
+
+
+def test_a_carrier_is_its_kind():
+    assert isinstance(ev("null meta [a = 1]"), MetaNull)
+    assert isinstance(ev("true meta [a = 1]"), MetaLogical)
+    assert ev("null meta []") is None                                             # NewMeta([]): the plain value
+    assert ev("true meta []") is True
+    assert ev("Value.RemoveMetadata(true meta [a = 1])") is True
+
+
+# --- documentation on exports (MD14, MD29-MD31, MD38) ----------------------------------------------------------------
+
+def test_documentation():
+    doc = ev("Value.Metadata(Guid.Type)")
+    assert isinstance(doc, Record)
+    assert list(doc.fields) == ["Documentation.Name", "Documentation.Description", "Documentation.LongDescription",
+                                "Documentation.Category", "Documentation.Examples"]                   # MD30
+    assert doc["Documentation.Name"] == "Guid.Type"
+    assert ev('Value.Metadata(Value.Type(Text.Split))[Documentation.Name]') == "Text.Split"
+    assert ev(N("Text.Split")) == 0                                               # MD29: the function's own is []
+    assert ev(N("type number")) == 0                                             # a literal, not an export
+    if "Number.Type" in _library():
+        assert ev(N("Number.Type")) == 5
+    assert ev(N("Int64.Type")) == 5
+    assert ev(N("Number.NaN")) == 0 and ev(N("Value.Type(Number.NaN)")) == 5   # MD38: a plain constant
+    assert ev("Value.Type(Number.NaN) = type number") is True
+    assert ev(N("Value.Type(#nan)")) == 0                                         # MD38: a literal
+    assert ev('Value.Metadata(JoinKind.Inner)[Documentation.Name]') == "JoinKind.Inner"          # MD31, MD38
+    assert ev(N("JoinKind.Inner")) == 1                                           # no resource: no Description
+    assert ev(N("Value.Type(JoinKind.Inner)")) == 5
+    assert ev("JoinKind.Inner = 0") is True
+    assert ev(N("JoinKind.Inner + 0")) == 0
+    enum = ev("Value.Metadata(RoundingMode.Type)")
+    assert list(enum.fields) == ["Documentation.Name", "Documentation.Description", "Documentation.LongDescription",
+                                 "Documentation.AllowedValues", "Documentation.Category"]             # MD14
+    assert ev("Value.Metadata(RoundingMode.Type)[Documentation.AllowedValues]") == [0, 1, 2, 3, 4]
+    assert ev(N("Value.RemoveMetadata(RoundingMode.Type)")) == 5                 # MD14: NewMeta concatenates
+    assert ev(N("Value.ReplaceMetadata(RoundingMode.Type, [])")) == 5
+    assert ev(N("type nullable RoundingMode.Type")) == 5                          # MD35: an enum's keeps it
+    assert ev(N("Value.Type(Value.ReplaceType(\"a\", Guid.Type))")) == 5
+
+
+def _library():
+    from pbix_mcp.m.library import LIBRARY
+    return LIBRARY
+
+
+# --- Table.Schema reads the documentation (MD34) ---------------------------------------------------------------------
+
+def test_table_schema_reads_the_documentation():
+    t = ev('Table.Schema(Value.ReplaceType(#table({"a", "b", "c"}, {{1, 2, 3}}), type table ['
+           'a = (type number meta [Documentation.FieldDescription = "da", Documentation.IsWritable = true, '
+           'Documentation.FieldCaption = "Ca"]), b = (type number meta [Documentation.FieldCaption = "own"]), '
+           'c = (type number meta [Documentation.FieldCaption = 5])] '
+           'meta [Documentation.FieldCaption = [b = "Cb", c = null]]))')
+    rows = force_table(t, errors_as_null=False)
+    assert [r[-3:] for r in rows] == [["da", True, "Ca"], [None, None, "Cb"], [None, None, None]]
+
+
+# --- domains (MD33) ---------------------------------------------------------------------------------------------------
+
+def test_a_domain_merge_reached_is_refused_when_read():
+    # two field types of different identity, each with a domain, and a merged type equal to neither: List.Union
+    m = ('let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], '
+         'type [a = (Int32.Type meta [DomainValues = {2}])]}) in Type.RecordFields(r)[a][Type]')
+    t = ev(m)
+    assert t.kind == "number"
+    with pytest.raises(MError, match="List.Union"):
+        ev(f"Value.Metadata({m})[DomainValues]")

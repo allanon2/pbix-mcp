@@ -15,7 +15,7 @@ from typing import Any, Callable, Optional
 
 from .tables import MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL
 from .table_ops import _NO_TYPE, _aggregations
-from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force,
+from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, force_keep,
                      keep_row, project_row)
 
 NULL_TYPE = MType("null", True)
@@ -40,7 +40,7 @@ class SelectedList(list):
     def __iter__(self):
         for item in self._source:
             try:
-                value = force(item)                  # an error item fails here (M20)
+                value = force_keep(item)             # an error item fails here (M20); the item's object kept (MD27)
                 keep = force(self._selection.invoke([value]))
                 if keep is not None and not isinstance(keep, bool):
                     raise _cast(keep, "Logical")     # M21
@@ -177,7 +177,7 @@ def element(items: list, i: int) -> Any:
     """Item i of a list, reading only it (M53), or MISSING past the end; a List.Select's list enumerates to it."""
     if isinstance(items, SelectedList):
         return items.element(i)
-    return force(items[i]) if i < len(items) else MISSING
+    return force_keep(items[i]) if i < len(items) else MISSING     # the item's object (MD24)
 
 _INT32_MAX = 2 ** 31 - 1
 
@@ -285,7 +285,7 @@ def _list_contains(items: Any, value: Any, criteria: Any = None) -> bool:
 def _list_first(items: Any, default: Any = None) -> Any:
     items = _as(items, list, "List")
     for item in items:                               # only the first item is read, once (M14, M15)
-        return force(item)
+        return force_keep(item)                      # the item's object; the default as given (MD37)
     return default
 
 
@@ -563,7 +563,7 @@ def _fn(name: str, call: Callable[..., Any], lo: int, hi: int) -> Function:
 
 COVID_LISTS: dict[str, Any] = {
     "List.Contains": _fn("List.Contains", _list_contains, 2, 3),
-    "List.First": _fn("List.First", _list_first, 1, 2),
+    "List.First": Function("List.First", _list_first, 1, 2, keeps=True),
     "List.Select": _fn("List.Select", _list_select, 2, 2),
     "Table.TransformColumns": _fn("Table.TransformColumns", _transform_columns, 2, 4),
     "Table.TransformColumnNames": _fn("Table.TransformColumnNames", _transform_column_names, 2, 3),

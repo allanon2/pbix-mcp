@@ -653,6 +653,8 @@ from .list_slices import DECLARED_SLICES, LIST_SLICES  # noqa: E402  (#390: LX1-
 LIBRARY.update(LIST_SLICES); DECLARED_RETURNS.update(DECLARED_SLICES)  # noqa: E702
 from .records_types import DECLARED_RECORDS_TYPES, RECORDS_TYPES  # noqa: E402  (#390: RT1-RT23)
 LIBRARY.update(RECORDS_TYPES); DECLARED_RETURNS.update(DECLARED_RECORDS_TYPES)  # noqa: E702
+from .metadata import DECLARED_METADATA, METADATA  # noqa: E402
+LIBRARY.update(METADATA); DECLARED_RETURNS.update(DECLARED_METADATA)  # noqa: E702
 from .helpers3 import DECLARED3, HELPERS3  # noqa: E402  (#384: TB1-TB12)
 LIBRARY.update(HELPERS3); DECLARED_RETURNS.update(DECLARED3)  # noqa: E702
 from .list_types import DECLARED_LIST_TYPES, LIST_TYPES  # noqa: E402  (#384: TY15, TY17, TY29)
@@ -666,4 +668,6 @@ LIBRARY.update(TABLES)
 LIBRARY.update(SOURCES)
 LIBRARY.update(WEB)
 LIBRARY.update(PYTHON)
+from .metadata import document_exports  # noqa: E402
+document_exports(LIBRARY)  # every export documented as Desktop's linking does (#392, MD29)
 LIBRARY_NAMES = frozenset(LIBRARY)

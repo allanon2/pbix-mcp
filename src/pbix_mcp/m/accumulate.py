@@ -24,7 +24,7 @@ from typing import Any, Optional
 
 from . import ast
 from .normalize import Const, Hole, _map, convertible, expression_of, normalize
-from .values import CellError, EngineFailure, Function, MError, Record, Thunk, force
+from .values import CellError, EngineFailure, Function, MError, Record, Thunk, force, force_keep
 
 # name: the index of the enumerable parameter (MR4, MR5)
 ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "List.FirstN": 0, "Table.RowCount": 0}
@@ -184,7 +184,7 @@ class _Transformed:
         self.fn, self.ref = fn, ref
 
     def read(self) -> Any:
-        return force(self.fn.invoke([_read(self.ref)]))
+        return force_keep(self.fn.invoke([_read(self.ref)]))     # the transform's result, kept (MD27)
 
 
 def _transformed(fn: Function, ref: Any) -> "_Transformed":

@@ -29,7 +29,7 @@ from . import dtexact, dtparse
 from ._culture_casing_data import CULTURE_UPPER, INVARIANT_UPPER
 from .covid_lists import MISSING, SelectedList
 from .dates import _custom, _BadFormat, _int32, _Unsupported, cast_error
-from .values import ANY, CellError, Function, MError, MType, Record, Table, force, kind_of
+from .values import ANY, CellError, Function, MError, MType, Record, Table, force, force_keep, kind_of
 
 # --- types (HL1-HL8) -------------------------------------------------------------------------------------------
 
@@ -70,6 +70,8 @@ def type_equal(a: MType, b: MType) -> bool:
     """``=`` on two types (HL6): by identity. A primitive (with its facet; an enum's is Number's) is one object per
     nullability; a record, table, list or function type with fields is a new object each time it is built; a list
     type with an item type is its own object and its nullable form's (TY12, TY14)."""
+    a = a.__dict__.get("_identity", a)               # a type with metadata: its inner type's identity (MD32)
+    b = b.__dict__.get("_identity", b)
     if a is b:
         return True
     if a.fields is not None or b.fields is not None:
@@ -123,14 +125,50 @@ SCHEMA_TYPES = (MType("text"), MType("number"), MType("text"), MType("text"), MT
 
 def table_schema(table: Any) -> Table:
     """Table.Schema (HL13-HL25): one row per column, in column order, from the table's type alone (no row is read).
-    The facets, Description, IsWritable and FieldCaption are null: the fork's types carry no facets or metadata."""
+    The facets are null (the fork's types carry none). Description, IsWritable and FieldCaption are read from the
+    metadata as Type.TableSchema's M does (MD34): FieldCaption from the table type's Documentation.FieldCaption
+    record, else the column type's Documentation.FieldCaption, kept only when it is a text; Description and
+    IsWritable from the column type's Documentation.FieldDescription and Documentation.IsWritable, then converted to
+    nullable text and logical (Table.TransformColumnTypes: a value of another kind is a refused cell here)."""
+    from .metadata import meta_of
+    from .values import bare as plain
     if kind_of(table) != "table":
         raise cast_error(table, "Table")                # HL13: `table as table`, not nullable
+    table_meta = meta_of(value_type(table))
+    captions = table_meta.get_keep("Documentation.FieldCaption") if "Documentation.FieldCaption" in table_meta else None
+    if not isinstance(captions, Record):                # As(…, type record, [])
+        captions = None
     rows = []
     for i, (name, t) in enumerate(zip(table.columns, table.types)):
         bare = non_nullable(t)
-        rows.append([name, i, type_name(bare), type_kind(bare), t.nullable] + [None] * 13)
+        doc = meta_of(t)
+        caption = captions.get_keep(name) if captions is not None and name in captions else None
+        if plain(caption) is None:                       # Record.FieldOrDefault(…) ?? [Documentation.FieldCaption]?
+            caption = doc.get_keep("Documentation.FieldCaption") if "Documentation.FieldCaption" in doc else None
+        caption = caption if isinstance(caption, str) else None          # As(…, type text)
+        description = _schema_cell(doc, "Documentation.FieldDescription", str, "text")
+        writable = _schema_cell(doc, "Documentation.IsWritable", bool, "logical")
+        rows.append([name, i, type_name(bare), type_kind(bare), t.nullable] + [None] * 10
+                    + [description, writable, caption])
     return Table(list(SCHEMA_COLUMNS), rows, list(SCHEMA_TYPES))
+
+
+def _schema_cell(doc: Record, field: str, kind: type, name: str) -> Any:
+    """A Documentation field as Type.TableSchema's last step leaves it: null or the value when already of the kind;
+    another kind is converted by Text.From/Logical.From there, which needs the evaluation's culture: refused per
+    cell (Table.TransformColumnTypes' errors are per cell)."""
+    from .values import bare as plain
+    if field not in doc:
+        return None
+    try:
+        v = doc.get_keep(field)
+    except MError as e:
+        return CellError(e)
+    b = plain(v)
+    if b is None or isinstance(b, kind) and (kind is not bool or isinstance(b, bool)):
+        return v
+    return CellError(MError("Expression.Error", f"Table.Schema: a {kind_of(v)} {field} converted to {name} "
+                                                "isn't supported yet (#392, MD34)."))
 
 
 # --- List.Count, List.Transform (HL26-HL39) -----------------------------------------------------------------------
@@ -161,11 +199,11 @@ class TransformedList(SelectedList):
         return isinstance(item, CellError) and getattr(self._source, "failure_ends", False)
 
     def _read(self, item: Any) -> Any:
-        return self._apply(lambda: force(item))
+        return self._apply(lambda: force_keep(item))     # the item's object, to an M function (MD24)
 
     def _apply(self, get: Callable[[], Any]) -> Any:
         try:
-            return force(self._selection.invoke([get()]))   # one argument (HL34); an error item first (HL33)
+            return force_keep(self._selection.invoke([get()]))   # one argument (HL34); an error item first (HL33); kept (MD27)
         except MError as e:
             return CellError(e)
 
@@ -176,7 +214,7 @@ class TransformedList(SelectedList):
             inner = self._source._locate(i)
             if inner is MISSING:
                 return MISSING
-            return lambda: self._apply(lambda: force(inner()))
+            return lambda: self._apply(lambda: force_keep(inner()))
         for k, item in enumerate(self._source):
             if self._ends(item):
                 raise item.error
@@ -198,7 +236,7 @@ class TransformedList(SelectedList):
         reader = self._locate(i)
         if reader is MISSING:
             return MISSING
-        return force(reader())
+        return force_keep(reader())                 # item access: the result's object (MD24, MD27)
 
     def __len__(self) -> int:
         return len(self._source)

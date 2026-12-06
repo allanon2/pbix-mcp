@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from .values import unascribed                   # TY32: an ascribed number is a number
+from .values import force_keep, unascribed       # TY32: an ascribed number is a number
 from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, LazyTable, MError, MType, Record, Table,
                      Thunk, force, keep_row, kind_of, project_row)
 
@@ -345,7 +345,7 @@ def _cast(value: Any, type_name: str) -> MError:
 
 def _split_by_nothing() -> Function:
     """Splitter.SplitByNothing(): a splitter that keeps each value whole, as a one-item list (null too)."""
-    return Function("Splitter.SplitByNothing", lambda value: [value], 1, 1)
+    return Function("Splitter.SplitByNothing", lambda value: [value], 1, 1, keeps=True)   # the value as given (MD37)
 
 
 def _from_list_columns(columns: Any, splitter: Function, items: list[Any]) -> tuple[list[str], list[MType]]:
@@ -361,7 +361,7 @@ def _from_list_columns(columns: Any, splitter: Function, items: list[Any]) -> tu
     if columns is None:
         width = 0
         if items:
-            first = splitter.invoke([force(items[0])])
+            first = splitter.invoke([force_keep(items[0])])
             if not isinstance(first, list):
                 raise _cast(first, "List")
             width = len(first)
@@ -409,7 +409,7 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
         if ends and isinstance(item, CellError):
             raise item.error
         try:
-            values = splitter.invoke([force(item)])
+            values = splitter.invoke([force_keep(item)])
             if not isinstance(values, list):
                 raise _cast(values, "List")
             row = list(values[:width]) + [default] * (width - len(values))

@@ -25,7 +25,7 @@ from .covid_lists import SelectedList
 from .dates import _int32, cast_error
 from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
-from .values import ascribe_number, ascribe_text  # TY31, TY34
+from .values import bare, force_keep, ascribe_number, ascribe_text  # TY31, TY34
 from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
                      decimal_number, force, kind_of)
 
@@ -134,8 +134,8 @@ class DistinctList(SelectedList):
         selector, eq = self._selection, self._equality
         for item in self._source:
             try:
-                value = force(item)                      # HX16: an error item ends it
-                key = value if selector is None else force(selector.invoke([value]))
+                value = force_keep(item)                 # HX16: an error item ends it; the item kept (MD37)
+                key = bare(value) if selector is None else force(selector.invoke([value]))
                 _read_all(key)                           # HX19
                 group = seen.setdefault(eq.bucket(key), [])
                 if any(eq.equals(key, other) for other in group):
@@ -231,6 +231,15 @@ _PRIMITIVE = frozenset({"logical", "number", "text", "date", "datetime", "dateti
 
 
 def _replace_type(value: Any, t: Any) -> Any:
+    """Value.ReplaceType: ``v.As(T).NewType(T)``; every kind's NewType keeps the value's metadata (MD25)."""
+    from .metadata import is_empty, meta_of, new_meta
+    value = force_keep(value)
+    m = meta_of(value)
+    out = _replace_type_core(bare(value), t)
+    return out if is_empty(m) else new_meta(out, m)
+
+
+def _replace_type_core(value: Any, t: Any) -> Any:
     t = force(t)
     if not isinstance(t, MType):
         raise cast_error(t, "Type")                      # HX33: not nullable
@@ -424,7 +433,7 @@ HELPERS2: dict[str, Any] = {
     "List.Distinct": Function("List.Distinct", _list_distinct, 1, 2),
     "Table.ToRecords": Function("Table.ToRecords", _to_records, 1, 1),
     "Table.Column": Function("Table.Column", _table_column, 2, 2),
-    "Value.ReplaceType": Function("Value.ReplaceType", _replace_type, 2, 2),
+    "Value.ReplaceType": Function("Value.ReplaceType", _replace_type, 2, 2, keeps=True),   # MD25
     "Number.Random": _random,
     "Number.RandomBetween": _random_between,
     "DateTimeZone.FromFileTime": lambda ev: _from_file_time(ev, True),

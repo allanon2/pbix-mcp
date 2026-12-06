@@ -99,7 +99,20 @@ def keep_row(row: Any, cells: list[Any]) -> list[Any]:
 
 
 def force(v: Any) -> Any:
-    """``v``, or the error a failed item or cell holds."""
+    """``v`` read as data: the error a failed item or cell holds raises; a null or logical carrier is its plain value
+    (IsNull, AsBoolean, #392). A site passing the object along as Desktop does (MD24, MD27) reads ``force_keep``."""
+    if isinstance(v, CellError):
+        raise v.error
+    t = type(v)
+    if t is MetaNull:
+        return None
+    if t is MetaLogical:
+        return v.value
+    return v
+
+
+def force_keep(v: Any) -> Any:
+    """``v`` itself, its metadata kept (a list item, cell or result passed along, MD24), or its failed item's error."""
     if isinstance(v, CellError):
         raise v.error
     return v
@@ -154,6 +167,11 @@ class Record:
         return cls({k: Thunk.of(v) for k, v in values.items()})
 
     def __getitem__(self, name: str) -> Any:
+        """A field read as data (an option, a key): a null or logical carrier is its plain value (#392)."""
+        return bare(self.get_keep(name))
+
+    def get_keep(self, name: str) -> Any:
+        """A field's value itself, its metadata kept (``r[f]``, Record.Field: MD24, MD27)."""
         if name not in self.fields:
             raise MError("Expression.Error", f"The field '{name}' of the record wasn't found.")
         return self.fields[name].get()
@@ -181,10 +199,17 @@ class MType:
     ident: Optional[int] = None
     # a function type's return type (FunctionTypeValue.ReturnType, #390); None is `type function`'s, any
     returns: Optional["MType"] = None
+    # its metadata record (#392, MD13): None is ``[]``. A type carrying metadata is a carrier of another type object
+    # (``_identity``, the inner type): equality, hashing and Type.Is are the inner type's (MD32)
+    meta: Optional["Record"] = field(default=None, compare=False, repr=False)
 
     def with_nullable(self) -> "MType":
         """The nullable form, built once per type and kept (TY12: a list type's cached nullable form; its
-        non-nullable form is this object again, TY20)."""
+        non-nullable form is this object again, TY20). A carrier's is its inner type's: Nullable drops the
+        metadata (MD13, MD35), except an enum type's, which keeps its documentation (MD14)."""
+        inner = self.__dict__.get("_identity")
+        if inner is not None and not self.__dict__.get("_enum_doc"):
+            return inner.with_nullable()
         if self.nullable:
             return self
         if self.kind == "anynonnull":                    # AnyNonNull.Nullable is Any; None.Nullable is Null
@@ -230,10 +255,17 @@ class Function:
     node: Any = None                    # an M-defined function's AST (``ast.Function``); None for the library's
     returns: Optional["MType"] = None   # its declared return type, when it has one
     closure: Any = field(default=None, compare=False, repr=False)  # an M-defined one's (evaluator, scope)
+    # a library function given its arguments' metadata (#392): one that returns or stores an argument as it is
+    # (Value.Metadata, Value.ReplaceType, a default value, ...). Every other library function reads its arguments as
+    # data, so a null or logical carrier reaches it plain (IsNull, AsBoolean); an M function's arguments are the
+    # objects themselves (MD24)
+    keeps: bool = field(default=False, compare=False, repr=False)
 
     def invoke(self, args: list[Any]) -> Any:
         if not self.min_args <= len(args) <= self.max_args:
             raise arity_error(self.min_args, self.max_args, args)
+        if self.node is None and not self.keeps:
+            args = bare_all(args)
         return self.call(*args)
 
 
@@ -463,7 +495,113 @@ def kind_of(value: Any) -> str:
         return "type"
     if isinstance(value, Function):
         return "function"
+    if isinstance(value, MetaNull):
+        return "null"
+    if isinstance(value, MetaLogical):
+        return "logical"
     raise TypeError(f"not an M value: {value!r}")
+
+
+# --- metadata carriers for null and logical (#392, MD2, MD3) ---------------------------------------------------------
+# Python's None and bool can't carry an attribute, so an annotated null or logical is one of these objects. Everything
+# that reads it as data sees through it (``bare``), as Desktop's operators read IsNull and AsBoolean: equality, hashing,
+# ordering and truth are the plain value's, so ``==``, ``in``, dict keys and ``if x:`` are already right. Only an
+# identity or class test (``is None``, ``isinstance(x, bool)``, ``is True``) needs ``bare`` first.
+
+class MetaNull:
+    """``null`` with metadata (NullValue(meta, type), MD2)."""
+    __slots__ = ("_meta",)
+
+    def __init__(self, meta: "Record"):
+        self._meta = meta
+
+    def __eq__(self, other: Any) -> bool:
+        return other is None or isinstance(other, MetaNull)
+
+    def __ne__(self, other: Any) -> bool:
+        return not self.__eq__(other)
+
+    def __hash__(self) -> int:
+        return hash(None)
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __repr__(self) -> str:
+        return "MetaNull"
+
+
+class MetaLogical:
+    """``true``/``false`` with metadata (TrueValue/FalseValue(meta, type), MD3)."""
+    __slots__ = ("value", "_meta")
+
+    def __init__(self, value: bool, meta: "Record"):
+        self.value, self._meta = value, meta
+
+    def __eq__(self, other: Any) -> Any:
+        return self.value == bare(other)
+
+    def __ne__(self, other: Any) -> Any:
+        return self.value != bare(other)
+
+    def __lt__(self, other: Any) -> Any:
+        return self.value < bare(other)
+
+    def __le__(self, other: Any) -> Any:
+        return self.value <= bare(other)
+
+    def __gt__(self, other: Any) -> Any:
+        return self.value > bare(other)
+
+    def __ge__(self, other: Any) -> Any:
+        return self.value >= bare(other)
+
+    def __hash__(self) -> int:
+        return hash(self.value)
+
+    def __bool__(self) -> bool:
+        return self.value
+
+    def __repr__(self) -> str:
+        return f"MetaLogical({self.value})"
+
+
+def bare(value: Any) -> Any:
+    """The plain null or logical of a carrier (IsNull, AsBoolean); any other value as itself."""
+    if isinstance(value, MetaNull):
+        return None
+    if isinstance(value, MetaLogical):
+        return value.value
+    return value
+
+
+def bare_all(values: list) -> list:
+    """``bare`` of each of a library function's arguments."""
+    return [bare(v) for v in values]
+
+
+# --- metadata carriers for the date, time and binary kinds (MD6-MD8) -------------------------------------------------
+# Subclasses holding ``_meta``. CPython's arithmetic and ``replace`` may build an instance of the subclass without
+# calling ``new_meta``; such an instance has the class's ``_meta`` (None, ``[]``), so it reads as a plain value (MD26).
+
+class MetaDate(dt.date):
+    _meta: Optional["Record"] = None
+
+
+class MetaDateTime(dt.datetime):
+    _meta: Optional["Record"] = None
+
+
+class MetaTime(dt.time):
+    _meta: Optional["Record"] = None
+
+
+class MetaDuration(dt.timedelta):
+    _meta: Optional["Record"] = None
+
+
+class MetaBytes(bytes):
+    _meta: Optional["Record"] = None
 
 
 # --- a facet type ascribed to a number or a text (TY30-TY34) ----------------------------------------------------------
@@ -473,6 +611,7 @@ def kind_of(value: Any) -> str:
 # the number's and text's own text is what formatting reads (Text.From, TY33).
 
 class AscribedInt(int):
+    _meta: Optional["Record"] = None          # its metadata (#392, MD4, MD5); None is []
     def __new__(cls, value: int, m_type: MType) -> "AscribedInt":
         obj = super().__new__(cls, value)
         obj._m_type = m_type
@@ -483,6 +622,7 @@ class AscribedInt(int):
 
 
 class AscribedFloat(float):
+    _meta: Optional["Record"] = None          # its metadata (#392, MD4, MD5); None is []
     def __new__(cls, value: float, m_type: MType) -> "AscribedFloat":
         obj = super().__new__(cls, value)
         obj._m_type = m_type
@@ -493,6 +633,7 @@ class AscribedFloat(float):
 
 
 class AscribedDecimal(DoubleDecimal):
+    _meta: Optional["Record"] = None          # its metadata (#392, MD4, MD5); None is []
     def __new__(cls, value: DoubleDecimal, m_type: MType) -> "AscribedDecimal":
         obj = super().__new__(cls, float(value), value.decimal)
         obj._m_type = m_type
@@ -503,6 +644,7 @@ class AscribedDecimal(DoubleDecimal):
 
 
 class AscribedText(str):
+    _meta: Optional["Record"] = None          # its metadata (#392, MD4, MD5); None is []
     def __new__(cls, value: str, m_type: MType) -> "AscribedText":
         obj = super().__new__(cls, value)
         obj._m_type = m_type
@@ -530,13 +672,18 @@ def ascribe_number(value: Any, t: MType) -> Any:
     new wrapper of the inner number (so wrappers never nest, and ``type number`` gives the plain number back). An enum
     type (Day.Type) is its own object, so it wraps (its identity is Number's, HL4). No range or integrality check."""
     inner = unascribed(value)
-    if t.facet is None:
+    meta = getattr(value, "_meta", None)                 # NewType keeps the metadata (MD4, MD25)
+    if t.facet is None and meta is None:
         return inner
+    own = None if t.facet is None else t
     if isinstance(inner, DoubleDecimal):
-        return AscribedDecimal(inner, t)
-    if isinstance(inner, int):
-        return AscribedInt(inner, t)
-    return AscribedFloat(inner, t)
+        out: Any = AscribedDecimal(inner, own)
+    elif isinstance(inner, int):
+        out = AscribedInt(inner, own)
+    else:
+        out = AscribedFloat(inner, own)
+    out._meta = meta
+    return out
 
 
 def ascribe_text(value: str, t: MType) -> Any:
@@ -545,7 +692,9 @@ def ascribe_text(value: str, t: MType) -> Any:
     new wrapper of the string. No length or format check."""
     if t.facet is None:
         return value
-    return AscribedText(str.__str__(value), t)
+    out = AscribedText(str.__str__(value), t)
+    out._meta = getattr(value, "_meta", None)            # NewType keeps the metadata (MD5, MD25)
+    return out
 
 
 class LazyTable(Table):
