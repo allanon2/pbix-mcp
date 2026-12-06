@@ -1,0 +1,192 @@
+	d	Long Date
+	d	Short Date
+	d	Long Time
+	d	General Date
+	d	Medium Date
+	d	Medium Time
+	d	Short Time
+	d	dddd ddd mmmm mmm
+	d	hh:nn AMPM
+	d	h am/pm a/p
+	d	d/m/yyyy
+	n	#,##0.00
+	n	Standard
+	n	Currency
+	n	Percent
+	d0	General Date
+ja-JP	d	Long Date
+ja-JP	d	Short Date
+ja-JP	d	Long Time
+ja-JP	d	General Date
+ja-JP	d	Medium Date
+ja-JP	d	Medium Time
+ja-JP	d	Short Time
+ja-JP	d	dddd ddd mmmm mmm
+ja-JP	d	hh:nn AMPM
+ja-JP	d	h am/pm a/p
+ja-JP	d	d/m/yyyy
+ja-JP	n	#,##0.00
+ja-JP	n	Standard
+ja-JP	n	Currency
+ja-JP	n	Percent
+ja-JP	d0	General Date
+it-IT	d	Long Date
+it-IT	d	Short Date
+it-IT	d	Long Time
+it-IT	d	General Date
+it-IT	d	Medium Date
+it-IT	d	Medium Time
+it-IT	d	Short Time
+it-IT	d	dddd ddd mmmm mmm
+it-IT	d	hh:nn AMPM
+it-IT	d	h am/pm a/p
+it-IT	d	d/m/yyyy
+it-IT	n	#,##0.00
+it-IT	n	Standard
+it-IT	n	Currency
+it-IT	n	Percent
+it-IT	d0	General Date
+aa-ET	d	Long Date
+aa-ET	d	Short Date
+aa-ET	d	Long Time
+aa-ET	d	General Date
+aa-ET	d	Medium Date
+aa-ET	d	Medium Time
+aa-ET	d	Short Time
+aa-ET	d	dddd ddd mmmm mmm
+aa-ET	d	hh:nn AMPM
+aa-ET	d	h am/pm a/p
+aa-ET	d	d/m/yyyy
+aa-ET	n	#,##0.00
+aa-ET	n	Standard
+aa-ET	n	Currency
+aa-ET	n	Percent
+aa-ET	d0	General Date
+xx-YY	d	Long Date
+xx-YY	d	Short Date
+xx-YY	d	Long Time
+xx-YY	d	General Date
+xx-YY	d	Medium Date
+xx-YY	d	Medium Time
+xx-YY	d	Short Time
+xx-YY	d	dddd ddd mmmm mmm
+xx-YY	d	hh:nn AMPM
+xx-YY	d	h am/pm a/p
+xx-YY	d	d/m/yyyy
+xx-YY	n	#,##0.00
+xx-YY	n	Standard
+xx-YY	n	Currency
+xx-YY	n	Percent
+xx-YY	d0	General Date
+de-XX	d	Long Date
+de-XX	d	Short Date
+de-XX	d	Long Time
+de-XX	d	General Date
+de-XX	d	Medium Date
+de-XX	d	Medium Time
+de-XX	d	Short Time
+de-XX	d	dddd ddd mmmm mmm
+de-XX	d	hh:nn AMPM
+de-XX	d	h am/pm a/p
+de-XX	d	d/m/yyyy
+de-XX	n	#,##0.00
+de-XX	n	Standard
+de-XX	n	Currency
+de-XX	n	Percent
+de-XX	d0	General Date
+en-XX	d	Long Date
+en-XX	d	Short Date
+en-XX	d	Long Time
+en-XX	d	General Date
+en-XX	d	Medium Date
+en-XX	d	Medium Time
+en-XX	d	Short Time
+en-XX	d	dddd ddd mmmm mmm
+en-XX	d	hh:nn AMPM
+en-XX	d	h am/pm a/p
+en-XX	d	d/m/yyyy
+en-XX	n	#,##0.00
+en-XX	n	Standard
+en-XX	n	Currency
+en-XX	n	Percent
+en-XX	d0	General Date
+it-XX	d	Long Date
+it-XX	d	Short Date
+it-XX	d	Long Time
+it-XX	d	General Date
+it-XX	d	Medium Date
+it-XX	d	Medium Time
+it-XX	d	Short Time
+it-XX	d	dddd ddd mmmm mmm
+it-XX	d	hh:nn AMPM
+it-XX	d	h am/pm a/p
+it-XX	d	d/m/yyyy
+it-XX	n	#,##0.00
+it-XX	n	Standard
+it-XX	n	Currency
+it-XX	n	Percent
+it-XX	d0	General Date
+zz	d	Long Date
+zz	d	Short Date
+zz	d	Long Time
+zz	d	General Date
+zz	d	Medium Date
+zz	d	Medium Time
+zz	d	Short Time
+zz	d	dddd ddd mmmm mmm
+zz	d	hh:nn AMPM
+zz	d	h am/pm a/p
+zz	d	d/m/yyyy
+zz	n	#,##0.00
+zz	n	Standard
+zz	n	Currency
+zz	n	Percent
+zz	d0	General Date
+de-DE	d	Long Date
+de-DE	d	Short Date
+de-DE	d	Long Time
+de-DE	d	General Date
+de-DE	d	Medium Date
+de-DE	d	Medium Time
+de-DE	d	Short Time
+de-DE	d	dddd ddd mmmm mmm
+de-DE	d	hh:nn AMPM
+de-DE	d	h am/pm a/p
+de-DE	d	d/m/yyyy
+de-DE	n	#,##0.00
+de-DE	n	Standard
+de-DE	n	Currency
+de-DE	n	Percent
+de-DE	d0	General Date
+fr-FR	d	Long Date
+fr-FR	d	Short Date
+fr-FR	d	Long Time
+fr-FR	d	General Date
+fr-FR	d	Medium Date
+fr-FR	d	Medium Time
+fr-FR	d	Short Time
+fr-FR	d	dddd ddd mmmm mmm
+fr-FR	d	hh:nn AMPM
+fr-FR	d	h am/pm a/p
+fr-FR	d	d/m/yyyy
+fr-FR	n	#,##0.00
+fr-FR	n	Standard
+fr-FR	n	Currency
+fr-FR	n	Percent
+fr-FR	d0	General Date
+en-US	d	Long Date
+en-US	d	Short Date
+en-US	d	Long Time
+en-US	d	General Date
+en-US	d	Medium Date
+en-US	d	Medium Time
+en-US	d	Short Time
+en-US	d	dddd ddd mmmm mmm
+en-US	d	hh:nn AMPM
+en-US	d	h am/pm a/p
+en-US	d	d/m/yyyy
+en-US	n	#,##0.00
+en-US	n	Standard
+en-US	n	Currency
+en-US	n	Percent
+en-US	d0	General Date

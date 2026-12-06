@@ -4713,6 +4713,51 @@ def _text_filter_value_keys(v) -> frozenset:
 _TUPLE_FILTER_PREFIX = '__tuples__#'
 
 
+def key_partition(key: str, tables) -> tuple:
+    """``key.partition('.')`` for a filter key ``"table.column"`` whose table or column name may hold a dot (#405:
+    'dbo.T'[K] is ``"dbo.T.K"``, 'dbo'[T.K] too): the split whose table is one of ``tables`` (case ignored, as DAX's
+    names) holding that column. With one dot, or no such split, the first dot as before. Two such splits name two
+    columns the key can't tell apart, and raise rather than filter the wrong one."""
+    i = key.find('.')
+    if i < 0 or key.find('.', i + 1) < 0 or not tables:
+        return key.partition('.')
+    lower = None
+    found, first = [], None
+    while i >= 0:
+        t, c = key[:i], key[i + 1:]
+        name = t if t in tables else None
+        if name is None:
+            if lower is None:
+                lower = {str(n).lower(): n for n in tables}
+            name = lower.get(t.lower())
+        if name is not None:
+            if first is None:
+                first = (t, c)
+            cl = c.lower()
+            if any(str(x) == c or str(x).lower() == cl for x in (tables[name].get('columns') or ())):
+                found.append((t, c))
+        i = key.find('.', i + 1)
+    if len(found) > 1:
+        raise _DAXEvaluationError(
+            "A filter on " + " and ".join(f"'{t}'[{c}]" for t, c in found) + " can't be told apart: two tables' "
+            "names with dots in them aren't supported (#405).")
+    t, c = found[0] if found else first if first else (None, None)
+    if t is None:
+        return key.partition('.')
+    return t, '.', c
+
+
+def key_split(key: str, tables) -> list:
+    """``key.split('.', 1)`` by ``key_partition``: [table, column], or [key] without a dot."""
+    t, sep, c = key_partition(key, tables)
+    return [t, c] if sep else [t]
+
+
+def key_table(key: str, tables) -> str:
+    """The table part of a filter key (``key_partition``)."""
+    return key_partition(key, tables)[0]
+
+
 def _tuple_filter_key(cols) -> str:
     """The filter_context key of a filter on column combinations. It has no
     'Table.Column' shape, so code reading per-column filters passes it by."""
@@ -7766,7 +7811,7 @@ class DAXContext:
             return False
         direct = []
         for fk, values in self.filter_context.items():
-            t, _, c = fk.partition('.')
+            t, _, c = key_partition(fk, self.tables)
             if t == table_name and self._find_col_idx(tbl['columns'], c) >= 0:
                 direct.append((c, values))
         if not self._filters_admit_blank(direct, tbl):
@@ -7932,7 +7977,7 @@ class DAXContext:
         """
         snap = {}
         for k, v in self.filter_context.items():
-            if k.startswith(f"{table}."):
+            if key_table(k, self.tables) == table:
                 continue
             snap[k] = self._filter_sig_exact(v)
         return snap
@@ -8243,7 +8288,7 @@ class DAXContext:
                        for t, c in v.get('tuple_columns') or []):
                     return True
                 continue
-            t, sep, c = k.partition('.')
+            t, sep, c = key_partition(k, self.tables)
             if (sep and t.lower() == tl and (cl is None or c.lower() == cl)
                     and (tbl is None or self._find_col_idx(tbl['columns'], c) >= 0)):
                 return True
@@ -8294,7 +8339,7 @@ class DAXContext:
                         projected[pk] = (_intersect_tuple_filters(projected[pk], spec)
                                          if pk in projected else spec)
                 continue
-            t, sep, c = k.partition('.')
+            t, sep, c = key_partition(k, self.tables)
             if sep and drop(t, c):
                 keys.append(k)
         ctx = self.without_filters(keys)
@@ -8326,7 +8371,7 @@ class DAXContext:
         for k, v in self.filter_context.items():
             if k in keep:
                 continue
-            t, sep, _c = k.partition('.')
+            t, sep, _c = key_partition(k, self.tables)
             if not sep or t in expanded:
                 continue
             if t == self.date_table and not self._rel_dir.get((table, t)):
@@ -8405,14 +8450,14 @@ class DAXContext:
         parts: dict = {}
         for k, v in fc.items():
             if type(v) is _ExpansionValues and v.origin in origins:
-                t = k.partition('.')[0]
+                t = key_table(k, self.tables)
                 got = parts.get(t)
                 if got is None:
                     parts[t] = {v.origin}
                 else:
                     got.add(v.origin)
         for k, v in fc.items():
-            t = k.partition('.')[0]
+            t = key_table(k, self.tables)
             if t in origins:
                 if type(v) is not RowContextValues:
                     origins.discard(t)
@@ -8542,7 +8587,7 @@ class DAXContext:
                 # rows already (issue #115 -- skipping it keeps an iteration
                 # over a fact table as fast as before).
                 continue
-            parts = fk.split('.', 1)
+            parts = key_split(fk, self.tables)
             if len(parts) == 2:
                 src_table, src_col = parts
                 if src_origins and self._same_transition(values, src_table, src_origins):
@@ -8677,7 +8722,7 @@ class DAXContext:
             if (type(values) is _ExpansionValues and values.origin == table_name
                     and self._expansion_implied(values, fc)):
                 continue
-            src, dot, col = fk.partition('.')
+            src, dot, col = key_partition(fk, self.tables)
             if src_origins and self._same_transition(values, src, src_origins):
                 continue
             if dot and src != table_name:
@@ -9951,7 +9996,7 @@ class DAXContext:
                 if hit is not None:
                     sets.append(hit)
                 continue
-            parts = fk.split('.', 1)
+            parts = key_split(fk, self.tables)
             if len(parts) != 2 or parts[0] != table_name:
                 continue
             filt_idx = self._find_col_idx(cols, parts[1])
@@ -10129,7 +10174,7 @@ class DAXContext:
                         if name is not None:
                             where.add(name)
                 continue
-            t, dot, c = k.partition('.')
+            t, dot, c = key_partition(k, self.tables)
             if dot and t == table_name:
                 if type(v) is _SeRowsValues and v.se_table == table_name:
                     # a table filter's rows: what its condition reads
@@ -11001,7 +11046,7 @@ class DAXEngine:
             # the implementation means the filter-argument handling (boolean
             # predicates, NOT/KEEPFILTERS peeling, ALL/REMOVEFILTERS, DATEADD,
             # USERELATIONSHIP) cannot drift between the two.
-            'CALCULATETABLE': self._fn_calculate,
+            'CALCULATETABLE': self._fn_calculatetable,
             'REMOVEFILTERS': self._fn_removefilters,
             'ALL': self._fn_all,
             'ALLEXCEPT': self._fn_allexcept,
@@ -11014,6 +11059,7 @@ class DAXEngine:
             'HASONEFILTER': self._fn_hasonefilter,
             'ISFILTERED': self._fn_isfiltered,
             'ISINSCOPE': self._fn_isinscope,
+            'ISSUBTOTAL': self._fn_issubtotal,
             'ERROR': self._fn_error,
             'FIRSTNONBLANK': self._fn_firstnonblank,
             'LASTNONBLANK': self._fn_lastnonblank,
@@ -11024,7 +11070,8 @@ class DAXEngine:
             # --- Table ---
             'TOPN': self._fn_topn,
             'ADDCOLUMNS': self._fn_addcolumns,
-            'SUMMARIZE': lambda a, c: (self._fn_summarize_rollup(a, c) if 'ROLLUP' in a.upper() else self._fn_summarize(a, c)),
+            'SUMMARIZE': lambda a, c: (self._fn_summarize_rollup(a, c) if 'ROLLUP' in a.upper()
+                                       else self._with_rolled_up(frozenset(), lambda: self._fn_summarize(a, c))),
             'SUMMARIZECOLUMNS': self._fn_summarizecolumns,
             'SELECTCOLUMNS': self._fn_selectcolumns,
             'DISTINCT': self._fn_distinct,
@@ -12283,7 +12330,7 @@ class DAXEngine:
         shadow = getattr(value, 'shadow', None)
         if shadow is None:
             return None
-        table, _, col = key.partition('.')
+        table, _, col = key_partition(key, ctx.tables if ctx is not None else None)
         ck = ('token', id(shadow), table, col)
         hit = self._shadow_cache.get(ck)
         if hit is not None and hit[0] is shadow:
@@ -13621,7 +13668,7 @@ class DAXEngine:
             for table, col in clearing:
                 if f"{table}.{col}" in written:
                     drop |= {k for k in ctx.filter_context
-                             if k not in written and k.partition('.')[0] == table}
+                             if k not in written and key_table(k, ctx.tables) == table}
             if drop:
                 new_ctx.filter_context = {k: v for k, v in new_ctx.filter_context.items()
                                           if k not in drop}
@@ -14450,7 +14497,7 @@ class DAXEngine:
         query's selection, else None (no filter)."""
         shadow = getattr(value, 'shadow', None)
         if shadow is not None:
-            table, _, col = key.partition('.')
+            table, _, col = key_partition(key, ctx.tables if ctx is not None else None)
             return list(self._shadow_values(shadow, table, col, ctx))
         return self._selected_filters().get(key)
 
@@ -14517,7 +14564,7 @@ class DAXEngine:
         cl = {str(c).lower() for c in columns}
 
         def own(k: str) -> bool:
-            t, sep, c = k.partition('.')
+            t, sep, c = key_partition(k, ctx.tables)
             return bool(sep) and t.lower() == tl and c.lower() in cl
 
         keep: dict = {}
@@ -17105,7 +17152,7 @@ class DAXEngine:
         rkey, by_group = picked
         if self._range_row_transition(fc, tname):
             return _RANGE_NO
-        dname, sep, xcol = rkey.partition('.')
+        dname, sep, xcol = key_partition(rkey, ctx.tables)
         if not sep or dname == tname:
             return _RANGE_NO
         dtbl = ctx.tables.get(dname)
@@ -17280,13 +17327,13 @@ class DAXEngine:
         column (#347): a lone grouped call keeps 0.9.148's
         path and cost. Groupings on tname's own columns are base filters."""
         others = [k for k, spec in (_predicate_filters(fc) if preds is None else preds)
-                  if _is_inequality(spec) and ctx.model_table(k.partition('.')[0]) != tname]
+                  if _is_inequality(spec) and ctx.model_table(key_table(k, ctx.tables)) != tname]
         if others:
             return (others[0], False) if len(others) == 1 else None
         if not _PENDING.count or not _has_group_values(fc):
             return None
         grouped = [k for k, v in fc.items()
-                   if type(v) is GroupByValues and ctx.model_table(k.partition('.')[0]) != tname]
+                   if type(v) is GroupByValues and ctx.model_table(key_table(k, ctx.tables)) != tname]
         return (grouped[0], True) if len(grouped) == 1 else None
 
     @staticmethod
@@ -17404,7 +17451,7 @@ class DAXEngine:
         if hkey is not None and (held is None or held[1] < 3):
             # (the least rate, scans looked at): three per relationship
             d_filters = [(c, v) for k, v in ctx.filter_context.items()
-                         for t, sep, c in (k.partition('.'),) if sep and t == dname]
+                         for t, sep, c in (key_partition(k, ctx.tables),) if sep and t == dname]
             try:
                 hopped = len(ctx._rows_where(dtbl, d_filters)[0])
             except (ValueError, TypeError):
@@ -17575,8 +17622,8 @@ class DAXEngine:
         base's filters on D keep (_rows_where, as the scan filters them) and
         their fact rows -- no hop, which over 133k D rows cost 5 s per base."""
         fc = ctx.filter_context
-        dkeys = [k for k in fc for t, sep, _c in (k.partition('.'),) if sep and t == dname]
-        d_filters = [(k.partition('.')[2], fc[k]) for k in dkeys if k != rkey]
+        dkeys = [k for k in fc for t, sep, _c in (key_partition(k, ctx.tables),) if sep and t == dname]
+        d_filters = [(key_partition(k, ctx.tables)[2], fc[k]) for k in dkeys if k != rkey]
         other = ctx.without_filters(dkeys)._surviving_indices(tname, tbl)
         d_rows, applied = ctx._rows_where(dtbl, d_filters)
         drows = dtbl['rows']
@@ -18095,7 +18142,14 @@ class DAXEngine:
     def _fn_blank(self, args_str: str, ctx: DAXContext) -> Any:
         return None
 
-    def _fn_calculate(self, args_str: str, ctx: DAXContext, _dates: Optional[list] = None) -> Any:
+    def _fn_calculatetable(self, args_str: str, ctx: DAXContext) -> Any:
+        """CALCULATETABLE: CALCULATE's filters on a table expression, whose empty filter table is an empty table, not
+        BLANK. Power BI Desktop 2.157 (2026-12-07, #405): SUMMARIZECOLUMNS(Opp[Name], FILTER(VALUES(Opp[Rank]),
+        Opp[Rank] > 5), "t", SUM(Opp[Rank])) has its two columns and no row."""
+        return self._fn_calculate(args_str, ctx, as_table=True)
+
+    def _fn_calculate(self, args_str: str, ctx: DAXContext, _dates: Optional[list] = None,
+                      as_table: bool = False) -> Any:
         """CALCULATE(expression, filter1, filter2, ...)
 
         ``_dates``: an evaluated table of dates (DATESYTD, ENDOFMONTH, ...)
@@ -18286,7 +18340,7 @@ class DAXEngine:
                         exp = new_ctx.expanded_tables(new_ctx.model_table(table))
                         _as_before = new_ctx
                         new_ctx = self._allselected_ctx(
-                            new_ctx, lambda k: k.partition('.')[0] in exp)
+                            new_ctx, lambda k: key_table(k, ctx.tables) in exp)
                         keep_keys |= self._written_keys(_as_before, new_ctx)
                     else:
                         # ALL(Table) / REMOVEFILTERS(Table) clear every column
@@ -18498,8 +18552,8 @@ class DAXEngine:
                 # (19,260,876.5611 and friends) where Desktop shows nothing,
                 # because their FILTER matched no rows. Same principle the
                 # multi-hop propagation already documents -- an empty result is a
-                # real result and must be applied.
-                return None
+                # real result and must be applied. CALCULATETABLE's is an empty table (#405).
+                return [] if as_table else None
             if isinstance(result, list) and result:
                 first = result[0]
                 if isinstance(first, dict) and first.get('__parts__'):
@@ -18637,7 +18691,7 @@ class DAXEngine:
                         if not keep:
                             # a filter on combinations keeps its other tables' part
                             new_ctx = new_ctx.without_columns(
-                                lambda t, c: any(f"{t}.{c}".startswith(f"{tb}.") for tb in tbls))
+                                lambda t, c: t in tbls)
                             snaps = {t: new_ctx._filter_snapshot(t) for t in tbls}
                         # A TABLE filter filters the table's EXPANDED table: the
                         # columns of the one-side tables it reaches take the
@@ -18821,7 +18875,7 @@ class DAXEngine:
         key = f"{tbl_name}.{col_name}"
         value: Any = [r['__value__'] for r in result]
         keys_to_remove = ([k for k in new_ctx.filter_context
-                           if k.startswith(f"{tbl_name}.") and k not in applied_here]
+                           if key_table(k, ctx.tables) == tbl_name and k not in applied_here]
                           if (tbl_name, col_name) in self._clearing_date_columns(ctx)
                           else [])
         if key in applied_here:
@@ -19052,7 +19106,7 @@ class DAXEngine:
             key = f"{table}.{date_col}"
             if key not in triggers:
                 continue
-            drop |= {k for k in after if k.split('.', 1)[0] == table and k not in written}
+            drop |= {k for k in after if key_table(k, outer.tables) == table and k not in written}
         return new_ctx.without_filters(sorted(drop)) if drop else new_ctx
 
     def _raise_surviving_filter_error(self, ctx: DAXContext, rest: list, errs: list) -> None:
@@ -20426,7 +20480,7 @@ class DAXEngine:
                 return None
             date_table, date_col = rows[0]['__table__'], rows[0]['__column__']
             new_filters = {k: v for k, v in ctx.filter_context.items()
-                           if not k.startswith(f"{date_table}.")}
+                           if key_table(k, ctx.tables) != date_table}
             new_filters[f"{date_table}.{date_col}"] = [r['__value__'] for r in rows]
             _tc = DAXContext(ctx.tables, ctx.measures, ctx.date_table,
                              ctx.date_column, new_filters, ctx.relationships)
@@ -20446,7 +20500,7 @@ class DAXEngine:
         shifted = self._dateadd_dates(date_table, date_col, offset, interval, ctx)
         if shifted:
             new_filters = {k: v for k, v in ctx.filter_context.items()
-                           if not k.startswith(f"{date_table}.")}
+                           if key_table(k, ctx.tables) != date_table}
             new_filters[f"{date_table}.{date_col}"] = shifted
             _nc = DAXContext(ctx.tables, ctx.measures, ctx.date_table,
                               ctx.date_column, new_filters, ctx.relationships)
@@ -20502,7 +20556,7 @@ class DAXEngine:
                 new_filters = dict(ctx.filter_context)
                 # Replace ALL date table filters with the shifted dates
                 # Remove any existing date table filters (Year, Date, etc.)
-                keys_to_remove = [k for k in new_filters if k.startswith(f"{date_table}.")]
+                keys_to_remove = [k for k in new_filters if key_table(k, ctx.tables) == date_table]
                 for k in keys_to_remove:
                     del new_filters[k]
                 # Set the shifted date filter
@@ -23468,61 +23522,224 @@ class DAXEngine:
                     raise _DAXEvaluationError(
                         f"Function 'ADDCOLUMNS' cannot add column [{nm}] since it already exists.")
 
+    _ROLLUPGROUP_ALONE = "ROLLUPGROUP function can only be used in the ROLLUP function."
+
+    def _rollup_item_columns(self, text: str, ctx: DAXContext) -> Optional[list]:
+        """A roll-up item's columns: a column reference, or ROLLUPGROUP(col, ...) (one item, rolled up together)."""
+        st = text.strip()
+        if st.upper().startswith('ROLLUPGROUP') and st.endswith(')'):
+            cols = [self._rollup_column(x, ctx) for x in self._split_args(st[st.index('(') + 1:-1])]
+            return None if not cols or any(c is None for c in cols) else cols
+        c = self._rollup_column(st, ctx)
+        return None if c is None else [c]
+
+    def _rollup_column(self, text: str, ctx: DAXContext) -> Optional[tuple]:
+        ref = self._parse_column_ref(text.strip())
+        if ref is None:
+            return None
+        tname = ctx.model_table(ref[0]) or ref[0]
+        tbl = ctx.tables.get(tname)
+        if not isinstance(tbl, dict):
+            return None
+        idx = ctx._find_col_idx(tbl.get('columns') or [], ref[1])
+        return None if idx < 0 else (tname, tbl['columns'][idx])
+
+    def _rollup_by_levels(self, plain: list, items: list, flags: list, evaluate) -> Any:
+        """Roll-up rows by levels, as Power BI Desktop 2.157 answers them (2026-12-07, #405,
+        leftovers-405.json): the detail level groups by every column; each level above drops the last item still
+        grouped (an item a column, or a ROLLUPGROUP's columns together), its rows holding BLANK there, down to the
+        plain columns alone (the grand total). ``evaluate(columns, rolled)`` gives one level's rows, ``rolled`` the
+        (table, column) pairs rolled up there (ISSUBTOTAL reads them). ``flags`` names each item's
+        ROLLUPADDISSUBTOTAL column, TRUE on the rows that roll it up (None for SUMMARIZE's ROLLUP, which has none):
+        SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Name], "s1", Opp[Flag], "s2"), "t", SUM(Opp[Rank])) is Opp[Name],
+        Opp[Flag], [s1], [s2], [t]: a, TRUE, FALSE, FALSE, 4; a, BLANK, FALSE, TRUE, 4; ...; BLANK, BLANK, TRUE,
+        TRUE, 6."""
+        levels = []
+        for j in range(len(items), -1, -1):
+            cols = plain + [c for it in items[:j] for c in it]
+            rolled = frozenset((t.lower(), c.lower()) for it in items[j:] for t, c in it)
+            rows = evaluate(cols, rolled)
+            if not isinstance(rows, list):
+                return rows
+            levels.append((j, rows))
+        detail = levels[0][1]
+        if not detail:
+            if any(rows for _j, rows in levels[1:]):
+                self.unsupported_functions.add('a roll-up whose detail level has no row')
+                return None
+            return []
+        template = detail[0]
+        every = plain + [c for it in items for c in it]
+        flag_names = [f for f in flags if f is not None]
+
+        def value(r, t, c):
+            for part in (r, *(r.get('__parts__') or ())):
+                if isinstance(part, dict) and str(part.get('__table__', '')).lower() == t.lower():
+                    for k in part:
+                        if isinstance(k, str) and k.lower() == c.lower():
+                            return part[k]
+            return None
+
+        def put(d, t, c, v):
+            if str(d.get('__table__', '')).lower() == t.lower():
+                for k in list(d):
+                    if isinstance(k, str) and k.lower() == c.lower():
+                        d[k] = v
+
+        out = []
+        for j, rows in levels:
+            for r in rows:
+                if not isinstance(r, dict):
+                    self.unsupported_functions.add('a roll-up level that is not rows')
+                    return None
+                marked = template.get('__added__') or ()
+                added = [k for k in template if k in marked]      # the row's own order, never the set's
+                new = _ColumnsRow()
+                for k, v in template.items():
+                    if k in added or k == '__added__' or k in flag_names:
+                        continue
+                    new[k] = v
+                if template.get('__parts__'):
+                    new['__parts__'] = tuple(dict(p) for p in template['__parts__'])
+                at = {(t.lower(), c.lower()) for it in items[:j] for t, c in it} | {(t.lower(), c.lower()) for t, c in plain}
+                for t, c in every:
+                    v = value(r, t, c) if (t.lower(), c.lower()) in at else None
+                    put(new, t, c, v)
+                    for p in new.get('__parts__') or ():
+                        put(p, t, c, v)
+                if '__column__' in new:
+                    new['__value__'] = new.get(new['__column__'])
+                for i, f in enumerate(flags):
+                    if f is not None:
+                        new[f] = i >= j
+                for k in added:
+                    if k not in flag_names:
+                        new[k] = r.get(k)
+                new['__added__'] = frozenset(added) | frozenset(flag_names)
+                out.append(new)
+        return out
+
+    def _fn_issubtotal(self, args_str: str, ctx: DAXContext) -> Any:
+        """ISSUBTOTAL(column): TRUE on a roll-up row that rolls the column up (_rollup_by_levels); FALSE elsewhere.
+        Power BI Desktop 2.157 (2026-12-07): SUMMARIZE(Opp, ROLLUP(Opp[Name]), "t", SUM(Opp[Rank]), "st",
+        ISSUBTOTAL(Opp[Name])) is (BLANK, 6, TRUE), (a, 4, FALSE), (b, 2, FALSE)."""
+        args = self._split_args(args_str)
+        c = self._rollup_column(args[0], ctx) if len(args) == 1 else None
+        rolled = getattr(self, '_rolled_up', None)
+        if c is None or rolled is None:
+            # outside a SUMMARIZE (Desktop's answer there isn't measured)
+            self.unsupported_functions.add('ISSUBTOTAL')
+            return None
+        return (c[0].lower(), c[1].lower()) in rolled
+
+    def _with_rolled_up(self, rolled: frozenset, fn):
+        saved = getattr(self, '_rolled_up', None)
+        self._rolled_up = rolled
+        try:
+            return fn()
+        finally:
+            self._rolled_up = saved
+
     def _fn_summarize_rollup(self, args_str: str, ctx: DAXContext):
-        """SUMMARIZE with ROLLUP(...)/ROLLUPGROUP(...) group columns: group as
-        usual, then append one subtotal row per rollup level; ISSUBTOTAL
-        extension columns answer True on those rows."""
+        """SUMMARIZE(table, columns..., ROLLUP(item, ...), name, expression, ...): its levels (_rollup_by_levels), an
+        item a column or ROLLUPGROUP(columns). ROLLUPGROUP outside ROLLUP raises the message Desktop gives in
+        SUMMARIZECOLUMNS (measured there, not in SUMMARIZE)."""
         parts = self._split_args(args_str)
-        rollup_cols = []
-        flat = []
-        for a in parts:
+        if not parts:
+            return None
+        plain, items, rest, seen_rollup = [], [], [], False
+        for a in parts[1:]:
             st = a.strip()
             up = st.upper()
-            if up.startswith("ROLLUP") and not up.startswith("ROLLUPGROUP"):
-                inner = self._split_args(st[st.index("(") + 1:-1])
-                for x in inner:
-                    xs = x.strip()
-                    if xs.upper().startswith("ROLLUPGROUP"):
-                        for y in self._split_args(xs[xs.index("(") + 1:-1]):
-                            flat.append(y)
-                            rollup_cols.append(y.strip())
-                    else:
-                        flat.append(xs)
-                        rollup_cols.append(xs)
-            else:
-                flat.append(st)
-        issub_pairs = []          # (name, colref_text)
-        pruned = []
-        j = 0
-        while j < len(flat):
-            nxt = flat[j + 1].strip().upper() if j + 1 < len(flat) else ""
-            if flat[j].strip().startswith('"') and nxt.startswith("ISSUBTOTAL"):
-                inner = flat[j + 1].strip()
-                colref = inner[inner.index("(") + 1:-1].strip()
-                nm = self._eval_expr(flat[j].strip(), ctx)
-                issub_pairs.append((str(nm), colref))
-                j += 2
+            if up.startswith('ROLLUPGROUP') and st.endswith(')'):
+                raise _DAXEvaluationError(self._ROLLUPGROUP_ALONE)
+            if up.startswith('ROLLUP') and st.endswith(')') and up[6:].lstrip().startswith('('):
+                if seen_rollup or rest:
+                    self.unsupported_functions.add('SUMMARIZE with ROLLUP in this place')
+                    return None
+                seen_rollup = True
+                for x in self._split_args(st[st.index('(') + 1:-1]):
+                    cols = self._rollup_item_columns(x, ctx)
+                    if cols is None:
+                        self.unsupported_functions.add('ROLLUP of this item')
+                        return None
+                    items.append(cols)
                 continue
-            pruned.append(flat[j])
-            j += 1
-        base = self._fn_summarize(", ".join(pruned), ctx)
-        if not isinstance(base, list):
-            return base
-        for r in base:
-            for nm, _cref in issub_pairs:
-                if isinstance(r, dict):
-                    r[nm] = False
-        if rollup_cols and base:
-            tname = base[0].get("__table__") if isinstance(base[0], dict) else None
-            sub = _ColumnsRow({"__table__": tname, "__row__": True})
-            for rc in rollup_cols:
-                m = _TCOL_RE.match(rc)
-                if m:
-                    sub[m.group(3)] = None
-            for nm, _cref in issub_pairs:
-                sub[nm] = True
-            base = base + [sub]
-        return base
+            if not rest and not seen_rollup and not _FULL_STRING_LITERAL.match(st):
+                c = self._rollup_column(st, ctx)
+                if c is not None:
+                    plain.append(c)
+                    continue
+            rest.append(st)
+        if not seen_rollup:
+            return self._with_rolled_up(frozenset(), lambda: self._fn_summarize(args_str, ctx))
+
+        def evaluate(cols, rolled):
+            if not cols:
+                return self._with_rolled_up(rolled, lambda: self._summarize_grand_row(parts[0], rest, ctx))
+            text = ", ".join([parts[0].strip(), *(f"'{t}'[{c}]" for t, c in cols), *rest])
+            return self._with_rolled_up(rolled, lambda: self._fn_summarize(text, ctx))
+        return self._rollup_by_levels(plain, items, [None] * len(items), evaluate)
+
+    def _summarize_grand_row(self, table: str, rest: list, ctx: DAXContext) -> Any:
+        """A roll-up's grand-total row of SUMMARIZE over a model table: its name, expression pairs evaluated in the
+        table's filter context, one row (Power BI Desktop 2.157: (BLANK, 6, TRUE) above). Over a table expression
+        the expressions would see its rows only: not supported here."""
+        ref = table.strip()
+        name = ref[1:-1].replace("''", "'") if ref.startswith("'") and ref.endswith("'") else ref
+        tname = ctx.model_table(name)        # the name itself when no table has it
+        if tname not in ctx.tables or len(rest) % 2 or not all(_FULL_STRING_LITERAL.match(n.strip()) for n in rest[::2]):
+            self.unsupported_functions.add('a ROLLUP grand total over a table expression')
+            return None
+        row = {n.strip()[1:-1].replace('""', '"'): _scalarize(self._eval_expr(e, ctx)) for n, e in zip(rest[::2], rest[1::2])}
+        row['__added__'] = frozenset(row)
+        return [row]
+
+    def _sumcols_rollup(self, args: list, ctx: DAXContext) -> Any:
+        """SUMMARIZECOLUMNS with ROLLUPADDISSUBTOTAL(item, "name", ...) among its group columns, an item a column or
+        ROLLUPGROUP(columns): its levels (_rollup_by_levels) with each item's flag column; ROLLUPGROUP outside it is
+        Desktop's error ("ROLLUPGROUP function can only be used in the ROLLUP function.", measured)."""
+        plain, items, flags, rest = [], [], [], []
+        for a in args:
+            st = a.strip()
+            up = st.upper()
+            if rest:
+                rest.append(st)
+            elif up.startswith('ROLLUPGROUP') and st.endswith(')'):
+                raise _DAXEvaluationError(self._ROLLUPGROUP_ALONE)
+            elif up.startswith('ROLLUPADDISSUBTOTAL') and st.endswith(')'):
+                inner = self._split_args(st[st.index('(') + 1:-1])
+                if len(inner) % 2:
+                    self.unsupported_functions.add('ROLLUPADDISSUBTOTAL with a filter argument')
+                    return None
+                for x, nm in zip(inner[::2], inner[1::2]):
+                    cols = self._rollup_item_columns(x, ctx)
+                    if cols is None or not _FULL_STRING_LITERAL.match(nm.strip()):
+                        self.unsupported_functions.add('ROLLUPADDISSUBTOTAL of this item')
+                        return None
+                    items.append(cols)
+                    flags.append(nm.strip()[1:-1].replace('""', '"'))
+            else:
+                c = self._rollup_column(st, ctx)
+                if c is not None and items:
+                    # a group column after ROLLUPADDISSUBTOTAL: its place among the levels isn't measured
+                    self.unsupported_functions.add('a group column after ROLLUPADDISSUBTOTAL')
+                    return None
+                if c is not None:
+                    plain.append(c)
+                else:
+                    rest.append(st)
+
+        def evaluate(cols, rolled):
+            if not cols and not any(_FULL_STRING_LITERAL.match(a) for a in rest):
+                # no expression: the grand total is one row (Desktop: COUNTROWS(SUMMARIZECOLUMNS(
+                # ROLLUPADDISSUBTOTAL(K[grp], "T"))) is 4 over 3 groups; tests/test_dax_conformance.py)
+                return [{'__added__': frozenset()}]
+            if not cols:
+                return self._with_rolled_up(rolled, lambda: self._summarizecolumns_no_group(list(rest), ctx))
+            text = ", ".join([*(f"'{t}'[{c}]" for t, c in cols), *rest])
+            return self._with_rolled_up(rolled, lambda: self._fn_summarizecolumns_rows(text, ctx))
+        return self._rollup_by_levels(plain, items, flags, evaluate)
 
     def _fn_summarize(self, args_str: str, ctx: DAXContext, rows_filter: bool = True) -> Any:
         """SUMMARIZE (_fn_summarize_rows), which marks its own extension
@@ -24052,6 +24269,17 @@ class DAXEngine:
             out.add((str(ref[0]).lower(), str(ref[1]).lower()))
         return out
 
+    def _filter_table_columns(self, expr: str, ctx: DAXContext) -> Optional[list]:
+        """The model columns a filter table's expression declares, [(table, column)], read from its plan (the DAX
+        query route's schema), so an empty one still names them; None where a column isn't a model column or the
+        shape isn't read."""
+        from pbix_mcp.dax import engine as de
+        from pbix_mcp.dax import query
+        schema = query._schema(self, de, ctx, expr, {})
+        if not schema or any(t is None for t, _c, _code in schema):
+            return None
+        return [(t, c) for t, c, _code in schema]
+
     @staticmethod
     def _nonvisual_grouped_check(columns: list, grouped: set) -> None:
         """NONVISUAL's filter may name only columns SUMMARIZECOLUMNS groups
@@ -24126,23 +24354,23 @@ class DAXEngine:
                     ctx = ctx.with_filters(
                         {k: list(dict.fromkeys(v))
                          for k, v in filters.items()})
+                elif isinstance(fres, list) and not fres:
+                    # an empty filter table: its columns are its expression's, not its rows' (#405). Power BI
+                    # Desktop 2.157 (2026-12-07): on a column not grouped by it is the group-by error; on a
+                    # grouped one it empties the result
+                    cols = self._filter_table_columns(inner_f, ctx)
+                    if cols is None:
+                        self.unsupported_functions.add('NONVISUAL over an empty filter of unknown columns')
+                        return None
+                    self._nonvisual_grouped_check(cols, grouped)
+                    ctx = ctx.with_filters({f"{t}.{c}": [] for t, c in cols})
                 continue
             kept.append(a)
         args = kept
         # ROLLUPADDISSUBTOTAL(col, "name"): group by col, then append one
         # subtotal row (Desktop golden: 3 groups + 1 subtotal = 4).
-        rollup_subtotal = False
-        expanded = []
-        for a in args:
-            st = a.strip()
-            if st.upper().startswith('ROLLUPADDISSUBTOTAL'):
-                _ra_args = self._split_args(st[st.index('(') + 1:-1])
-                if _ra_args:
-                    expanded.append(_ra_args[0])
-                rollup_subtotal = True
-            else:
-                expanded.append(a)
-        args = expanded
+        if any(a.strip().upper().startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) for a in args):
+            return self._sumcols_rollup(args, ctx)
         # Find group-by columns (column refs) vs name/expression pairs (string, expression)
         group_refs = []
         for arg in args:
@@ -24173,11 +24401,6 @@ class DAXEngine:
             unfiltered = [a.strip() for a in args[:len(group_refs)] + args[len(group_refs) + n_filters:]]
             result = self._eval_expr("CALCULATETABLE(SUMMARIZECOLUMNS(" + ", ".join(unfiltered) + "), "
                                      + ", ".join(filters) + ")", ctx)
-            if rollup_subtotal and isinstance(result, list):
-                sub = _ColumnsRow({'__table__': group_refs[0][0], '__row__': True})
-                for _t, _c in group_refs:
-                    sub[_c] = None
-                result = result + [sub]
             return result
         # Use first table as base. Forward the trailing "Name", <expression>
         # extension columns too — they were dropped, so the aggregated value
@@ -24206,11 +24429,6 @@ class DAXEngine:
                 # kept: COUNTROWS of the first was 2, of the second 2.
                 result = [r for r in result
                           if not isinstance(r, dict) or any(r.get(n) is not None for n in names)]
-        if rollup_subtotal and isinstance(result, list):
-            sub = _ColumnsRow({'__table__': group_refs[0][0], '__row__': True})
-            for _t, _c in group_refs:
-                sub[_c] = None
-            result = result + [sub]
         return result
 
     def _summarizecolumns_no_group(self, args: list, ctx: DAXContext) -> Any:
@@ -25133,6 +25351,8 @@ class DAXEngine:
             while i + 1 < len(args):
                 col_name_str = names[i // 2]
                 col_val = self._eval_expr(args[i + 1].strip(), ctx)
+                if isinstance(col_val, list) and not col_val:
+                    col_val = None      # a table with no row is BLANK (_scalarize; #405's empty CALCULATETABLE)
                 row[col_name_str] = col_val
                 if first_name is None:
                     first_name = col_name_str
@@ -25655,7 +25875,7 @@ class DAXEngine:
         if tbl:
             # Build a context that only retains filters on the keep columns
             new_filters = {k: v for k, v in ctx.filter_context.items()
-                          if k in keep_cols or not k.startswith(f"{table_name}.")}
+                          if k in keep_cols or key_table(k, ctx.tables) != table_name}
             new_ctx = DAXContext(ctx.tables, ctx.measures, ctx.date_table,
                                 ctx.date_column, new_filters, ctx.relationships)
             new_ctx._filter_idx_cache = ctx._filter_idx_cache
@@ -25724,7 +25944,7 @@ class DAXEngine:
             # The iterations' filters on the table's expanded table come back
             # as their rows or the selection; explicit filters stay (#118).
             exp = ctx.expanded_tables(table_name)
-            sel = self._allselected_ctx(ctx, lambda k: k.partition('.')[0] in exp)
+            sel = self._allselected_ctx(ctx, lambda k: key_table(k, ctx.tables) in exp)
             cols = tbl['columns']
             out = []
             for row in sel.get_filtered_rows(table_name):
@@ -33423,7 +33643,7 @@ def evaluate_per_dimension(measure_names: list, tables: dict, measures: dict,
     # per-value path (issue #121).
     _cg_tables = {g.key for g in _calc_registry(measures)[0]}
     if _cg_tables and (dim_table.lower() in _cg_tables or any(
-            k.split('.', 1)[0].lower() in _cg_tables for k in (base_fc or {}))):
+            key_table(k, tables).lower() in _cg_tables for k in (base_fc or {}))):
         return {}
 
     # Which requested measures are eligible? name -> (func, table, col)
@@ -33515,7 +33735,7 @@ def evaluate_per_dimension(measure_names: list, tables: dict, measures: dict,
                     path_tables.add(_hop[0])
                     path_tables.add(_hop[1])
             path_tables.discard(ftbl_name)
-            if any(k.split(".", 1)[0] in path_tables for k in base_fc_no_dim):
+            if any(key_table(k, tables) in path_tables for k in base_fc_no_dim):
                 continue
             # cross-table: reuse the engine's propagation to map each fact join
             # key to a single dimension value (fall back on ambiguity).

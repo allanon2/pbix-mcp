@@ -14203,6 +14203,7 @@ def _resolve_topn_filters(ctx: dict, filters: dict) -> dict:
     set-membership. ``"asc"`` ranks smallest-first (bottom-N); blanks sort
     last either way; ties keep model order (stable sort). This is exactly
     the materialization OpenBI performed client-side, moved server-side."""
+    from pbix_mcp.dax.engine import key_partition   # a dotted table or column name (#405)
     if not any(isinstance(v, dict) and "top_n" in v for v in filters.values()):
         return filters
     from pbix_mcp.dax import engine as dax_engine
@@ -14218,7 +14219,7 @@ def _resolve_topn_filters(ctx: dict, filters: dict) -> dict:
             raise ValueError(
                 f"top_n spec for '{key}' needs n >= 1 and a 'by' measure "
                 "or Table.Column")
-        t, _, c = key.partition(".")
+        t, _, c = key_partition(key, ctx.get("tables"))
         tbl = (ctx.get("tables") or {}).get(t)
         if not tbl:
             raise ValueError(f"top_n filter key '{key}': table '{t}' not found")
@@ -14236,7 +14237,7 @@ def _resolve_topn_filters(ctx: dict, filters: dict) -> dict:
             if match is not None:
                 by_name = match
             elif "." in by:
-                bt, _, bc = by.partition(".")
+                bt, _, bc = key_partition(by, ctx.get("tables"))
                 by_name = "__topn_by__"
                 measures[by_name] = f"SUM('{bt}'[{bc}])"
             else:

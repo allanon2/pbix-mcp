@@ -131,9 +131,10 @@ def test_nonvisual_on_a_grouped_column_still_filters_and_a_filter_table_is_check
     # counted: a rolled-up table as the query's result is another gap, "rows of different columns")
     ('EVALUATE ROW("v", COUNTROWS(SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Rank], "s"), '
      'NONVISUAL(TREATAS({1}, Opp[Rank])), "t", SUM(Opp[Rank]))))', [[2]]),
-    # a table name with a dot in it is not refused (the filter itself doesn't apply there: another gap, as on .23)
+    # a table name with a dot in it is not refused, and its filter applies (pivot-studio #405; Desktop's answer on its
+    # own model is in tests/test_dax_dotted_names.py)
     ("EVALUATE SUMMARIZECOLUMNS('dbo.T'[K], NONVISUAL(FILTER(VALUES('dbo.T'[K]), 'dbo.T'[K] = \"a\")), "
-     "\"n\", COUNTROWS('dbo.T'))", [["a", 2], ["b", 2]]),
+     "\"n\", COUNTROWS('dbo.T'))", [["a", 1]]),
 ])
 def test_review_cases_valid_dax_still_answers(text, want):
     assert _value(text) == want
