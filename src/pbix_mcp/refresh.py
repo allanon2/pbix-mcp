@@ -36,7 +36,7 @@ import os
 import sqlite3
 import tempfile
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence, Union
 
 from pbix_mcp.m import (
     EngineFailure,
@@ -51,6 +51,7 @@ from pbix_mcp.m import (
     evaluate,
     referenced_document,
 )
+from pbix_mcp.m.values import Record
 from pbix_mcp.m.load import load_rows
 
 # AMO Column data type -> pbix_mcp.m.load's names, and the calc-column materializer's.
@@ -72,7 +73,9 @@ class RefreshResult:
     calculated_columns: list[str] = field(default_factory=list)    # tables whose calculated columns were recomputed
     calculated_tables: list[str] = field(default_factory=list)     # recomputed, in order
     unmapped: dict[str, str] = field(default_factory=dict)         # table -> a file or URL the mapping doesn't cover
-    unsupported: dict[str, SourceUnsupported] = field(default_factory=dict)  # table -> a source it can't read here
+    # table -> a source it can't read here (SourceUnsupported: .path, .message), or what the evaluator hasn't
+    # ported (Refusal: .reason, .message, no path; #399); both keep the table's data
+    unsupported: dict[str, Union[SourceUnsupported, Refusal]] = field(default_factory=dict)
     not_run: dict[str, ScriptNotRun] = field(default_factory=dict)  # table -> a Python step the runner didn't run
 
 
@@ -202,6 +205,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             rows = value.rows
             return StepPreview("table", columns=list(zip(value.columns, value.types)), rows=rows[:limit],
                                more=len(rows) > limit)
+        _read_shown(value)                        # a lazy list's or record's refusal answers here, not later (#399)
     except UnmappedSource as e:
         return StepPreview("unmapped", path=e.path)
     except SourceUnsupported as e:
@@ -217,6 +221,18 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
     except MSyntaxError as e:
         return StepPreview("error", reason="Expression.SyntaxError", message=e.message)
     return StepPreview("value", value=value)
+
+
+def _read_shown(value: Any) -> None:
+    """What the editor shows of a value read now: a list's first 200 items, a record's fields. Its source, Python and
+    refusal signals raise (preview_step answers them); an item's or field's M error stays its own."""
+    reads = ([lambda n=n: value[n] for n in value.fields] if isinstance(value, Record)
+             else [lambda i=i: value[i] for i in range(min(200, len(value)))] if isinstance(value, list) else [])
+    for read in reads:
+        try:
+            read()
+        except MError:
+            pass
 
 
 def datamodel_fingerprint(info: dict) -> str:

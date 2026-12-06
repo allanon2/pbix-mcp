@@ -21,4 +21,4 @@ print(f"{n} cases, {refused} refused, {sum(map(len, bad.values()))} mismatches i
 for (zid, kind), xs in sorted(bad.items(), key=lambda kv: -len(kv[1]))[:25]:
     t, w, g = xs[0]
     print(f"  {zid} {kind}: {len(xs)}  e.g. {Z._date(t)} t={t} NUC {w} ours {g}")
-print("VERDICT", "PASS" if not bad else "FAIL")
+print("VERDICT", "PASS" if n and not bad else "FAIL")

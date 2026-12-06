@@ -33,6 +33,7 @@ from functools import partial
 from typing import Any, Callable, Optional
 
 from .values import unascribed                   # TY32: an ascribed number is a number
+from .dates import cast_error  # noqa: E402
 from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (ANY, CellError, Function, LazyBinary, LazyTable, MError, MType, Record, Table, binary_bytes,
                      force, kind_of)
@@ -89,6 +90,8 @@ def _csv_document(source: Any, columns: Any = None, delimiter: Any = None, extra
                   encoding: Any = None) -> Table:
     quote: Any = QUOTE_CSV
     style: Any = CSV_QUOTE_AFTER_DELIMITER
+    if encoding is not None and not (type(unascribed(encoding)) in (int, float)):   # encoding as nullable
+        raise cast_error(encoding, "Number")      # TextEncoding.Type: the invocation's check, first (#399)
     if isinstance(columns, Record):
         if delimiter is not None or extra is not None or encoding is not None:
             raise _error("Csv.Document: an options record applies only when delimiter, extraValues and encoding are "
@@ -235,6 +238,8 @@ def _excel_workbook(workbook: Any, use_headers: Any = None, delay_types: Any = N
     Desktop refresh reads it; an error value (#DIV/0!) is a failed cell. With useHeaders the first row becomes the
     column names, its values unconverted. A Data table is read when first used, and kept by the workbook's
     content (M values never change)."""
+    if not isinstance(workbook, (bytes, LazyBinary)):  # workbook as binary: the invocation's check, first (#399)
+        raise cast_error(workbook, "Binary")
     infer = False
     if isinstance(use_headers, Record):
         options = use_headers
@@ -484,8 +489,8 @@ def _grid(workbook: bytes, part: str, bounds: Optional[tuple[int, int, int, int]
         dim = root.find("m:dimension", _NS)
         if infer or dim is None or not dim.get("ref"):
             if not infer:
-                raise _error("Excel.Workbook: the sheet stores no dimension; reading it is InferSheetDimensions' "
-                             "job.")
+                raise refused(_error("Excel.Workbook: a sheet that stores no dimension, read without "
+                                     "InferSheetDimensions, isn't supported yet."))
             if not cells:
                 return []
             cols = [k[0] for k in cells]
@@ -539,7 +544,8 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
         import pyarrow as pa
         import pyarrow.parquet as pq
     except ImportError:
-        raise _error("Parquet.Document needs pbix-mcp's sources extra (pyarrow).") from None
+        raise refused(_error("Parquet.Document needs pbix-mcp's sources extra (pyarrow): not supported in "
+                             "this install.")) from None
     try:
         table = pq.read_table(pa.BufferReader(source), use_threads=False)
     except Exception as e:  # noqa: BLE001 - any reader failure is the file's

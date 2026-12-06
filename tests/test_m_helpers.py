@@ -300,9 +300,8 @@ def test_from_errors():
     sydney = ZoneInfo("Australia/Sydney")
     assert ev("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=sydney) == dtz(1950, 1, 1, 0, 0, 0, h=11)
     assert ev("DateTimeZone.From(#datetime(1950,7,1,0,0,0))", time_zone=sydney) == dtz(1950, 7, 1, 0, 0, 0, h=10)
-    import zoneinfo
-    with open(zoneinfo.TZPATH[0] + "/Australia/Sydney", "rb") as f:
-        unnamed = ZoneInfo.from_file(f)
+    from tests.test_m_zones import unnamed_zone
+    unnamed = unnamed_zone("Australia/Sydney")
     assert "Windows' own zone rules" in refusal("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=unnamed).message
     assert ev("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=10))) == \
         dtz(1950, 1, 1, 0, 0, 0, h=10)

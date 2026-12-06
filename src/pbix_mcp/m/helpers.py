@@ -388,8 +388,8 @@ def _local_zone() -> dt.tzinfo:
         with open("/etc/localtime", "rb") as f:
             return ZoneInfo.from_file(f)
     except Exception:
-        raise MError("Expression.Error", "The machine's time zone can't be read (no /etc/localtime): give the "
-                                         "evaluation a time zone.") from None
+        raise Refusal("Expression.Error", "The machine's time zone can't be read (no /etc/localtime): give the "
+                                          "evaluation a time zone; not supported yet.") from None
 
 
 def engine_zone(evaluator: Any) -> dt.tzinfo:

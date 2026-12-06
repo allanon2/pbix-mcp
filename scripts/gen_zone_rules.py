@@ -27,10 +27,11 @@ def main(folder: str) -> None:
             n = [int(x) for x in f[2:]]
             zones[f[1]][1].append((n[0], n[1], n[2], n[3], tuple(n[4:10]), tuple(n[10:16])))
     mapping: dict[str, str] = {}
+    seen: dict[str, str] = {}
     for m in re.finditer(r'<MapTZ TZID="([^"]+)" WinID="([^"]+)"', (d / "timezoneMapping.xml").read_text(encoding="utf-8-sig")):
         tzid, win = m.group(1), m.group(2)
-        if tzid in mapping and mapping[tzid] != win:
-            raise SystemExit(f"{tzid} maps to {mapping[tzid]} and {win}")
+        if seen.setdefault(tzid, win) != win:
+            raise SystemExit(f"{tzid} maps to {seen[tzid]} and {win}")
         if win in zones:
             mapping[tzid] = win
     out = [

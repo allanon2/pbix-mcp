@@ -126,3 +126,46 @@ def test_every_refusal_is_raised_as_one():
     assert len(sites) >= 70                                                 # the sweep sees them (#399: 73)
     wrong = [f"{where} {name}" for where, name in sites if name not in {"Refusal", "refused"} | _INTERNAL]
     assert not wrong, "a refusal raised as an M error (use Refusal or refused(...)):\n" + "\n".join(wrong)
+
+
+# --- the outside review of pin .21 ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("expr, want", [
+    # an argument's declared type is checked by the invocation, before the body's refusal (Desktop's signatures)
+    ('try Excel.Workbook("x") otherwise 0', 0),                                   # workbook as binary
+    ('try Csv.Document(Text.ToBinary("a,b"), null, ",", null, "utf-8") otherwise 0', 0),   # encoding as number
+    # a rename of a missing column fails either way, so the order question doesn't arise
+    ('try Table.RenameColumns(#table({"a"}, {{1}}), {{"missing", "x"}, {"missing", "y"}}) otherwise 0', 0),
+    # PromoteHeaders reads its Culture as GetCulture does: an unknown name is C5's error, a number a cast error
+    ('try Table.PromoteHeaders(#table({"a"}, {{"x"}}), [Culture = "xx-INVALID"]) otherwise 0', 0),
+    ('try Table.PromoteHeaders(#table({"a"}, {{1}}), [PromoteAllScalars = true, Culture = 123]) otherwise 0', 0),
+])
+def test_an_argument_error_comes_before_the_refusal(expr, want):
+    assert evaluate(expr) == want
+
+
+def test_a_null_culture_is_the_default():
+    assert evaluate('Table.ColumnNames(Table.PromoteHeaders(#table({"a"}, {{"x"}}), [Culture = null]))') == ["x"]
+
+
+def test_still_refused():
+    for expr in ('try Table.RenameColumns(#table({"a"}, {{1}}), {{"a", "x"}, {"a", "y"}}) otherwise 0',
+                 'try Csv.Document(Text.ToBinary("a,b"), null, ",", null, -1) otherwise 0'):
+        with pytest.raises(Refusal):
+            evaluate(expr)
+
+
+def test_a_refusing_constant_step_is_shown_as_its_formula():
+    from pbix_mcp.m.check import query_steps
+    step = query_steps(f'let\n    x = {REFUSED}\nin\n    x').steps[0]
+    assert step.formula == f"= {REFUSED}"
+
+
+def test_a_preview_reads_a_lazy_lists_refusal(model):  # noqa: F811
+    p = preview_step(model, "List.Sort({1..40}, (x, y) => -1)", None)
+    assert p.kind == "refused" and "inconsistent" in p.message
+
+
+def test_a_record_fields_refusal_too(model):  # noqa: F811
+    p = preview_step(model, f"[a = 1, b = {REFUSED}]", None)
+    assert p.kind == "refused" and MESSAGE in p.message

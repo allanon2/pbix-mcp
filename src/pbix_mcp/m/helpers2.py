@@ -223,9 +223,11 @@ class UnionList(SelectedList):
                     counts.set(key, counts.count(key) + 1)
                 if bag is None:
                     bag = counts
-                else:                                    # Union: bag1.Keys.Concat(bag2.Keys), each the larger count
+                else:                                    # Union: a new bag over bag1.Keys.Concat(bag2.Keys), each
+                    merged = _Bag(self._equality)        # the larger count (a key equal to nothing, #nan, once each)
                     for key, _ in [*bag.entries, *counts.entries]:
-                        bag.set(key, max(bag.count(key), counts.count(key)))
+                        merged.set(key, max(bag.count(key), counts.count(key)))
+                    bag = merged
         except MError as e:
             yield CellError(e)
             return

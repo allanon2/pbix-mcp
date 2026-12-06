@@ -106,6 +106,9 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     named = [n for pair in checked for n in pair]
     repeated = next((n for n in named if named.count(n) > 1 and not (checked.count([n, n]) == 1
                                                                      and named.count(n) == 2)), None)
+    if repeated is not None and (mode != MISSING_IGNORE and mode != MISSING_USE_NULL) and any(
+            old not in columns for old, _ in checked):
+        raise _not_found(next(old for old, _ in checked if old not in columns))   # either order fails so (#399)
     if repeated is not None:
         raise refused(_error(f"Table.RenameColumns: '{repeated}' is in more than one rename; whether they apply in order or "
                      "at once isn't known yet."))
@@ -270,14 +273,21 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
 
     The culture is the Culture option's, else the query's default with PromoteAllScalars, else the invariant
     culture, whose numbers are written as en-US's are (without PromoteAllScalars only numbers are written)."""
-    from .library import CULTURES, to_text
+    from .dates import cast_error
+    from .library import CULTURES, resolve_culture, to_text
     t = _need_table(table, "Table.PromoteHeaders")
     all_scalars, culture = False, "en-US"
     if options is not None:
         if not isinstance(options, Record) or any(k not in ("PromoteAllScalars", "Culture") for k in options.fields):
             raise _error("Table.PromoteHeaders: only the PromoteAllScalars and Culture options are known.")
         all_scalars = bool(options["PromoteAllScalars"]) if "PromoteAllScalars" in options else False
-        culture = options["Culture"] if "Culture" in options else default_culture if all_scalars else culture
+        if "Culture" in options:                # GetCulture: null the default, an unknown name C5's error (#399)
+            given = options["Culture"]
+            if given is not None and not isinstance(given, str):
+                raise cast_error(given, "Text")
+            culture = resolve_culture(given, default_culture)
+        elif all_scalars:
+            culture = default_culture
         if culture not in CULTURES:
             raise refused(_error(f"Table.PromoteHeaders: the culture {culture!r} isn't supported yet."))
     if not t.rows:

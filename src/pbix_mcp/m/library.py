@@ -372,7 +372,11 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None,
         return v.date()                                   # W5: truncated
     if kind == "datetimezone":
         try:                                              # W6: the offset isn't kept
-            return (v.astimezone(zone) if zone is not None else v.astimezone()).date()
+            from .helpers import _local_zone, _windows_rules
+            from .zones import windows_zone
+            z = windows_zone(zone if zone is not None else _local_zone())   # Windows' rules, as ToLocal (#380)
+            _windows_rules(v.astimezone(dt.timezone.utc), z)
+            return v.astimezone(z).date()
         except OverflowError:                             # ConvertTimeFromUtc clamps to DateTime's range (measured,
             return dt.date.max if v.year > 1 else dt.date.min   # .NET Framework 4.8, review 2026-12-01)
     if kind == "number":

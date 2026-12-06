@@ -232,11 +232,11 @@ class WindowsZone(dt.tzinfo):
         wall = self.offset_of_wall(t)
         if not d.fold:
             return wall
-        rule = self._rule_for(t)
-        if rule is not None:
-            for off in (wall + rule.delta, wall - rule.delta):
-                if off != wall and 0 <= t - off <= _MAX_TICKS and self.offset_of_utc(t - off) == off:
-                    return off
+        near = {r for r in self._rules if r.start - TICKS_PER_DAY <= t - t % TICKS_PER_DAY <= r.end + TICKS_PER_DAY}
+        offs = sorted({self._base + r.base_delta + d for r in near for d in (0, r.delta)} - {wall})
+        for off in offs:                         # a daylight delta, or a base change at a rule's edge
+            if 0 <= t - off <= _MAX_TICKS and self.offset_of_utc(t - off) == off:
+                return off
         return wall
 
     def utcoffset(self, d: Optional[dt.datetime]) -> Optional[dt.timedelta]:
@@ -275,8 +275,9 @@ _CACHE: dict[str, WindowsZone] = {}
 
 
 def windows_zone(zone: dt.tzinfo) -> dt.tzinfo:
-    """The engine zone as Desktop reads it: a tz database zone whose Windows zone is held becomes that Windows zone
-    (Windows' timezoneMapping.xml); any other zone (a fixed offset, a zone read from a file) is kept as it is."""
+    """The engine zone as Desktop reads it: a zone named by a tz database key whose Windows zone is held becomes that
+    Windows zone (Windows' timezoneMapping.xml), a zone read from a file under such a key too; any other zone (a fixed
+    offset, a zone with no key or one Windows doesn't map) is kept as it is."""
     key = getattr(zone, "key", None)
     win = IANA_TO_WINDOWS.get(key) if isinstance(key, str) else None
     if win is None:

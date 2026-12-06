@@ -48,6 +48,12 @@ def test_the_engine_zone_is_windows_own():
         == "1/1/1950 11:00:00 AM +11:00"
 
 
+def test_date_from_reads_a_datetimezone_in_windows_zone():
+    # the review of pin .21: Date.From took the tz database's +10:00 for 1950; Windows' rules give +11:00, as ToLocal
+    sydney = ZoneInfo("Australia/Sydney")
+    assert evaluate("Date.From(#datetimezone(1950,1,1,13,30,0,0,0))", time_zone=sydney) == dt.date(1950, 1, 2)
+
+
 def test_the_repeated_hour_keeps_the_true_offset():
     # HL81: ToLocal keeps the instant's own offset in the repeated hour; From of the wall time takes the standard one
     sydney = ZoneInfo("Australia/Sydney")
@@ -66,10 +72,24 @@ def test_a_fixed_zone_is_kept(zone):
     assert Z.windows_zone(zone) is zone
 
 
-def test_a_zone_windows_cant_name_is_kept():
+def unnamed_zone(key: str) -> ZoneInfo:
+    """A tz database zone read from its file, so it has no key: from the system's tz path, else the tzdata package."""
+    import importlib.resources
     import zoneinfo
-    with open(zoneinfo.TZPATH[0] + "/Australia/Sydney", "rb") as f:
-        unnamed = ZoneInfo.from_file(f)
+    for d in zoneinfo.TZPATH:
+        p = Path(d) / key
+        if p.is_file():
+            with open(p, "rb") as f:
+                return ZoneInfo.from_file(f)
+    try:
+        with importlib.resources.files("tzdata.zoneinfo").joinpath(key).open("rb") as f:
+            return ZoneInfo.from_file(f)
+    except (ModuleNotFoundError, FileNotFoundError):
+        pytest.skip(f"no tz file for {key}")
+
+
+def test_a_zone_windows_cant_name_is_kept():
+    unnamed = unnamed_zone("Australia/Sydney")
     assert Z.windows_zone(unnamed) is unnamed
     assert Z.windows_zone(ZoneInfo("Australia/Sydney")) == Z.WindowsZone("AUS Eastern Standard Time")
 
@@ -81,3 +101,23 @@ def test_astimezone_round_trips():
         local = utc.astimezone(z)
         assert local.utcoffset().total_seconds() * 10_000_000 == z.offset_of_utc(z.ticks_of(utc.replace(tzinfo=None)))
         assert (local.replace(tzinfo=None) - local.utcoffset()) == utc.replace(tzinfo=None)
+
+
+def test_every_rule_edge_round_trips():
+    # the review of pin .21: a UTC instant whose wall time is under a rule with another base offset (no daylight
+    # delta) kept the wall time's offset; ToLocal keeps the instant's own (HL81), so it must round-trip
+    hour = dt.timedelta(hours=1)
+    bad = []
+    for zid in WINDOWS_ZONES:
+        z = Z.WindowsZone(zid)
+        for r in z._rules:
+            for edge in (r.start, r.end + Z.TICKS_PER_DAY):
+                if not Z.TICKS_PER_DAY * 400 < edge < Z._MAX_TICKS - Z.TICKS_PER_DAY * 400:
+                    continue
+                base = dt.datetime(1, 1, 1) + dt.timedelta(microseconds=edge // 10)
+                for k in range(-30, 31):
+                    utc = (base + k * hour).replace(tzinfo=dt.timezone.utc)
+                    local = utc.astimezone(z)
+                    if local.replace(tzinfo=None) - local.utcoffset() != utc.replace(tzinfo=None):
+                        bad.append((zid, utc))
+    assert not bad, bad[:5]

@@ -60,3 +60,11 @@ def test_a_domain_merge_is_list_union():
          'type [a = (Int32.Type meta [DomainValues = {2, 3, 1}])]}) in '
          'Value.Metadata(Type.RecordFields(r)[a][Type])[DomainValues]')
     assert ev(m) == [1, 2, 3]
+
+
+def test_a_key_equal_to_nothing_doesnt_multiply():
+    # the review of pin .21: merging into the bag in place doubled #nan's entries per list (2^30 here); Desktop merges
+    # into a new dictionary, one entry per key read
+    lists = ", ".join(["{#nan}"] + ["{}"] * 30)
+    assert ev(f"List.Count(List.Union({{{lists}}}))") == 0
+
