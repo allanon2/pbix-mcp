@@ -397,3 +397,50 @@ def test_load_conforms_reads_the_plain_value():
     from pbix_mcp.m.values import MType
     assert conforms(ev("null meta [a = 1]"), MType("number", True)) is True
     assert conforms(ev("true meta [a = 1]"), MType("logical")) is True
+
+
+# --- the outside review's findings (Sol, Neon, Opus) ------------------------------------------------------------
+
+OUTSIDE = [
+    ("1/7 binary ReplaceType", "Value.ReplaceType(#binary({1}), type binary) = #binary({1})", True),
+    ("2 lazy list cast keeps type", "let t = type {number}, l = List.Transform({1}, each _) meta [k = 1] in Value.Type(Value.ReplaceType(l, t)) = t", True),
+    ("8 select list cast keeps type", "let t = type {number}, s = List.Select({1, 2}, each true) meta [m = 1] in Value.Type(Value.ReplaceType(s, t)) = t", True),
+    ("2b cast keeps meta", "let t = type {number}, s = List.Select({1, 2}, each true) meta [m = 1] in Value.Metadata(Value.ReplaceType(s, t))[m]", 1),
+    ("3/12 domain not read later", "Type.Union({Int64.Type meta [DomainValues={1}], Int32.Type meta [DomainValues={2}], type text}) is type", True),
+    ("3 field case", 'let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}) in Type.Union({r, type [a = text]}) is type', True),
+    ("4 IsWritable text", 'Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = "true"])], {}))[IsWritable]{0}', True),
+    ("4b IsWritable number", "Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = 0])], {}))[IsWritable]{0}", False),
+    ("4c Description logical", "Table.Schema(#table(type table [c = (type text meta [Documentation.FieldDescription = true])], {}))[Description]{0}", "true"),
+    ("3c refused when read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), u = Type.Union({r, type [a = (Int16.Type meta [DomainValues = {3}])]}) in (try Value.Metadata(Type.RecordFields(u)[a][Type])[DomainValues])[HasError]", True),
+    ("9b non_nullable meta dropped", "List.Count(Record.FieldNames(Value.Metadata(Type.Union({type [a = number], Type.Union({type [a = number], type null}) meta [m = 1]}))))", 1),
+    ("5 FromList default logical", 'Value.Metadata(Table.FromList({1}, each {_}, {"a", "b"}, true meta [k = 1]){0}[b])[k]', 1),
+    ("5b FromList default null", 'Value.Metadata(Table.FromList({1}, each {_}, {"a", "b"}, null meta [k = 1]){0}[b])[k]', 1),
+    ("9 non_nullable carrier", "let r = type [a = number], n = Type.Union({r, type null}) meta [m = 1] in Type.Union({r, n}) = n", True),
+    ("10 grouped sum of MetaNull", 'Table.Group(#table({"g","v"},{{1,0}}), {"g"}, {{"s", each List.Sum(List.Transform([v], each null meta [a=1]))}}){0}[s]', None),
+    ("11 grouped List.First keeps", 'Value.Metadata(Table.Group(#table({"g","v"},{{1, true meta [k=1]}}), {"g"}, {{"f", each List.First([v])}}){0}[f])[k]', 1),
+]
+
+
+@pytest.mark.parametrize("name,m,want", OUTSIDE, ids=[c[0] for c in OUTSIDE])
+def test_outside_review(name, m, want):
+    got = ev(m)
+    assert bare(got) == want and (want is None) == (bare(got) is None)
+
+
+def test_schema_conversion_errors_stay_in_their_cell():
+    t = ev('Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = "maybe"])], {}))')
+    assert ev('Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = "maybe"])], {}))[Name]{0}') == "c"
+    with pytest.raises(MError):
+        force_table(t, errors_as_null=False)
+
+
+def test_strip_meta_deep_reaches_nested_lists():
+    from pbix_mcp.m.metadata import strip_meta_deep
+    assert type(strip_meta_deep(ev("{{true meta [k = 1]}}"))[0][0]) is bool
+
+
+def test_non_nullable_of_a_carrier_drops_its_metadata():
+    from pbix_mcp.m.helpers import non_nullable
+    t = ev("type nullable number meta [m = 1]")
+    out = non_nullable(t)
+    assert out.nullable is False and out.meta is None                     # TypeValue.NonNullable: no metadata

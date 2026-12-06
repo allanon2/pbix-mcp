@@ -366,7 +366,7 @@ def strip_meta_deep(value: Any) -> Any:
     if isinstance(value, (MetaNull, MetaLogical)):
         return bare(value)
     if isinstance(value, list) and not hasattr(value, "_source"):
-        if any(isinstance(x, (MetaNull, MetaLogical)) for x in list.__iter__(value)):
+        if any(isinstance(x, (MetaNull, MetaLogical, list, Record)) for x in list.__iter__(value)):
             out = list(list.__iter__(value)) if type(value) in (list, MetaList) else _clone(value, None)
             out[:] = [strip_meta_deep(x) for x in list.__iter__(value)]
             return out

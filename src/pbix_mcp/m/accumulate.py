@@ -24,7 +24,7 @@ from typing import Any, Optional
 
 from . import ast
 from .normalize import Const, Hole, _map, convertible, expression_of, normalize
-from .values import CellError, EngineFailure, Function, MError, Record, Thunk, force, force_keep
+from .values import CellError, EngineFailure, Function, MError, Record, Thunk, bare, force, force_keep
 
 # name: the index of the enumerable parameter (MR4, MR5)
 ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "List.FirstN": 0, "Table.RowCount": 0}
@@ -171,7 +171,7 @@ def _read(ref: Any) -> Any:
         raise ref.error
     if isinstance(ref, _Transformed):
         return ref.read()
-    return force(ref)
+    return force_keep(ref)                       # the cell object, as List.First's (MD24, MD37)
 
 
 class _Transformed:
@@ -252,7 +252,7 @@ class _Accumulator:
             if len(self.buffer) < self.take:     # kept unread (TakeAccumulator.AccumulateNext, LL 914)
                 self.buffer.append(ref)
         elif name == "List.Sum":
-            self.sum.add(_read(ref))             # read and added as it is pushed: a text value fails here
+            self.sum.add(bare(_read(ref)))       # read and added as it is pushed: a text value fails here
         else:                                    # Table.RowCount, List.Count: nothing read (HL28)
             self.count += 1
 

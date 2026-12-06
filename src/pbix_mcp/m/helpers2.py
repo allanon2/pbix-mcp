@@ -232,10 +232,10 @@ _PRIMITIVE = frozenset({"logical", "number", "text", "date", "datetime", "dateti
 
 def _replace_type(value: Any, t: Any) -> Any:
     """Value.ReplaceType: ``v.As(T).NewType(T)``; every kind's NewType keeps the value's metadata (MD25)."""
-    from .metadata import is_empty, meta_of, new_meta
+    from .metadata import is_empty, meta_of, new_meta, subtract
     value = force_keep(value)
     m = meta_of(value)
-    out = _replace_type_core(bare(value), t)
+    out = _replace_type_core(subtract(bare(value)), t)   # As(T) on the value; its metadata put back below
     return out if is_empty(m) else new_meta(out, m)
 
 
@@ -264,6 +264,8 @@ def _replace_type_core(value: Any, t: Any) -> Any:
             return ascribe_text(value, t)                # TY34
         if kind == "logical":                           # LogicalValue.New(meta, type): a type object kept (MD25)
             return value if plain_type(t) else MetaLogical(value, None, t)
+        if kind == "binary":
+            return value                                 # TY35 (no type slot for a binary here)
         from .metadata import _instant
         return _instant(value, None, None if plain_type(t) else t)   # DateValue.New and the like (MD25)
     if kind == "list":

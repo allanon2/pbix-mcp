@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from .values import force_keep, unascribed       # TY32: an ascribed number is a number
+from .values import bare, force_keep, unascribed       # TY32: an ascribed number is a number
 from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, LazyTable, MError, MType, Record, Table,
                      Thunk, force, keep_row, kind_of, project_row)
 
@@ -437,7 +437,10 @@ TABLES: dict[str, Any] = {
     "Table.PromoteHeaders": lambda evaluator: _fn(
         "Table.PromoteHeaders", lambda t, o=None: _promote_headers(t, o, evaluator.culture), 1, 2),
     "Text.BeforeDelimiter": _fn("Text.BeforeDelimiter", _before_delimiter, 2, 3),
-    "Table.FromList": _fn("Table.FromList", _from_list, 1, 5),
+    # the default fills cells as the object given (MD37): the other arguments read plain
+    "Table.FromList": Function("Table.FromList", lambda items, splitter=None, columns=None, default=None, extra=None:
+                               _from_list(bare(items), bare(splitter), bare(columns), default, bare(extra)),
+                               1, 5, keeps=True),
     "Splitter.SplitByNothing": _fn("Splitter.SplitByNothing", _split_by_nothing, 0, 0),
     "ExtraValues.List": EXTRA_LIST,
     "ExtraValues.Error": EXTRA_ERROR,

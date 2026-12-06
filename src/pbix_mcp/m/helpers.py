@@ -57,7 +57,11 @@ def type_name(t: MType) -> str:
 
 
 def non_nullable(t: MType) -> MType:
-    """Type.NonNullable: any is anynonnull; null stays null (it is Null.Type, HL17)."""
+    """Type.NonNullable: any is anynonnull; null stays null (it is Null.Type, HL17). A carrier's is its inner
+    type's: the metadata dropped (TypeValue.NonNullable)."""
+    inner = t.__dict__.get("_identity")
+    if inner is not None and not t.__dict__.get("_enum_doc"):
+        return non_nullable(inner)
     if not t.nullable or t.kind == "null":
         return t
     if t.kind == "any":
@@ -177,6 +181,14 @@ def _schema_cell(doc: Record, field: str, kind: type, name: str) -> Any:
     b = plain(v)
     if b is None or isinstance(b, kind) and (kind is not bool or isinstance(b, bool)):
         return v
+    try:                                                 # the culture-free conversions
+        if kind is bool:
+            from .conversions import logical_from
+            return logical_from(b)                       # Logical.From: "true", "false", a number
+        if isinstance(b, bool):
+            return "true" if b else "false"           # Text.From of a logical
+    except MError as e:
+        return CellError(e)
     return CellError(MError("Expression.Error", f"Table.Schema: a {kind_of(v)} {field} converted to {name} "
                                                 "isn't supported yet (#392, MD34)."))
 
