@@ -148,8 +148,15 @@ def test_a_null_culture_is_the_default():
     assert evaluate('Table.ColumnNames(Table.PromoteHeaders(#table({"a"}, {{"x"}}), [Culture = null]))') == ["x"]
 
 
+def test_a_decimal_encoding_is_its_code_page():
+    assert evaluate('Table.ColumnNames(Csv.Document(Text.ToBinary("a,b"), null, ",", null, Decimal.From(65001)))') == ["Column1", "Column2"]
+
+
 def test_still_refused():
-    for expr in ('try Table.RenameColumns(#table({"a"}, {{1}}), {{"a", "x"}, {"a", "y"}}) otherwise 0',
+    for expr in (
+            'try Table.RenameColumns(#table({"a"}, {{1}}), {{"a", "b"}, {"b", "c"}}) otherwise 0',  # a chain
+            'try Table.RenameColumns(#table({"a", "b"}, {{1, 2}}), {{"a", "t"}, {"b", "a"}, {"t", "b"}}) otherwise 0',
+            'try Table.RenameColumns(#table({"a"}, {{1}}), {{"a", "x"}, {"a", "y"}}) otherwise 0',
                  'try Csv.Document(Text.ToBinary("a,b"), null, ",", null, -1) otherwise 0'):
         with pytest.raises(Refusal):
             evaluate(expr)

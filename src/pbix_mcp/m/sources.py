@@ -90,7 +90,7 @@ def _csv_document(source: Any, columns: Any = None, delimiter: Any = None, extra
                   encoding: Any = None) -> Table:
     quote: Any = QUOTE_CSV
     style: Any = CSV_QUOTE_AFTER_DELIMITER
-    if encoding is not None and not (type(unascribed(encoding)) in (int, float)):   # encoding as nullable
+    if encoding is not None and kind_of(encoding) != "number":   # encoding as nullable
         raise cast_error(encoding, "Number")      # TextEncoding.Type: the invocation's check, first (#399)
     if isinstance(columns, Record):
         if delimiter is not None or extra is not None or encoding is not None:
@@ -201,7 +201,10 @@ def _decode(source: Any, encoding: Any) -> str:
     if not isinstance(source, (bytes, LazyBinary)):
         raise _error(f"Csv.Document needs text or binary, not {kind_of(source)}.")
     source = binary_bytes(source)
-    if type(unascribed(encoding)) is not int or encoding not in ENCODINGS:
+    n = unascribed(encoding)                         # a whole number of any kind names its code page
+    if kind_of(n) == "number" and not isinstance(n, bool) and float(n).is_integer():
+        encoding = int(n)
+    if type(encoding) is not int or encoding not in ENCODINGS:
         raise refused(_error(f"The text encoding {encoding!r} isn't supported yet."))
     name = ENCODINGS[encoding]
     # A byte order mark wins over the encoding given: a Desktop refresh reads a UTF-16 file given 65001, and a

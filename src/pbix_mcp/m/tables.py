@@ -106,9 +106,10 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     named = [n for pair in checked for n in pair]
     repeated = next((n for n in named if named.count(n) > 1 and not (checked.count([n, n]) == 1
                                                                      and named.count(n) == 2)), None)
+    created = {new for _, new in checked}           # a rename in order can create a later pair's old name
     if repeated is not None and (mode != MISSING_IGNORE and mode != MISSING_USE_NULL) and any(
-            old not in columns for old, _ in checked):
-        raise _not_found(next(old for old, _ in checked if old not in columns))   # either order fails so (#399)
+            old not in columns and old not in created for old, _ in checked):
+        raise _not_found(next(old for old, _ in checked if old not in columns and old not in created))  # (#399)
     if repeated is not None:
         raise refused(_error(f"Table.RenameColumns: '{repeated}' is in more than one rename; whether they apply in order or "
                      "at once isn't known yet."))

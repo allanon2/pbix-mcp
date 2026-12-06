@@ -226,8 +226,11 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
 def _read_shown(value: Any) -> None:
     """What the editor shows of a value read now: a list's first 200 items, a record's fields. Its source, Python and
     refusal signals raise (preview_step answers them); an item's or field's M error stays its own."""
-    reads = ([lambda n=n: value[n] for n in value.fields] if isinstance(value, Record)
-             else [lambda i=i: value[i] for i in range(min(200, len(value)))] if isinstance(value, list) else [])
+    try:
+        reads = ([lambda n=n: value[n] for n in value.fields] if isinstance(value, Record)
+                 else [lambda i=i: value[i] for i in range(min(200, len(value)))] if isinstance(value, list) else [])
+    except MError:
+        return
     for read in reads:
         try:
             read()
