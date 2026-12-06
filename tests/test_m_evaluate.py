@@ -491,8 +491,11 @@ class TestReviewFindings:
         t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {1.2345678901234567e19 + 0}}), {{"c", type text}})')
         # a whole double past a long writes (decimal)double's 15 digits (N9, measured 2026-12-01, review x3)
         assert t.rows[0][0] == "3" and t.rows[1][0] == "12345678901234600000"
+        # an infinity is Number.ConvertToText's: the culture's symbol (.NET Framework's, measured: pivot-studio #388)
+        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{#infinity}, {-#infinity}}), {{"c", type text}})')
+        assert [r[0] for r in t.rows] == ["\u221e", "-\u221e"]
         # what no source shows is refused, and a refusal is no cell error: the whole step is refused (#399)
-        for cell in ("#infinity", "#datetime(2015, 11, 20, 10, 59, 0.5)", "#time(1, 2, 3)"):
+        for cell in ("#datetime(2015, 11, 20, 10, 59, 0.5)", "#time(1, 2, 3)"):
             with pytest.raises(Refusal, match="to text isn't supported yet"):
                 evaluate(f'Table.TransformColumnTypes(#table({{"c"}}, {{{{3}}, {{{cell}}}}}), {{{{"c", type text}}}})').rows
 

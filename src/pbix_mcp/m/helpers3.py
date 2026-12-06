@@ -2,14 +2,16 @@
 (pivot-studio #384, the leftovers of #105's sixth batch; rule ids are the audit's TB1-TB12 in pivot-studio's
 ``audit-m-helpers3`` notes, read from Desktop 2.157's M engine).
 
-Number.ToText ports the formats a refresh meets by default: none (``"R"``) and ``"R"``/``"r"`` (TB5-TB7). Any other
-format is .NET Framework's numeric formatting, refused by name rather than guessed (pivot-studio #388).
+Number.ToText's formats are .NET Framework's numeric formatting (``numfmt``, pivot-studio #388), dispatched by the
+number's kind as Desktop's Number.ConvertToText does (TB4-TB8).
 """
 from __future__ import annotations
 
+from decimal import Decimal
 import math
-from typing import Any
+from typing import Any, Optional
 
+from . import numfmt
 from .dates import cast_error
 from .helpers2 import _int64
 from .values import DoubleDecimal, Function, LazyBinary, MError, MType, force, kind_of
@@ -17,6 +19,7 @@ from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 _NOT_BINARY = "We couldn't convert to Binary."            # Strings.Binary_NotConvertibleToBinary
 _BYTE_RANGE = "The number is out of range of a byte value."  # Strings.NumberOutOfRangeByte
+_EXPECTED_INTEGER = "We expected an integer value."        # Strings.Number_FormatFunction_ExpectedIntegerValue
 
 
 # --- Number.IsNaN (TB1) -----------------------------------------------------------------------------------------
@@ -32,8 +35,7 @@ def _is_nan(number: Any) -> bool:
 
 def _number_to_text(evaluator: Any) -> Function:
     def call(number: Any, fmt: Any = None, culture: Any = None) -> Any:
-        from .library import _culture, resolve_culture, to_text
-        from .shorthand import _DEFAULT_INFINITY, _INFINITY
+        from .library import _culture, resolve_culture
         number, fmt, culture = force(number), force(fmt), force(culture)
         if number is not None and kind_of(number) != "number":
             raise cast_error(number, "Number")             # TB2: the declared parameter types, at the call
@@ -44,19 +46,57 @@ def _number_to_text(evaluator: Any) -> Function:
         if number is None:
             return None                                    # TB3: before the culture is resolved
         name = _culture(resolve_culture(culture, evaluator.culture), evaluator.culture)
-        text = "R" if fmt is None else fmt                 # TB4
-        if text[:1] in ("x", "X", "d", "D") or text not in ("R", "r"):
-            raise Refusal("Expression.Error", f"Number.ToText with the format '{text}' isn't supported yet: only "
-                                             "the default (\"R\") is ported.", fmt)
-        # TB5-TB7: an Int32 or Decimal kind takes "R" as "G" (its digits, its decimal); a Double kind writes "R",
-        # a whole value past 999999999999999 as its decimal's "G": what Text.From writes for the finite ones
-        if isinstance(number, float) and not isinstance(number, DoubleDecimal) and not math.isfinite(number):
-            if math.isnan(number):
-                return "NaN"                               # TB8: NumberFormatInfo.NaNSymbol
-            pos, neg = _INFINITY.get(name, _DEFAULT_INFINITY)
-            return pos if number > 0 else neg
-        return to_text(number, name)
+        return number_text(number, "R" if fmt is None else fmt, name, fmt)   # TB4
     return Function("Number.ToText", call, 1, 3)
+
+
+def number_text(number: Any, text: str, culture: str, fmt: Any = None) -> str:
+    """Number.ConvertToText (Library.cs 3630; Text.From's number too, with no format): an ``x``/``X``/``d``/``D``
+    format formats the number's Int64 once its double is whole (#388), any other is the kind's ToString (TB5-TB7):
+    .NET Framework's formatting (``numfmt``). A FormatException is an Expression.Error with the format as detail."""
+    nfi = numfmt.NUMBER_FORMAT_INFO.get(culture)
+    if nfi is None:
+        raise Refusal("Expression.Error", f"Formatting a number in the culture '{culture}' isn't supported yet.")
+    try:
+        if text[:1] in ("x", "X", "d", "D"):
+            scientific = float(number)                     # AsScientific64; (long) of it must give it back
+            if not (math.isfinite(scientific) and scientific.is_integer() and -2 ** 63 <= scientific < 2 ** 63):
+                raise MError("Expression.Error", _EXPECTED_INTEGER, number)
+            return numfmt.format_int(_int64(number), text, nfi, numfmt.INT64_PRECISION)
+        if isinstance(number, DoubleDecimal):              # DecimalNumberValue: "R" in any case is "G"
+            return numfmt.format_decimal(number.decimal, "G" if text in ("R", "r") else text, nfi)
+        return _double_or_int32_text(float(number), text, nfi)
+    except numfmt.NetFormatError as e:
+        raise MError("Expression.Error", str(e), fmt) from None
+
+
+def _double_or_int32_text(value: float, text: str, nfi: numfmt.NumberFormatInfo) -> str:
+    """Int32NumberValue / DoubleNumberValue.ToString. The evaluator holds a whole double within 2^53 as an int, so a
+    whole number within Int32 may be either kind; .NET writes the same text for both in every format but "R" with a
+    precision (an Int32 raises "Format specifier was invalid.", a Double ignores the precision): refused (the
+    differential's section D)."""
+    if math.isfinite(value) and value.is_integer() and -2 ** 31 <= value < 2 ** 31:
+        ch, digits = numfmt.parse_format_specifier(numfmt._c_string(text))
+        if ch in ("R", "r") and digits >= 0:
+            raise Refusal("Expression.Error", f"Number.ToText with the format '{text}' isn't supported yet for a "
+                                             "whole number: its kind (Int32 or Double) isn't held.", text)
+        if text in ("R", "r"):
+            text = "G"                                     # Int32NumberValue: "R" is "G" (the same text as R's)
+    if (value > 999999999999999.0 or value < -999999999999999.0) and (math.isinf(value) or value.is_integer()):
+        whole = _try_get_decimal(value)                    # TB6: ToDecimal().ToString("G"), the format ignored
+        if whole is not None:
+            return numfmt.format_decimal(whole, "G", nfi)
+    return numfmt.format_double(value, text, nfi)
+
+
+def _try_get_decimal(value: float) -> Optional[Decimal]:
+    """DoubleNumberValue.TryGetDecimal of a whole double: exact within a long, else (decimal)double's 15 digits
+    (measured, review 2026-12-01, as ``library.to_text``); None past a decimal (and for the infinities)."""
+    if -2 ** 63 <= value < 2 ** 63:
+        return Decimal(int(value))
+    if abs(value) < 7.9228162514264337593543950335e28:
+        return Decimal(format(value, ".14e"))
+    return None
 
 
 # --- Table.ColumnCount (TB9) ------------------------------------------------------------------------------------

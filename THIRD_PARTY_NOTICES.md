@@ -94,6 +94,18 @@ in the `pbix-mcp` distribution.
 - Notice: Copyright (c) Microsoft Corporation. Licensed under the MIT License
   (the same permission notice as above).
 
+### dotnet/coreclr `number.cpp` — MIT License
+- Project: <https://github.com/dotnet/coreclr> (tag `v2.0.0`,
+  `src/classlibnative/bcltype/number.cpp`): the CLR's native numeric formatter,
+  the code .NET Framework 4.8 runs for Int32, Int64, Double and Decimal
+  `ToString(format, provider)`.
+- Used for: `src/pbix_mcp/m/numfmt.py` is a Python translation of its
+  formatting functions (ParseFormatSpecifier, RoundNumber, NumberToString,
+  NumberToStringFormat and their helpers) and of its `NumberToDouble`, with its
+  power-of-ten tables.
+- Notice: Copyright (c) .NET Foundation and Contributors. Licensed under the
+  MIT License (the same permission notice as above).
+
 ## Bundled asset provenance
 
 - `src/pbix_mcp/assets/pbix_html_visual/` — the "PBIX HTML" Power BI custom

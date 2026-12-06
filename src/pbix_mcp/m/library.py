@@ -180,17 +180,13 @@ def to_text(v: Any, culture: str) -> Any:
         return str(v)
     if isinstance(v, DoubleDecimal):               # N9: a decimal kind writes its decimal
         return decimal_text(v.decimal)
-    if isinstance(v, float) and math.isfinite(v):
-        if v.is_integer():
-            # N9: past 999999999999999, ToDecimal's "G": exact within a long, else (decimal)double's 15 digits
-            # (measured, review 2026-12-01: 1.2345678901234567E+28 is "12345678901234600000000000000"); past a
-            # decimal, "R"
-            if abs(v) <= 999999999999999 or -2 ** 63 <= v < 2 ** 63:
-                return str(int(v))
-            if abs(v) < 7.9228162514264337593543950335e28:
-                return str(int(Decimal(format(v, ".14e"))))
-        text = "%.15G" % v
-        return text if float(text) == v else "%.17G" % v
+    if isinstance(v, float):
+        # Library.cs 4748: Number.ConvertToText(value, null, culture), a Double's "R" (#388): a whole number past
+        # 999999999999999 is ToDecimal's "G" (N9; measured, review 2026-12-01: 1.2345678901234567E+28 is
+        # "12345678901234600000000000000"); 15 digits are checked by the CLR's own NumberToDouble, which differs
+        # from an exact parse on a few numbers (the #388 differential); NaN and the infinities are the culture's
+        from .helpers3 import number_text
+        return number_text(v, "R", culture)
     if isinstance(v, dt.datetime) and culture == "":
         raise refused(_error("Converting a datetime value to text in the invariant culture isn't supported yet."))
     if isinstance(v, dt.datetime) and v.tzinfo:

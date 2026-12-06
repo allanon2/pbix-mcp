@@ -79,10 +79,74 @@ def test_tb2_parameter_types_checked_at_the_call():
     assert err('Number.ToText(1, null, 3)').message == "We cannot convert the value 3 to type Text."
 
 
-@pytest.mark.parametrize("fmt", ["F2", "G", "N", "E3", "D", "D5", "X", "x4", "0.00", "", "RR"])
-def test_tb4_other_formats_are_refused_by_name(fmt):
-    e = refusal(f'Number.ToText(12, "{fmt}")')
-    assert e.reason == "Expression.Error" and f"'{fmt}'" in e.message and "isn't supported yet" in e.message
+# #388: the formats, .NET Framework 4.8's (pbix_mcp.m.numfmt). Expected values: .NET's own answers on Windows for the
+# same number, format and culture (2026-12-07, docs/reverse-engineering/experiments/2026-12-07-number-format, mini batch)
+
+@pytest.mark.parametrize("expr, want", [
+    ('Number.ToText(1234.5678, "N2", "en-US")', "1,234.57"),
+    ('Number.ToText(-1234.5, "C", "en-US")', "($1,234.50)"),
+    ('Number.ToText(-1234.5, "C", "en-AU")', "-$1,234.50"),
+    ('Number.ToText(-1234.5, "C", "")', "(\u00a41,234.50)"),
+    ('Number.ToText(0.5, "P", "en-US")', "50.00%"),
+    ('Number.ToText(0.5, "P", "")', "50.00 %"),
+    ('Number.ToText(123.456, "E", "en-US")', "1.234560E+002"),
+    ('Number.ToText(12345, "#,##0.00", "en-US")', "12,345.00"),
+    ('Number.ToText(-5, "0.0;(0.0);zero", "en-US")', "(5.0)"),
+    ('Number.ToText(0, "0.0;(0.0);zero", "en-US")', "zero"),
+    ('Number.ToText(0.125, "F2", "en-US")', "0.13"),            # 15 digits first, then half up: no binary tie
+    ('Number.ToText(-0.001, "F2", "en-US")', "0.00"),           # .NET Framework drops the sign of a zero
+    ('Number.ToText(1/3, "G17", "en-US")', "0.33333333333333331"),
+    ('Number.ToText(2.5, "0", "en-US")', "3"),
+    ('Number.ToText(1234567, "#,,", "en-US")', "1"),
+    ('Number.ToText(0.5, "r5", "en-US")', "0.5"),               # a Double's "R" ignores a precision
+    ('Number.ToText(Number.NaN, "Z", "en-US")', "NaN"),          # NaN before the format is read
+    ('Number.ToText(Number.PositiveInfinity, "R", "en-US")', "\u221e"),
+    ('Number.ToText(Number.NegativeInfinity, null, "en-AU")', "-\u221e"),
+    ('Number.ToText(7, "R", "en-US")', "7"),
+])
+def test_388_formats(expr, want):
+    assert ev(expr) == want
+
+
+@pytest.mark.parametrize("expr, want", [
+    ('Number.ToText(255, "X4")', "00FF"),
+    ('Number.ToText(-255, "x")', "ffffffffffffff01"),           # Int64's two's complement
+    ('Number.ToText(-42, "D5")', "-00042"),
+])
+def test_388_x_and_d_format_the_int64(expr, want):
+    assert ev(expr) == want
+
+
+def test_388_x_and_d_need_a_whole_number():
+    # Number.ConvertToText: (long)AsScientific64 must give the double back; the number is the detail
+    for expr in ('Number.ToText(1.5, "x")', 'Number.ToText(Number.NaN, "D")', 'Number.ToText(1e19, "X")'):
+        e = err(expr)
+        assert (e.reason, e.message) == ("Expression.Error", "We expected an integer value."), expr
+
+
+def test_388_a_bad_format_is_an_expression_error_with_the_format_as_detail():
+    e = err('Number.ToText(1.5, "Z")')
+    assert (e.reason, e.message, e.detail) == ("Expression.Error", "Format specifier was invalid.", "Z")
+    assert ev('try Number.ToText(1.5, "Z") otherwise "caught"') == "caught"
+
+
+def test_388_a_whole_double_past_15_digits_ignores_the_format():
+    # DoubleNumberValue.ToString (code): ToDecimal().ToString("G"); .NET's own double "F2" would add ".00"
+    # (a Double: the literal 1e21 is read as a decimal kind, whose "F2" keeps ".00")
+    assert ev('Number.ToText(1000000000000000 * 1000000, "F2", "en-US")') == "1000000000000000000000"
+    assert ev('Number.ToText(1e21, "F2", "en-US")') == "1000000000000000000000.00"
+
+
+def test_388_r_with_a_precision_on_a_whole_number_is_refused():
+    # an Int32 raises "Format specifier was invalid." and a Double writes "1" (measured); the kind isn't held
+    e = refusal('Number.ToText(1, "R2")')
+    assert e.reason == "Expression.Error" and "'R2'" in e.message and "isn't supported yet" in e.message
+
+
+def test_388_text_from_rounds_17_digits_as_net_does():
+    # 656696535413197 / 16 is 41043533463324.8125 exactly: 17 digits round its tie up, as .NET's _ecvt
+    assert ev("Text.From(656696535413197 / 16)") == "41043533463324.813"
+    assert ev('{Text.From(Number.PositiveInfinity), Text.From(Number.NaN)}', culture="en-US") == ["\u221e", "NaN"]
 
 
 # --- Table.ColumnCount (TB9) ------------------------------------------------------------------------------------

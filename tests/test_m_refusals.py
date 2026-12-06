@@ -19,8 +19,8 @@ from pbix_mcp.refresh import preview_step, refresh_tables
 
 from tests.test_m_preview import model  # noqa: F401  (the fixture)
 
-REFUSED = 'Number.ToText(1, "F2")'                  # #388: a format not ported
-MESSAGE = "Number.ToText with the format 'F2' isn't supported yet"
+REFUSED = 'Number.ToText(1, "R2")'                  # #388: a whole number's kind isn't held
+MESSAGE = "Number.ToText with the format 'R2' isn't supported yet"
 # a cell computed per row (the fork's list literals are eager: a refusal in one escapes before any step runs)
 TABLE = f'Table.AddColumn(#table({{"a"}}, {{{{1}}, {{2}}}}), "b", each if [a] = 1 then {REFUSED.replace("1,", "[a],")} else "x")'
 
