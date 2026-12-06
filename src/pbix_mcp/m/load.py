@@ -69,7 +69,8 @@ def _fail(message: str) -> MError:
 
 
 def conforms(value: Any, m_type: Optional[MType]) -> bool:
-    """Whether a value may stand in a column of ``m_type`` (step 1)."""
+    """Whether a value may stand in a column of ``m_type`` (step 1); a carrier as its plain value (MD28)."""
+    value = bare(value)
     if value is None or m_type is None or m_type.kind in ("any", "anynonnull"):
         return True
     if kind_of(value) != m_type.kind:

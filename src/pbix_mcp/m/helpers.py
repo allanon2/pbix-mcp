@@ -91,8 +91,8 @@ def value_type(value: Any) -> MType:
     if kind == "list":
         from .list_types import list_type_of
         return list_type_of(value)
-    if kind in ("number", "text"):
-        own = getattr(value, "_m_type", None)           # an ascribed facet type (TY31, TY34)
+    if kind in ("number", "text", "logical", "date", "datetime", "datetimezone", "time", "duration"):
+        own = getattr(value, "_m_type", None)           # an ascribed type (TY31, TY34, MD25)
         if own is not None:
             return own
     if kind == "record":
@@ -101,6 +101,9 @@ def value_type(value: Any) -> MType:
     if kind in ("table", "function"):
         # its own type object, the same at every read (TableValue.Type, FunctionValue.Type): a function's is its
         # signature's, never `type function` (HL11)
+        inner = getattr(value, "__dict__", {}).get("_meta_inner")
+        if inner is not None:                           # a carrier: Type => table.Type (DelegatingTableValue)
+            return value_type(inner)
         own = getattr(value, "_own_type", None)
         if own is None:
             own = MType("table", fields=tuple(zip(value.columns, value.types))) if kind == "table" \
@@ -135,17 +138,24 @@ def table_schema(table: Any) -> Table:
     if kind_of(table) != "table":
         raise cast_error(table, "Table")                # HL13: `table as table`, not nullable
     table_meta = meta_of(value_type(table))
-    captions = table_meta.get_keep("Documentation.FieldCaption") if "Documentation.FieldCaption" in table_meta else None
-    if not isinstance(captions, Record):                # As(…, type record, [])
-        captions = None
+
+    def caption_of(name: str, doc: Record) -> Any:     # the FieldCaption column's `each` (TMS M916, M926)
+        try:
+            captions = table_meta.get_keep("Documentation.FieldCaption") \
+                if "Documentation.FieldCaption" in table_meta else None
+            if not isinstance(captions, Record):        # As(…, type record, [])
+                captions = None
+            caption = captions.get_keep(name) if captions is not None and name in captions else None
+            if plain(caption) is None:                   # Record.FieldOrDefault(…) ?? [Documentation.FieldCaption]?
+                caption = doc.get_keep("Documentation.FieldCaption") if "Documentation.FieldCaption" in doc else None
+        except MError as e:
+            return CellError(e)
+        return caption if isinstance(caption, str) else None          # As(…, type text)
     rows = []
     for i, (name, t) in enumerate(zip(table.columns, table.types)):
         bare = non_nullable(t)
         doc = meta_of(t)
-        caption = captions.get_keep(name) if captions is not None and name in captions else None
-        if plain(caption) is None:                       # Record.FieldOrDefault(…) ?? [Documentation.FieldCaption]?
-            caption = doc.get_keep("Documentation.FieldCaption") if "Documentation.FieldCaption" in doc else None
-        caption = caption if isinstance(caption, str) else None          # As(…, type text)
+        caption = caption_of(name, doc)
         description = _schema_cell(doc, "Documentation.FieldDescription", str, "text")
         writable = _schema_cell(doc, "Documentation.IsWritable", bool, "logical")
         rows.append([name, i, type_name(bare), type_kind(bare), t.nullable] + [None] * 10
@@ -964,7 +974,7 @@ HELPERS: dict[str, Any] = {
     "Character.Type": _CHARACTER,
     "Int32.Type": MType("number", facet="Int32.Type"),
     "Day.Type": MType("number", facet="Day.Type"),
-    "Value.Type": Function("Value.Type", value_type, 1, 1),
+    "Value.Type": Function("Value.Type", value_type, 1, 1, keeps=True),   # an ascribed logical (MD25)
     "Table.Schema": Function("Table.Schema", table_schema, 1, 1),
     "List.Count": Function("List.Count", list_count, 1, 1),
     "List.Transform": Function("List.Transform", list_transform, 2, 2),

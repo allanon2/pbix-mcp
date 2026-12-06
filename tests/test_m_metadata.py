@@ -11,7 +11,7 @@ import pytest
 
 from pbix_mcp.m import evaluate
 from pbix_mcp.m.evaluate import force_table
-from pbix_mcp.m.values import MError, MetaLogical, MetaNull, Record
+from pbix_mcp.m.values import MError, MetaLogical, MetaNull, Record, bare
 
 N = lambda m: f"List.Count(Record.FieldNames(Value.Metadata({m})))"  # noqa: E731  (the metadata's field count)
 NAMES = lambda m: f'Text.Combine(Record.FieldNames(Value.Metadata({m})), ",")'  # noqa: E731
@@ -244,10 +244,10 @@ def test_consumers_read_the_plain_value():
     assert ev("List.Sum({null meta [a = 1], 2})") == 2
     assert ev("List.Count(List.Select({1, 2}, each true meta [a = 1]))") == 2
     assert ev('Table.RowCount(Table.SelectRows(#table({"a"}, {{1}, {2}}), each false meta [a = 1]))') == 0
-    assert ev("Logical.From(null meta [a = 1])") is None
+    assert isinstance(ev("Logical.From(null meta [a = 1])"), MetaNull)            # the argument object (Library.cs)
     assert ev('Text.From(true meta [a = 1])') == "true"
     assert ev("List.Contains({null}, null meta [a = 1])") is True
-    assert ev("Number.From(null meta [a = 1])") is None
+    assert isinstance(ev("Number.From(null meta [a = 1])"), MetaNull)
     t = ev('Table.ExpandRecordColumn(#table({"r"}, {{null meta [k = 1]}}), "r", {"a"})')
     assert force_table(t, errors_as_null=False) == [[None]]                        # an annotated null cell
     t = ev('Table.TransformColumnTypes(#table({"a"}, {{"1"}}), {{"a", type number}}, [Culture = null meta [k = 1]])')
@@ -352,3 +352,48 @@ def test_the_given_table_type_is_kept(m):
 
 def test_the_given_table_type_is_the_type():
     assert ev("let t = type table [c = text] in Value.Type(#table(t, {})) = t") is True   # ToTable(tableTypeValue)
+
+
+# --- the fresh review's findings (Desktop's code: Library.cs null pass-throughs, NumberValue/TextValue/LogicalValue/
+# DateValue.New keeping a non-plain type, DelegatingTableValue.Type, IntEnumTypeValue.Nullable and NewEnumValue,
+# Type.TableSchema's per-cell caption) --------------------------------------------------------------------------
+
+REVIEW = [
+    ("4 date: meta keeps the type", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(#date(2020,1,1), type date meta [x=1]) meta [k=1]))))", 1),
+    ("4 logical: meta keeps the type", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(true, type logical meta [x=1]) meta [k=1]))))", 1),
+    ("2 List.Buffer", "List.Count(Record.FieldNames(Value.Metadata(List.Buffer({1} meta [a=1]))))", 1),
+    ("3 Text.From null", "List.Count(Record.FieldNames(Value.Metadata(Text.From(null meta [a=1]))))", 1),
+    ("3 Number.From null", "List.Count(Record.FieldNames(Value.Metadata(Number.From(null meta [a=1]))))", 1),
+    ("3 Logical.From null", "List.Count(Record.FieldNames(Value.Metadata(Logical.From(null meta [a=1]))))", 1),
+    ("3 Text.Replace null", 'List.Count(Record.FieldNames(Value.Metadata(Text.Replace(null meta [a=1], "a", "b"))))', 1),
+    ("4 ReplaceType type meta", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(1, type number meta [x=1])))))", 1),
+    ("4 ReplaceType text meta", 'List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType("a", type text meta [x=1])))))', 1),
+    ("4 ReplaceType datetimezone doc", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(DateTimeZone.FixedUtcNow(), DateTimeZone.Type)))))", 5),
+    ("4 ReplaceType date meta", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(#date(2020,1,1), type date meta [x=1])))))", 1),
+    ("4 ReplaceType logical meta", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.ReplaceType(true, type logical meta [x=1])))))", 1),
+    ("4 date plain type plain", "Value.Type(Value.ReplaceType(#date(2020,1,1), type date)) = type date", True),
+    ("4 logical keeps value", "Value.ReplaceType(true, type logical meta [x=1]) and true", True),
+    ("6 nullable enum keeps doc", "List.Count(Record.FieldNames(Value.Metadata(type nullable RoundingMode.Type)))", 5),
+    ("6 nullable enum is nullable", "Type.IsNullable(type nullable RoundingMode.Type)", True),
+    ("9 allowed values named", "Value.Metadata(Value.Metadata(RoundingMode.Type)[Documentation.AllowedValues]{0})[Documentation.Name]", "RoundingMode.Up"),
+    ("3 Int64.From null plain", "List.Count(Record.FieldNames(Value.Metadata(Int64.From(null meta [a=1]))))", 0),
+    ("3 Text.From text drops", "List.Count(Record.FieldNames(Value.Metadata(Text.From(\"a\" meta [a=1]))))", 0),
+    ("5 table carrier type", 'let t = #table({"a"},{{1}}), c = t meta [m=1] in Value.Type(c) = Value.Type(t)', True),
+    ("6 nullable enum removed", "List.Count(Record.FieldNames(Value.Metadata(Value.RemoveMetadata(type nullable RoundingMode.Type))))", 0),
+    ("7 #table type meta", "let tt = type table [a = number] meta [x=1] in List.Count(Record.FieldNames(Value.Metadata(Value.Type(#table(tt, {})))))", 1),
+    ("8 schema lazy caption", 'let tt = type table [a = number] meta [Documentation.FieldCaption = error "e"], t = Value.ReplaceType(#table({"a"},{{1}}), tt) in Table.Schema(t){0}[Name]', "a"),
+    ("9 allowed values plain", "List.Count(Record.FieldNames(Value.Metadata(Value.Type(Value.Metadata(RoundingMode.Type)[Documentation.AllowedValues]{0}))))", 0),
+]
+
+
+@pytest.mark.parametrize("name,m,want", REVIEW, ids=[c[0] for c in REVIEW])
+def test_review(name, m, want):
+    got = ev(m)
+    assert got == want and type(bare(got)) is type(want)
+
+
+def test_load_conforms_reads_the_plain_value():
+    from pbix_mcp.m.load import conforms
+    from pbix_mcp.m.values import MType
+    assert conforms(ev("null meta [a = 1]"), MType("number", True)) is True
+    assert conforms(ev("true meta [a = 1]"), MType("logical")) is True

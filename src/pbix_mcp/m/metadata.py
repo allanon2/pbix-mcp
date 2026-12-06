@@ -96,7 +96,10 @@ def _text(value: str, meta: Optional[Record]) -> Any:
     return out
 
 
-def _instant(value: Any, meta: Optional[Record]) -> Any:
+MISSING_TYPE = object()
+
+
+def _instant(value: Any, meta: Optional[Record], m_type: Any = MISSING_TYPE) -> Any:
     """MetaType{Date,DateTime,Time,Duration}Value (MD6, MD7): a copy of the instant; the plain one without metadata."""
     if isinstance(value, dt.datetime):
         base: Any = dt.datetime(value.year, value.month, value.day, value.hour, value.minute, value.second,
@@ -109,7 +112,9 @@ def _instant(value: Any, meta: Optional[Record]) -> Any:
         cls = MetaTime
     else:
         base, cls = dt.timedelta(value.days, value.seconds, value.microseconds), MetaDuration
-    if meta is None:
+    if m_type is MISSING_TYPE:
+        m_type = getattr(value, "_m_type", None)
+    if meta is None and m_type is None:
         return base
     if cls is MetaDateTime:
         out = cls(base.year, base.month, base.day, base.hour, base.minute, base.second, base.microsecond,
@@ -121,6 +126,7 @@ def _instant(value: Any, meta: Optional[Record]) -> Any:
     else:
         out = cls(base.days, base.seconds, base.microseconds)
     out._meta = meta
+    out._m_type = m_type
     return out
 
 
@@ -156,7 +162,8 @@ def new_meta(value: Any, meta: Record) -> Any:
         return None if m is None else MetaNull(m)
     if isinstance(value, (bool, MetaLogical)):
         b = bare(value)
-        return b if m is None else MetaLogical(b, m)
+        t = getattr(value, "_m_type", None)
+        return b if m is None and t is None else MetaLogical(b, m, t)
     if isinstance(value, (int, float)):
         return _number(value, m)
     if isinstance(value, str):
@@ -327,11 +334,12 @@ def document_exports(library: dict) -> None:
                 doc = {"Documentation.Name": Thunk.of(name)}
                 if not name.startswith("RelativePosition."):      # M literals with a Name only (MD38)
                     doc["Documentation.Description"] = Thunk.of(name)   # NewEnumValue; the missing-resource text
-                typed = new_meta(typed, Record(doc))              # NewEnumValue (MD31, MD38)
+                member = new_meta(unascribed(v), Record(doc))     # NewEnumValue: plain type (IE 78-103)
+                typed = new_meta(typed, Record(doc))              # the export: AddHelp's type too (MD31, MD38)
             library[name] = typed
             for enum, prefix in ENUM_TYPES.items():
                 if name.startswith(prefix):
-                    members[enum].append(typed)
+                    members[enum].append(member)
     for enum, prefix in ENUM_TYPES.items():
         if enum in library:
             t = new_meta(library[enum], _enum_doc(enum, members[enum]))

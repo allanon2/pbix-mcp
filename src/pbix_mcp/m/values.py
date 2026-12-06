@@ -217,6 +217,12 @@ class MType:
         if self.kind == "none":
             return MType("null", True)
         cached = self.__dict__.get("_nullable_form")
+        if cached is None and inner is not None:        # an enum type: Nullable.NewMeta(MetaValue), cached
+            base = inner.with_nullable()
+            cached = replace(base, meta=self.meta)
+            object.__setattr__(cached, "_identity", base)
+            object.__setattr__(self, "_nullable_form", cached)
+            return cached
         if cached is None:
             cached = replace(self, nullable=True)
             object.__setattr__(cached, "_non_nullable_form", self)
@@ -265,8 +271,24 @@ class Function:
         if not self.min_args <= len(args) <= self.max_args:
             raise arity_error(self.min_args, self.max_args, args)
         if self.node is None and not self.keeps:
-            args = bare_all(args)
-        return self.call(*args)
+            first = args[0] if args else None
+            out = self.call(*bare_all(args))
+            if out is None and isinstance(first, MetaNull) and self.name in NULL_ARGUMENT_KEPT:
+                return first                     # `ValueKind.Null => value`: the argument object (#392)
+            return out
+        out = self.call(*args)
+        if out is None and args and isinstance(args[0], MetaNull) and self.name in NULL_ARGUMENT_KEPT:
+            return args[0]
+        return out
+
+
+# The library functions that return a null first argument as the object itself, its metadata kept (Library.cs:
+# `ValueKind.Null => value` in Logical/Number/Binary/Text/Date/DateTime/DateTimeZone/Time/Duration.From,
+# Currency/Percentage.From's Number.From result, Text.Replace's `if (text.IsNull) return text`). Int64.From and
+# the other NumberAliasTypes return Value.Null: plain.
+NULL_ARGUMENT_KEPT = frozenset({
+    "Logical.From", "Number.From", "Currency.From", "Percentage.From", "Binary.From", "Text.From", "Date.From",
+    "DateTime.From", "DateTimeZone.From", "Time.From", "Duration.From", "Text.Replace"})
 
 
 def arity_error(lo: int, hi: int, args: list) -> MError:
@@ -533,10 +555,10 @@ class MetaNull:
 
 class MetaLogical:
     """``true``/``false`` with metadata (TrueValue/FalseValue(meta, type), MD3)."""
-    __slots__ = ("value", "_meta")
+    __slots__ = ("value", "_meta", "_m_type")
 
-    def __init__(self, value: bool, meta: "Record"):
-        self.value, self._meta = value, meta
+    def __init__(self, value: bool, meta: Optional["Record"], m_type: Optional[MType] = None):
+        self.value, self._meta, self._m_type = value, meta, m_type
 
     def __eq__(self, other: Any) -> Any:
         return self.value == bare(other)
@@ -586,18 +608,22 @@ def bare_all(values: list) -> list:
 
 class MetaDate(dt.date):
     _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None          # an ascribed type (MD25)
 
 
 class MetaDateTime(dt.datetime):
     _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None
 
 
 class MetaTime(dt.time):
     _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None
 
 
 class MetaDuration(dt.timedelta):
     _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None
 
 
 class MetaBytes(bytes):
@@ -667,15 +693,21 @@ def unascribed(value: Any) -> Any:
     return value
 
 
+def plain_type(t: MType) -> bool:
+    """Whether ``t`` is the plain type object of its kind (TypeValue.Number and the like): no facet, no
+    metadata. Desktop's New(value, meta, type) keeps any other type object (#392, MD25)."""
+    return t.facet is None and t.meta is None and "_identity" not in t.__dict__
+
+
 def ascribe_number(value: Any, t: MType) -> Any:
     """NumberValue.New(inner, meta, T) (TY31): the inner number itself when T is the ``type number`` object, else a
     new wrapper of the inner number (so wrappers never nest, and ``type number`` gives the plain number back). An enum
     type (Day.Type) is its own object, so it wraps (its identity is Number's, HL4). No range or integrality check."""
     inner = unascribed(value)
     meta = getattr(value, "_meta", None)                 # NewType keeps the metadata (MD4, MD25)
-    if t.facet is None and meta is None:
+    own = None if plain_type(t) else t
+    if own is None and meta is None:
         return inner
-    own = None if t.facet is None else t
     if isinstance(inner, DoubleDecimal):
         out: Any = AscribedDecimal(inner, own)
     elif isinstance(inner, int):
@@ -690,7 +722,7 @@ def ascribe_text(value: str, t: MType) -> Any:
     """TextValue.New(this, meta, T) (TY34): the value itself, a wrapper too, when T is the ``type text`` object, so a
     Character.Type text re-ascribed ``type text`` keeps Character.Type (unsettled (code): the NUC's probe 10); else a
     new wrapper of the string. No length or format check."""
-    if t.facet is None:
+    if plain_type(t):
         return value
     out = AscribedText(str.__str__(value), t)
     out._meta = getattr(value, "_meta", None)            # NewType keeps the metadata (MD5, MD25)

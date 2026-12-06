@@ -25,7 +25,7 @@ from .covid_lists import SelectedList
 from .dates import _int32, cast_error
 from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
-from .values import bare, force_keep, ascribe_number, ascribe_text  # TY31, TY34
+from .values import bare, force_keep, ascribe_number, ascribe_text, plain_type, MetaLogical  # TY31, TY34, MD25
 from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
                      decimal_number, force, kind_of)
 
@@ -262,7 +262,10 @@ def _replace_type_core(value: Any, t: Any) -> Any:
             return ascribe_number(value, t)              # TY31
         if kind == "text":
             return ascribe_text(value, t)                # TY34
-        return value                                     # TY35: no alias types
+        if kind == "logical":                           # LogicalValue.New(meta, type): a type object kept (MD25)
+            return value if plain_type(t) else MetaLogical(value, None, t)
+        from .metadata import _instant
+        return _instant(value, None, None if plain_type(t) else t)   # DateValue.New and the like (MD25)
     if kind == "list":
         from .list_types import cast_list
         return cast_list(value, t)                       # HX36, TY6: any list type; items not checked
