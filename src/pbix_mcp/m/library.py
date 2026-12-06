@@ -432,6 +432,9 @@ def _binary_decompress(data: Any, compression: Any) -> Any:
             return gzip.decompress(data)
     except (zlib.error, OSError, EOFError):
         raise _error("The data couldn't be decompressed.", "DataFormat.Error") from None
+    names = {-1: "None", 2: "Snappy", 3: "Brotli", 4: "LZ4", 5: "Zstandard"}   # Desktop's other kinds (#401)
+    if type(unascribed(compression)) is int and compression in names:
+        raise refused(_error(f"Binary.Decompress: Compression.{names[compression]} isn't supported yet."))
     raise _error(f"The compression type {compression!r} isn't supported.")
 
 
@@ -613,8 +616,13 @@ LIBRARY: dict[str, Any] = {
     "BinaryEncoding.Base64": 0,
     "BinaryEncoding.Hex": 1,
     "Binary.Decompress": _fn("Binary.Decompress", _binary_decompress, 2, 2),
+    "Compression.None": -1,                              # Desktop's seven (Library.cs, #401); only these two decompress here
     "Compression.GZip": 0,
     "Compression.Deflate": 1,
+    "Compression.Snappy": 2,
+    "Compression.Brotli": 3,
+    "Compression.LZ4": 4,
+    "Compression.Zstandard": 5,
     "Json.Document": _fn("Json.Document", _json_document, 1, 2),
     "Table.FromRows": _fn("Table.FromRows", lambda rows, columns=None: _rows_table(rows, columns, "Table.FromRows"), 1, 2),
     "#table": _fn("#table", lambda columns, rows: _rows_table(rows, columns, "#table"), 2, 2),
@@ -666,6 +674,9 @@ LIBRARY.update(LIST_TYPES); DECLARED_RETURNS.update(DECLARED_LIST_TYPES)  # noqa
 from .conversions import CONVERSIONS, DECLARED_CONVERSIONS, transform_column_types  # noqa: E402  (CV1-CV64)
 LIBRARY.update(CONVERSIONS); DECLARED_RETURNS.update(DECLARED_CONVERSIONS)  # noqa: E702
 LIBRARY["Table.TransformColumnTypes"] = transform_column_types
+from .metadata import ENUM_GROUPS  # noqa: E402
+for _g in ENUM_GROUPS:     # Desktop's IntEnumTypeValue exports (#401): number, documented with its members below
+    LIBRARY.setdefault(f"{_g}.Type", MType("number", facet=f"{_g}.Type"))
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
                          **{k: 4 for k in WEB}, **{k: 5 for k in PYTHON}}
 LIBRARY.update(TABLES)

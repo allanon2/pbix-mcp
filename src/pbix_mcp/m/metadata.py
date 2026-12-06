@@ -280,7 +280,13 @@ DECLARED_METADATA: dict[str, MType] = {"Value.Metadata": MType("record"), "Value
 # it when a resource is missing (LibraryDescription: Description = the name, LongDescription = the Description,
 # Category "", Examples {}), so the fields, their order and Documentation.Name are Desktop's and the prose isn't.
 
-ENUM_TYPES = {"Day.Type": "Day.", "RoundingMode.Type": "RoundingMode."}
+# Desktop's IntEnumTypeValue exports whose members the library holds (MD14, MD38; pivot-studio #401): ``<G>.Type`` is
+# number with Number's identity, documented with its members (``<G>.*``, by value). Groups and member values from
+# dotnet-mashup-src (Library.cs, LinesModule.cs, TableModule.cs, TextEncoding.cs: ``NewEnumValue``), checked equal.
+ENUM_GROUPS = ("BinaryEncoding", "BufferMode", "Compression", "CsvStyle", "Day", "ExtraValues", "GroupKind",
+               "JoinAlgorithm", "JoinKind", "MissingField", "Order", "Precision", "QuoteStyle", "RoundingMode",
+               "TextEncoding")
+ENUM_TYPES = {f"{g}.Type": f"{g}." for g in ENUM_GROUPS}
 PLAIN_CONSTANTS = frozenset({"Number.NaN", "Number.PositiveInfinity", "Number.NegativeInfinity",
                              "Number.Epsilon", "Number.PI", "Number.E"})
 

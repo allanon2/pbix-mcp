@@ -276,6 +276,11 @@ class TestTables:
         assert tier(1) == {
             "Binary.FromText", "BinaryEncoding.Base64", "BinaryEncoding.Hex", "Binary.Decompress", "Compression.GZip",
             "Compression.Deflate", "Json.Document", "Table.FromRows", "#table", "Table.TransformColumnTypes",
+            # #401: Desktop's other compression kinds and the enum types (pbix_mcp.m.metadata.ENUM_GROUPS)
+            "Compression.None", "Compression.Snappy", "Compression.Brotli", "Compression.LZ4", "Compression.Zstandard",
+            "BinaryEncoding.Type", "BufferMode.Type", "Compression.Type", "CsvStyle.Type", "ExtraValues.Type",
+            "GroupKind.Type", "JoinAlgorithm.Type", "JoinKind.Type", "MissingField.Type", "Order.Type", "Precision.Type",
+            "QuoteStyle.Type", "TextEncoding.Type",
             "Table.Combine", "Int64.Type", "Currency.Type", "Percentage.Type", "#infinity", "#nan", "#date", "#datetime",
             "#datetimezone", "#time", "#duration",
             # #105: a date table's functions (pbix_mcp.m.dates)

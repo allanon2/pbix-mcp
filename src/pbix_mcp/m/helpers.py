@@ -31,6 +31,7 @@ from .covid_lists import MISSING, SelectedList
 from .dates import _custom, _BadFormat, _int32, _Unsupported, cast_error
 from .values import ANY, CellError, Function, MError, MType, Record, Table, force, force_keep, kind_of
 from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
+from .metadata import ENUM_TYPES  # noqa: E402
 
 # --- types (HL1-HL8) -------------------------------------------------------------------------------------------
 
@@ -42,7 +43,7 @@ _KIND_NAMES = {"action": "Action", "any": "Any", "anynonnull": "Any", "binary": 
                "list": "List", "logical": "Logical", "none": "None", "null": "Null", "number": "Number",
                "record": "Record", "table": "Table", "text": "Text", "time": "Time", "type": "Type"}
 # HL4: an enum type (Day.Type) reports Number's identity
-_ENUM_FACETS = frozenset({"Day.Type", "RoundingMode.Type"})   # IntEnumTypeValue (HL4); CV26
+_ENUM_FACETS = frozenset(ENUM_TYPES)                          # IntEnumTypeValue (HL4); CV26; every group (#401)
 
 
 def type_kind(t: MType) -> str:
