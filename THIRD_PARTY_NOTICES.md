@@ -85,7 +85,8 @@ in the `pbix-mcp` distribution.
 - Used for: `src/pbix_mcp/m/dtexact.py` is a Python translation of the strict
   `DateTime.TryParseExact` and `DateTimeOffset.TryParseExact`; `dtparse.py`'s zone
   reading (HandleTimeZone, ParseTimeZone) and its Framework-only rules follow it,
-  and `conversions.py` translates AdjustTimeZoneToLocal.
+  and `conversions.py` translates AdjustTimeZoneToLocal; `zones.py` translates
+  `mscorlib/system/timezoneinfo.cs`'s GetUtcOffset and GetUtcOffsetFromUtc.
 - Notice: Copyright (c) Microsoft Corporation. Licensed under the MIT License
   (the same permission notice as above).
 

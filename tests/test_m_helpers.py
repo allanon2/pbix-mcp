@@ -295,8 +295,15 @@ def test_from_errors():
         assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't convert to DateTimeZone."), expr
     for expr in ('DateTimeZone.From(#date(2024,1,1), "xx-bogus")', 'DateTimeZone.From(null, "xx-bogus")'):
         assert err(expr).message == "The specified culture is not supported."
-    # Windows applies a zone's earliest rule to every earlier date (1950-01-01 is +11:00 on the NUC): refused here
-    assert "Windows' own zone rules" in refusal("DateTimeZone.From(#datetime(1950,1,1,0,0,0))").message
+    # Windows applies a zone's earliest rule to every earlier date: 1950-01-01 is +11:00 on the NUC (HL53, #380), held
+    # for every zone Windows names; a zone it can't name (one read from a file has no name) is refused before 2008
+    sydney = ZoneInfo("Australia/Sydney")
+    assert ev("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=sydney) == dtz(1950, 1, 1, 0, 0, 0, h=11)
+    assert ev("DateTimeZone.From(#datetime(1950,7,1,0,0,0))", time_zone=sydney) == dtz(1950, 7, 1, 0, 0, 0, h=10)
+    import zoneinfo
+    with open(zoneinfo.TZPATH[0] + "/Australia/Sydney", "rb") as f:
+        unnamed = ZoneInfo.from_file(f)
+    assert "Windows' own zone rules" in refusal("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=unnamed).message
     assert ev("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=10))) == \
         dtz(1950, 1, 1, 0, 0, 0, h=10)
 

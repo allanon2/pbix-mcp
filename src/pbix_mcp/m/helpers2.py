@@ -9,7 +9,7 @@ error, an error met while hashing a nested value) ends the enumeration, as List.
 Known differences: a list carries no item type (HX4, HX20, HX32: ``Value.Type`` of these lists is ``type list``, as of
 every list the fork makes); Value.ReplaceType to a primitive type with a facet (``Int64.Type``) is refused, since the
 fork's numbers carry no ascribed type; times keep 1 µs, not 100 ns (FromFileTime's last digit); the engine zone's
-offset before 2008 is refused (HL53, #380).
+offset before 2008 is refused for a zone Windows can't name (HL53, #380).
 """
 from __future__ import annotations
 
@@ -449,7 +449,7 @@ def _from_file_time(evaluator: Any, zoned: bool) -> Function:
             raise _err(f"We couldn't convert to {word}.", v, "DataFormat.Error")
         utc = _FILE_TIME_EPOCH + dt.timedelta(microseconds=n // 10)   # 1 µs kept, not 100 ns
         zone = engine_zone(evaluator)
-        _windows_rules(utc, zone)                        # HX50: Windows' rules before 2008 aren't held
+        _windows_rules(utc, zone)                        # HX50: a zone Windows can't name, before 2008
         try:
             local = utc.astimezone(zone)                 # HX50: the true offset
         except OverflowError:                            # HX51: past 9999 on the wall clock, unsettled

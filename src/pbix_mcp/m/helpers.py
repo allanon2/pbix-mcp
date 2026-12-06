@@ -10,8 +10,8 @@ enumeration fails (a List.Select's), which ends it.
 
 DateTimeZone: the engine's zone is the evaluator's ``time_zone`` (None: the machine's). A wall time gets its offset
 as Windows' ``TimeZoneInfo.GetUtcOffset`` gives it (HL54): the standard offset in the repeated hour and in the
-skipped one. The zone's rules are the tz database's, not Windows' (HL53): they differ before a zone's first Windows
-rule, and an offset that isn't whole minutes (a tz database LMT) is refused.
+skipped one. A zone Windows names takes Windows' own rules (HL53, zones.py, #380); any other zone keeps the tz database's,
+refused before 2008 and wherever its offset isn't whole minutes (a tz database LMT).
 
 Known differences: no type carries facets or metadata (HL8, HL20-HL22: all null, exact for every type the fork
 builds); text without an offset parses only in the cultures ``dtparse`` holds, and text naming a zone past the ISO
@@ -393,7 +393,10 @@ def _local_zone() -> dt.tzinfo:
 
 
 def engine_zone(evaluator: Any) -> dt.tzinfo:
-    return evaluator.time_zone if evaluator.time_zone is not None else _local_zone()
+    """The engine's zone as Desktop's TimeZoneInfo reads it: a tz database zone Windows names is that Windows zone,
+    with Windows' rules (#380); any other zone is kept."""
+    from .zones import windows_zone
+    return windows_zone(evaluator.time_zone if evaluator.time_zone is not None else _local_zone())
 
 
 def _whole_minutes(off: dt.timedelta) -> dt.timedelta:
@@ -406,20 +409,25 @@ def _whole_minutes(off: dt.timedelta) -> dt.timedelta:
 
 # Measured 2026-12-02 (NUC, AUS Eastern): Windows applies a zone's earliest rule to every earlier date (1899-12-30,
 # 1900-01-01 and 1950-01-01 are all +11:00 daylight time), where the tz database has the zone's real history. Its rules
-# aren't held here, so an offset before 2008 (when Windows' current rules start for most zones) is refused.
+# are held for every zone Windows names (zones.py, #380); for any other zone (one read from a file, or a name Windows
+# doesn't map) an offset before 2008 (when Windows' current rules start for most zones) is refused.
 _WINDOWS_RULES_FROM = dt.datetime(2008, 1, 1)
 
 
 def _windows_rules(when: dt.datetime, zone: dt.tzinfo) -> None:
-    if not isinstance(zone, dt.timezone) and when.replace(tzinfo=None) < _WINDOWS_RULES_FROM:
+    from .zones import WindowsZone
+    if not isinstance(zone, (dt.timezone, WindowsZone)) and when.replace(tzinfo=None) < _WINDOWS_RULES_FROM:
         raise Refusal("Expression.Error", "The engine zone's offset before 2008 follows Windows' own zone rules (its "
-                                         "earliest rule applies to every earlier date), which aren't held here: not "
-                                         "supported yet.")
+                                         "earliest rule applies to every earlier date), which aren't held for a zone "
+                                         "Windows doesn't name: not supported yet.")
 
 
 def wall_offset(wall: dt.datetime, zone: dt.tzinfo) -> dt.timedelta:
     """``TimeZoneInfo.GetUtcOffset(wall)`` with NoThrowOnInvalidTime (HL54): the engine zone's offset of a wall time,
     the standard one for an ambiguous or a skipped time (Python's fold=0 would give the daylight one)."""
+    from .zones import WindowsZone
+    if isinstance(zone, WindowsZone):                    # GetUtcOffset itself (#380)
+        return dt.timedelta(microseconds=zone.offset_of_wall(zone.ticks_of(wall)) // 10)
     _windows_rules(wall, zone)
     a, b = wall.replace(tzinfo=zone, fold=0), wall.replace(tzinfo=zone, fold=1)
     off = a.utcoffset()

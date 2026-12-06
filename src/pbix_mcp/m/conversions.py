@@ -111,8 +111,8 @@ def _from_ticks(ticks: int) -> dt.timedelta:
 
 def _engine_wall(v: dt.datetime, evaluator: Any) -> dt.datetime:
     """``UtcDateTime.AdjustForTimeZone(TimeZone)`` (TZH 35-38): the UTC instant as the engine zone's wall time, the
-    offset dropped; ConvertTimeFromUtc clamps to DateTime's range (W6). Before 2008 Windows' own zone rules apply,
-    which aren't held here: refused (HL53)."""
+    offset dropped; ConvertTimeFromUtc clamps to DateTime's range (W6). Windows' own zone rules apply (HL53,
+    zones.py, #380); before 2008 a zone Windows can't name is refused."""
     from .helpers import _windows_rules, engine_zone
     zone = engine_zone(evaluator)
     try:
@@ -1027,7 +1027,7 @@ def _to_local(wall: dt.datetime, offset: int, evaluator: Any, time_only: bool = 
     AdjustTimeZoneToLocal: a wall time on 0001-01-01 less the offset plus the engine zone's offset of now (bTimeOnly)
     or of that wall time, wrapped by a day when negative; else the UTC instant (wall less offset) as the engine
     zone's wall time, or, when that UTC time is outside DateTime's range, plus the zone's offset of the wall time.
-    A result outside the range fails (None). Before 2008 Windows' own zone rules apply, not held: refused (HL53)."""
+    A result outside the range fails (None). Windows' own zone rules apply (HL53, #380)."""
     from .helpers import _wall_ticks, _windows_rules, engine_zone, wall_offset
     zone = engine_zone(evaluator)
 
