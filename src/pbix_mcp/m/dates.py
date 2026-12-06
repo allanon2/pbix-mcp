@@ -560,8 +560,8 @@ def _pad_start(text: Any, count: Any, character: Any = None, runes: bool = False
         raise MError("Expression.Error", "The value isn't a single-character string.",
                      Record.of({"Value": character}))
     size = len(units(text))
-    if size >= n:
-        return text
+    if size >= n:                     # LegacyUtf16Mode pads a new string even here: no metadata (MD37, measured)
+        return str(text)
     return join_units(pad * (n - size) + text)        # PadLeft's UTF-16 units: a padding half meets the text's
 
 

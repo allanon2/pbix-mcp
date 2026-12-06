@@ -215,6 +215,8 @@ DROP = [
     ("Text.Replace replacing", 'Text.Replace("ab" meta [k = 1], "a", "c")'),
     ("Text.Replace not found", 'Text.Replace("ab" meta [k = 1], "z", "c")'),
     ("Text.Start cut", 'Text.Start("abc" meta [k = 1], 1)'),
+    ("Text.PadStart, no padding", 'Text.PadStart("ab" meta [k = 1], 1)'),              # measured (md_p4f 6)
+    ("Text.BeforeDelimiter, not found", 'Text.BeforeDelimiter("ab" meta [k = 1], ",")'),  # measured (md_p4f 7)
     ("Table.AddIndexColumn row 1", 'Table.AddIndexColumn(#table({"a"}, {{0}, {0}}), "i", 7 meta [k = 1]){1}[i]'),
 ]
 
@@ -281,7 +283,9 @@ def test_documentation():
     assert ev("Value.Type(Number.NaN) = type number") is True
     assert ev(N("Value.Type(#nan)")) == 0                                         # MD38: a literal
     assert ev('Value.Metadata(JoinKind.Inner)[Documentation.Name]') == "JoinKind.Inner"          # MD31, MD38
-    assert ev(N("JoinKind.Inner")) == 1                                           # no resource: no Description
+    assert ev('Text.Combine(Record.FieldNames(Value.Metadata(JoinKind.Inner)), ",")') == \
+        "Documentation.Name,Documentation.Description"                              # measured (Day.Sunday, RoundingMode.Down)
+    assert ev(N("RelativePosition.FromEnd")) == 1                               # an M literal: its Name only
     assert ev(N("Value.Type(JoinKind.Inner)")) == 5
     assert ev("JoinKind.Inner = 0") is True
     assert ev(N("JoinKind.Inner + 0")) == 0
@@ -334,3 +338,17 @@ def test_a_carrier_loads_as_its_plain_value():
     assert model_value(ev("null meta [a = 1]"), "string") is None
     assert model_value(ev("7 meta [a = 1]"), "int64") == 7
     assert model_value(ev('"x " meta [a = 1]'), "string") == "x"
+
+
+# --- a table built from a table type has that type (measured: md_p4e_domains_schema row 4) ---------------------------
+
+T = '(type table [c = (type text meta [Documentation.FieldCaption = "own"])] meta [Documentation.FieldCaption = [c = "tbl"]])'
+
+
+@pytest.mark.parametrize("m", [f"#table({T}, {{}})", f"Table.FromRows({{}}, {T})", f"Table.FromColumns({{{{}}}}, {T})"])
+def test_the_given_table_type_is_kept(m):
+    assert ev(f"Table.Schema({m})[FieldCaption]{{0}}") == "tbl"              # the table type's caption first (MD34)
+
+
+def test_the_given_table_type_is_the_type():
+    assert ev("let t = type table [c = text] in Value.Type(#table(t, {})) = t") is True   # ToTable(tableTypeValue)

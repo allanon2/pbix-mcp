@@ -324,7 +324,10 @@ def document_exports(library: dict) -> None:
                 continue                                  # #nan, #infinity: literals, documented only as functions
             typed = _typed_number(v, _documented_type_of(v, name))     # v.ReplaceType(Value.Type(v) meta doc)
             if name not in PLAIN_CONSTANTS:
-                typed = new_meta(typed, Record({"Documentation.Name": Thunk.of(name)}))   # NewEnumValue (MD31)
+                doc = {"Documentation.Name": Thunk.of(name)}
+                if not name.startswith("RelativePosition."):      # M literals with a Name only (MD38)
+                    doc["Documentation.Description"] = Thunk.of(name)   # NewEnumValue; the missing-resource text
+                typed = new_meta(typed, Record(doc))              # NewEnumValue (MD31, MD38)
             library[name] = typed
             for enum, prefix in ENUM_TYPES.items():
                 if name.startswith(prefix):

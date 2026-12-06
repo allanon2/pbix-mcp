@@ -1007,7 +1007,9 @@ def _from_columns(lists: Any, columns: Any = None) -> Table:
         rows = [[c[i] if i < len(c) else None for c in items] for i in range(height)]
         return Table(list(names), rows, list(types))
     if typed:                                      # a column that isn't a list fails the table when read
-        return LazyTable(read, lambda: list(names), lambda: list(types))
+        t = LazyTable(read, lambda: list(names), lambda: list(types))
+        object.__setattr__(t, "_own_type", columns)  # FromColumnsTableValue(…, tableTypeValue): the given type
+        return t
     return read()                                  # here it fails the call
 
 

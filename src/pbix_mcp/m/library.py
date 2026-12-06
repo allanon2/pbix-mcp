@@ -495,7 +495,10 @@ def _rows_table(rows: Any, columns: Any, what: str) -> Table:
     for i, r in enumerate(rows):
         if len(r) != len(names):
             raise _error(f"{what}: row {i} has {len(r)} values and the table {len(names)} columns.")
-    return Table(names, [list(r) for r in rows], types)
+    t = Table(names, [list(r) for r in rows], types)
+    if isinstance(columns, MType) and columns.kind == "table":
+        object.__setattr__(t, "_own_type", columns)     # ToTable(tableTypeValue): the given type, its metadata too
+    return t
 
 
 def _table_combine(tables: Any, columns: Any = None) -> Table:

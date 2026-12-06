@@ -333,7 +333,7 @@ def _before_delimiter(text: Any, delimiter: Any, index: Any = None) -> Any:
         positions.append(i)
         start = i + len(delimiter)
     if len(positions) <= n:
-        return text if where == FROM_START else ""
+        return str(text) if where == FROM_START else ""   # the combiner's new text: no metadata (MD37, measured)
     pos = positions[n] if where == FROM_START else positions[len(positions) - 1 - n]
     return text[:pos]
 
