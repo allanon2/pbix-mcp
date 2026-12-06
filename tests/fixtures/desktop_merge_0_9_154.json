@@ -1,0 +1,207 @@
+{
+ "_about": "Power BI Desktop 2.157's answers, 2026-12-06, over its loopback ADOMD connection, to these queries on the model tests/test_merge_0_9_154_keeps_ours.py builds (opened unsaved). Behaviour only: what Desktop returned.",
+ "cases": {
+  "var_lit": {
+   "dax": "EVALUATE ROW(\"v\", VAR v = \"a\" RETURN v = 1)",
+   "error": "Query (1, 38) DAX comparison operations do not support comparing values of type Text with values of type Integer. Consider using the VALUE or FORMAT function to convert one of the values."
+  },
+  "var_sel_none": {
+   "dax": "EVALUATE ROW(\"v\", VAR v = SELECTEDVALUE(Opp[Name]) RETURN IF(v = 1, 1, 0))",
+   "error": "Query (1, 62) DAX comparison operations do not support comparing values of type Text with values of type Integer. Consider using the VALUE or FORMAT function to convert one of the values."
+  },
+  "var_sel_a": {
+   "dax": "EVALUATE CALCULATETABLE(ROW(\"v\", VAR v = SELECTEDVALUE(Opp[Name]) RETURN IF(v = 1, 1, 0)), Opp[Name] = \"a\")",
+   "error": "Query (1, 77) DAX comparison operations do not support comparing values of type Text with values of type Integer. Consider using the VALUE or FORMAT function to convert one of the values."
+  },
+  "var_sel_cols": {
+   "dax": "EVALUATE SUMMARIZECOLUMNS(Opp[Name], \"v\", VAR v = SELECTEDVALUE(Opp[Name]) RETURN IF(v = 1, 1, 0))",
+   "error": "Query (1, 86) DAX comparison operations do not support comparing values of type Text with values of type Integer. Consider using the VALUE or FORMAT function to convert one of the values."
+  },
+  "direct_lit": {
+   "dax": "EVALUATE ROW(\"v\", \"a\" = 1)",
+   "error": "Query (1, 19) DAX comparison operations do not support comparing values of type Text with values of type Integer. Consider using the VALUE or FORMAT function to convert one of the values."
+  },
+  "addcol_order": {
+   "dax": "EVALUATE ROW(\"v\", COUNTROWS(ADDCOLUMNS(Opp, \"a\", 1, \"Name\", 2, \"a\", 3)))",
+   "error": "Query (1, 29) Function 'ADDCOLUMNS' cannot add column [Name] since it already exists."
+  },
+  "addcol_order2": {
+   "dax": "EVALUATE ROW(\"v\", COUNTROWS(ADDCOLUMNS(Opp, \"q\", 1, \"rank\", 2, \"Q\", 3)))",
+   "error": "Query (1, 29) Function 'ADDCOLUMNS' cannot add column [rank] since it already exists."
+  },
+  "row_dup_then_missing": {
+   "dax": "EVALUATE ROW(\"v\", COUNTROWS(ROW(\"a\", 1, \"A\", 2, \"b\", )))",
+   "error": "Query (1, 29) Argument '6' in ROW function is required."
+  },
+  "row_err_then_dup": {
+   "dax": "EVALUATE ROW(\"v\", COUNTROWS(ROW(\"a\", ERROR(\"boom\"), \"A\", 2)))",
+   "error": "Query (1, 29) Function 'ROW' cannot add column [A], as it has the same name with an existing column."
+  },
+  "sumcols_lit_value": {
+   "dax": "EVALUATE SUMMARIZECOLUMNS(Opp[Name], \"x\", \"Name\")",
+   "columns": [
+    "Opp[Name]",
+    "[x]"
+   ],
+   "types": [
+    "String",
+    "String"
+   ],
+   "rows": [
+    [
+     "a",
+     "Name"
+    ],
+    [
+     "b",
+     "Name"
+    ]
+   ]
+  },
+  "summarize_lit_value": {
+   "dax": "EVALUATE SUMMARIZE(Opp, Opp[Name], \"x\", \"Name\")",
+   "columns": [
+    "Opp[Name]",
+    "[x]"
+   ],
+   "types": [
+    "String",
+    "String"
+   ],
+   "rows": [
+    [
+     "a",
+     "Name"
+    ],
+    [
+     "b",
+     "Name"
+    ]
+   ]
+  },
+  "sumcols_filter_lit_value": {
+   "dax": "EVALUATE SUMMARIZECOLUMNS(Opp[Name], TREATAS({1}, Opp[Rank]), \"x\", \"Name\")",
+   "columns": [
+    "Opp[Name]",
+    "[x]"
+   ],
+   "types": [
+    "String",
+    "String"
+   ],
+   "rows": [
+    [
+     "a",
+     "Name"
+    ]
+   ]
+  },
+  "tocsv_sumcols": {
+   "dax": "EVALUATE ROW(\"v\", TOCSV(SUMMARIZECOLUMNS(Opp[Name], \"x\", \"Name\")))",
+   "columns": [
+    "[v]"
+   ],
+   "types": [
+    "String"
+   ],
+   "rows": [
+    [
+     "'Opp'[Name],[x]\na,Name\nb,Name"
+    ]
+   ]
+  },
+  "medianx_empty_text": {
+   "dax": "EVALUATE ROW(\"v\", MEDIANX(FILTER(Opp, Opp[Rank] > 5), Opp[Name]))",
+   "error": "Query (1, 55) MEDIANX does not support expressions of type string/Boolean/date."
+  },
+  "medianx_tbl_err": {
+   "dax": "EVALUATE ROW(\"v\", MEDIANX(ERROR(\"tbl\"), Opp[Name]))",
+   "error": "Query (1, 19) The MEDIANX function expects a table expression for argument '1', but a string or numeric expression was used."
+  },
+  "nonvisual_beside": {
+   "dax": "EVALUATE SUMMARIZECOLUMNS(Opp[Name], NONVISUAL(TREATAS({1}, Opp[Rank])), TREATAS({2}, Opp[Rank]), \"t\", SUM(Opp[Rank]))",
+   "error": "Query (1, 10) NONVISUAL function cannot be applied on non group-by columns."
+  },
+  "nonvisual_alone": {
+   "dax": "EVALUATE SUMMARIZECOLUMNS(Opp[Name], NONVISUAL(TREATAS({1}, Opp[Rank])), \"t\", SUM(Opp[Rank]))",
+   "error": "Query (1, 10) NONVISUAL function cannot be applied on non group-by columns."
+  },
+  "fmt_ja_long": {
+   "dax": "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", \"ja-JP\"))",
+   "columns": [
+    "[v]"
+   ],
+   "types": [
+    "String"
+   ],
+   "rows": [
+    [
+     "2026年1月6日"
+    ]
+   ]
+  },
+  "fmt_it_names": {
+   "dax": "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"dddd d mmmm yyyy\", \"it-IT\"))",
+   "columns": [
+    "[v]"
+   ],
+   "types": [
+    "String"
+   ],
+   "rows": [
+    [
+     "martedì 6 gennaio 2026"
+    ]
+   ]
+  },
+  "fmt_invariant_long": {
+   "dax": "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", \"\"))",
+   "columns": [
+    "[v]"
+   ],
+   "types": [
+    "String"
+   ],
+   "rows": [
+    [
+     "Tuesday, 06 January 2026"
+    ]
+   ]
+  },
+  "fmt_unknown_long": {
+   "dax": "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", \"xx-YY\"))",
+   "columns": [
+    "[v]"
+   ],
+   "types": [
+    "String"
+   ],
+   "rows": [
+    [
+     "Talaata, Qunxa Garablu 06, 2026"
+    ]
+   ]
+  },
+  "groupby_same_as_group": {
+   "dax": "EVALUATE GROUPBY(Opp, Opp[Name], \"Name\", SUMX(CURRENTGROUP(), Opp[Rank]))",
+   "columns": [
+    "Opp[Name]",
+    "[Name]"
+   ],
+   "types": [
+    "String",
+    "Int64"
+   ],
+   "rows": [
+    [
+     "a",
+     4
+    ],
+    [
+     "b",
+     2
+    ]
+   ]
+  }
+ }
+}

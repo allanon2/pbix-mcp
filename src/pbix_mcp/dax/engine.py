@@ -19607,14 +19607,35 @@ class DAXEngine:
         cache[key] = msg
         return msg
 
-    def _static_walk(self, expr: str, ctx: DAXContext, depth: int) -> Optional[str]:
+    def _env_static_code(self, text: str, ctx: DAXContext, env: Optional[dict]) -> Optional[str]:
+        """_static_code with the VARs in scope typed (``env``: name -> the
+        type code of its declared value, as _static_type reads a VAR block).
+        Power BI Desktop 2.157 (2026-12-06, #360): VAR v = "a" RETURN v = 1,
+        and VAR v = SELECTEDVALUE(Opp[Name]) RETURN IF(v = 1, 1, 0) even where
+        the VAR is BLANK at run time, are "DAX comparison operations do not
+        support comparing values of type Text with values of type Integer.
+        ..."; the VAR's name was no type, so they answered FALSE and 0."""
+        if not env:
+            return self._static_code(text, ctx)
+        text = text.strip()
+        if self._bare_column_ref(text, ctx):
+            return None
+        try:
+            code = self._static_type(text, ctx, env)
+        except Exception:
+            code = None
+        if code not in _STATIC_KIND or self._mixed_column(text, ctx):
+            return None
+        return code
+
+    def _static_walk(self, expr: str, ctx: DAXContext, depth: int, env: Optional[dict] = None) -> Optional[str]:
         if depth > 60:
             return None
         expr = expr.strip()
         if not expr:
             return None
         kind, data = (_PLAN_CACHE.get(expr) or _analyze_expr(expr))[0]
-        walk = lambda t: self._static_walk(t, ctx, depth + 1)   # noqa: E731
+        walk = lambda t: self._static_walk(t, ctx, depth + 1, env)   # noqa: E731
         if kind == _P_CMP:
             split = DAXEngine._cmp_split(expr)
             if not split:
@@ -19626,7 +19647,7 @@ class DAXEngine:
             inner = walk(left) or walk(right)
             if inner:
                 return inner
-            lc, rc = self._static_code(left.strip(), ctx), self._static_code(right.strip(), ctx)
+            lc, rc = self._env_static_code(left, ctx, env), self._env_static_code(right, ctx, env)
             if lc is not None and rc is not None and {_STATIC_KIND[lc], _STATIC_KIND[rc]} in _CMP_CLASH_PAIRS:
                 return (f"DAX comparison operations do not support comparing values of type {_STATIC_TYPE_NAME[lc]} "
                         f"with values of type {_STATIC_TYPE_NAME[rc]}. Consider using the VALUE or FORMAT function to "
@@ -19637,7 +19658,7 @@ class DAXEngine:
             inner = walk(left) or walk(right)
             if inner:
                 return inner
-            vc = self._static_code(left.strip(), ctx)
+            vc = self._env_static_code(left, ctx, env)
             tc = self._static_table_code(right, ctx)
             if vc is not None and tc is not None:
                 vk, tk = _STATIC_KIND[vc], _STATIC_KIND[tc]
@@ -19675,11 +19696,19 @@ class DAXEngine:
             return walk(data)
         if kind == _P_VARRET:
             decls, tail = _var_block_parts(expr)
-            for _name, value in decls:
-                m = walk(value)
+            env2 = dict(env or {})
+            for name, value in decls:
+                m = self._static_walk(value, ctx, depth + 1, env2)
                 if m:
                     return m
-            return walk(tail) if tail else None
+                if name is not None:
+                    # each VAR is typed by its value, in scope from the next
+                    # declaration on (a later one of the same name shadows it)
+                    try:
+                        env2[name.strip().lower()] = self._static_type(value, ctx, env2)
+                    except Exception:
+                        env2[name.strip().lower()] = None
+            return self._static_walk(tail, ctx, depth + 1, env2) if tail else None
         return None
 
     def _static_table_code(self, table_text: str, ctx: DAXContext) -> Optional[str]:
@@ -21823,10 +21852,20 @@ class DAXEngine:
         if len(args) < 2:
             return None
         row_expr = args[1].strip()
-        # (pivot-studio fork: upstream 0.9.154's static check of the row
-        # expression's type is not kept: it raised over an empty table and
-        # before the table's own error, which no capture measures; a row's
-        # value is checked below)
+        # the arguments' kinds are checked before any row is read, the
+        # table's first. Power BI Desktop 2.157 (2026-12-06, #360):
+        # MEDIANX(ERROR("tbl"), Opp[Name]) is "The MEDIANX function expects a
+        # table expression for argument '1', but a string or numeric
+        # expression was used." (it was tbl), and MEDIANX(FILTER(Opp,
+        # Opp[Rank] > 5), Opp[Name]) over no rows is "MEDIANX does not support
+        # expressions of type string/Boolean/date." (it was BLANK)
+        if self._scalar_table_arg(args[0], ctx):
+            raise _DAXEvaluationError(
+                "The MEDIANX function expects a table expression for argument '1', but a string or numeric "
+                "expression was used.")
+        if self._static_type(row_expr, ctx) in ('S', 'L', 'T'):
+            raise _DAXEvaluationError(
+                "MEDIANX does not support expressions of type string/Boolean/date.")
         table_ref = self._eval_expr(args[0].strip(), ctx)
         if not isinstance(table_ref, list):
             return None
@@ -21856,6 +21895,26 @@ class DAXEngine:
             # 0, over -3 and 0 -1; build_b254.py a_iter)
             return _cur_percentile(cur, Fraction(len(cur) - 1, 2))
         return statistics.median(sorted(values))
+
+    def _scalar_table_arg(self, text: str, ctx: DAXContext) -> bool:
+        """Is ``text``, given where a table is expected, a scalar expression
+        by its form: a literal, a scalar operator, a function the static
+        typing reads a type from (_static_type), or ERROR (whose value is a
+        scalar)? A VAR, a measure or a column reference is not judged here."""
+        t = text.strip()
+        kind, data = (_PLAN_CACHE.get(t) or _analyze_expr(t))[0]
+        if kind in (_P_CONST, _P_CMP, _P_IN, _P_LOGICAL, _P_NOT, _P_NEG, _P_BINARY, _P_CONCAT, _P_POW):
+            return True
+        if kind == _P_PAREN:
+            return self._scalar_table_arg(data, ctx)
+        if kind == _P_FUNC:
+            if data[0] == 'ERROR':
+                return True
+            try:
+                return self._static_type(t, ctx) is not None
+            except Exception:
+                return False
+        return False
 
     def _cur_numbers(self, values: list, row_expr: str, table_ref, ctx: DAXContext):
         """An iterator's numbers as Currency counts when they are Currency
@@ -23954,6 +24013,38 @@ class DAXEngine:
         on one column and headed a group column named by a literal value."""
         return self._fn_summarizecolumns_rows(args_str, ctx)
 
+    def _sumcols_grouped_columns(self, args: list, ctx: DAXContext) -> set:
+        """SUMMARIZECOLUMNS' group-by columns, (table, column) lower-cased:
+        its leading column references, and the columns ROLLUPADDISSUBTOTAL
+        and ROLLUPGROUP name among them."""
+        out: set = set()
+        for a in args:
+            st = a.strip()
+            up = st.upper()
+            if up.startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) and st.endswith(')'):
+                for inner in self._split_args(st[st.index('(') + 1:-1]):
+                    ref = self._column_arg(inner, ctx)
+                    if isinstance(ref, tuple) and len(ref) == 2:
+                        out.add((str(ref[0]).lower(), str(ref[1]).lower()))
+                continue
+            ref = self._column_arg(st, ctx)
+            if not (isinstance(ref, tuple) and len(ref) == 2):
+                break
+            out.add((str(ref[0]).lower(), str(ref[1]).lower()))
+        return out
+
+    @staticmethod
+    def _nonvisual_grouped_check(columns: list, grouped: set) -> None:
+        """NONVISUAL's filter may name only columns SUMMARIZECOLUMNS groups
+        by. Power BI Desktop 2.157 (2026-12-06, #360):
+        SUMMARIZECOLUMNS(Opp[Name], NONVISUAL(TREATAS({1}, Opp[Rank])), "t",
+        SUM(Opp[Rank])) is "NONVISUAL function cannot be applied on non
+        group-by columns.", with or without another filter beside it (it
+        answered the filtered rows)."""
+        for t, c in columns:
+            if (str(t).lower(), str(c).lower()) not in grouped:
+                raise _DAXEvaluationError("NONVISUAL function cannot be applied on non group-by columns.")
+
     def _fn_summarizecolumns_rows(self, args_str: str, ctx: DAXContext) -> Any:
         """SUMMARIZECOLUMNS(groupBy1, ..., name, expression) — summarize with measures.
         Simplified: treats it like SUMMARIZE for the group-by columns."""
@@ -23980,9 +24071,12 @@ class DAXEngine:
         # inner table as a filter (Desktop: TREATAS({"X"}, K[grp]) under
         # NONVISUAL narrows the result to the X group, 350).
         kept = []
+        grouped = None
         for a in args:
             st = a.strip()
             if st.upper().startswith('NONVISUAL') and st.endswith(')'):
+                if grouped is None:
+                    grouped = self._sumcols_grouped_columns(args, ctx)
                 inner_f = st[st.index('(') + 1:-1].strip()
                 # a filter table's error is not caught either
                 # (#267; build_b255d.py r34)
@@ -23990,6 +24084,7 @@ class DAXEngine:
                 if (isinstance(fres, tuple) and len(fres) == 3
                         and fres[0] == '__TREATAS__'):
                     (_t, _c), _vals = fres[1], fres[2]
+                    self._nonvisual_grouped_check([(_t, _c)], grouped)
                     ctx = ctx.with_filters({f"{_t}.{_c}": list(_vals)})
                     continue
                 frows = ([r for r in fres
@@ -24006,6 +24101,7 @@ class DAXEngine:
                         else:
                             for k, v in self._row_cols(r).items():
                                 filters.setdefault(f"{t}.{k}", []).append(v)
+                    self._nonvisual_grouped_check([tuple(k.split('.', 1)) for k in filters], grouped)
                     ctx = ctx.with_filters(
                         {k: list(dict.fromkeys(v))
                          for k, v in filters.items()})
@@ -24996,17 +25092,26 @@ class DAXEngine:
         for k, a in enumerate(args):
             if not a.strip():
                 raise _DAXEvaluationError(f"Argument '{k + 1}' in ROW function is required.")
+        # every name before any value: Power BI Desktop 2.157 (2026-12-06,
+        # #360): ROW("a", ERROR("boom"), "A", 2) is "Function 'ROW' cannot
+        # add column [A], as it has the same name with an existing column."
+        # (it was boom), while a missing argument is named before a duplicate
+        # (above; ROW("a", 1, "A", 2, "b", ) is Argument '6')
         seen: set = set()
+        names = []
+        for k in range(0, len(args) - 1, 2):
+            col_name = self._eval_expr(args[k].strip(), ctx)
+            col_name_str = str(col_name) if col_name else f"col_{k}"
+            if col_name_str.lower() in seen:
+                raise _DAXEvaluationError(
+                    f"Function 'ROW' cannot add column [{col_name_str}], as it has the same "
+                    "name with an existing column.")
+            seen.add(col_name_str.lower())
+            names.append(col_name_str)
         try:
             while i + 1 < len(args):
-                col_name = self._eval_expr(args[i].strip(), ctx)
+                col_name_str = names[i // 2]
                 col_val = self._eval_expr(args[i + 1].strip(), ctx)
-                col_name_str = str(col_name) if col_name else f"col_{i}"
-                if col_name_str.lower() in seen:
-                    raise _DAXEvaluationError(
-                        f"Function 'ROW' cannot add column [{col_name_str}], as it has the same "
-                        "name with an existing column.")
-                seen.add(col_name_str.lower())
                 row[col_name_str] = col_val
                 if first_name is None:
                     first_name = col_name_str

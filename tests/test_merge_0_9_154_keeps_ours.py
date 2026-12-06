@@ -5,9 +5,11 @@ merge, 2026-11-22); the expected values are .9's own, asked of .9.
 
 Labels: the IFERROR / ISERROR cases and the date formats follow measured rules
 (#344: Desktop's type check is not caught; #373: en-CA prints "/" as "-"). The
-order of two errors in ADDCOLUMNS and ROW, a literal value heading, and
-MEDIANX over an empty or failing table are NOT measured: they pin .9's answer
-so a later merge cannot change it silently, and want a Desktop check.
+rest were .9's answers, unmeasured; Power BI Desktop 2.157 answered them
+2026-12-06 (test_desktop_merge_0_9_154.py, by the query route): ADDCOLUMNS'
+and ROW's missing-argument order and the literal value headings as .9, while
+ROW names a duplicate before a value's error and MEDIANX checks its
+arguments' kinds before any row (#360). Each now holds Desktop's answer.
 """
 from __future__ import annotations
 
@@ -35,20 +37,25 @@ CASES = {
     "fmt_ca_escaped": (f'FORMAT({D}, "dd\\/MM/yyyy", "en-CA")', "06\\/01-2026"),
     "fmt_ca_quoted": (f'FORMAT({D}, "dd""/""MM", "en-CA")', '06"/"01'),
     "fmt_au_plain": (f'FORMAT({D}, "d/MM/yyyy", "en-AU")', "6/01/2026"),
-    # .9's answers, not measured
+    # .9's answers, measured on Desktop 2.157 2026-12-06 (#360)
     "addcol_order": ('COUNTROWS(ADDCOLUMNS(Opp, "a", 1, "Name", 2, "a", 3))',
                      (ERR, "Function 'ADDCOLUMNS' cannot add column [Name] since it already exists.")),
     "addcol_order2": ('COUNTROWS(ADDCOLUMNS(Opp, "q", 1, "rank", 2, "Q", 3))',
                       (ERR, "Function 'ADDCOLUMNS' cannot add column [rank] since it already exists.")),
     "row_dup_then_missing": ('COUNTROWS(ROW("a", 1, "A", 2, "b", ))',
                              (ERR, "Argument '6' in ROW function is required.")),
-    "row_err_then_dup": ('COUNTROWS(ROW("a", ERROR("boom"), "A", 2))', (ERR, "boom")),
+    "row_err_then_dup": ('COUNTROWS(ROW("a", ERROR("boom"), "A", 2))',
+                         (ERR, "Function 'ROW' cannot add column [A], as it has the same name with an existing "
+                               "column.")),
     "sumcols_lit_value": ('TOCSV(SUMMARIZECOLUMNS(Opp[Name], "x", "Name"))', "'Opp'[Name],[x]\na,Name\nb,Name"),
     "summarize_lit_value": ('TOCSV(SUMMARIZE(Opp, Opp[Name], "x", "Name"))', "'Opp'[Name],[x]\na,Name\nb,Name"),
     "sumcols_filter_lit_value": ('TOCSV(SUMMARIZECOLUMNS(Opp[Name], TREATAS({1}, Opp[Rank]), "x", "Name"))',
                                  "'Opp'[Name],[x]\na,Name"),
-    "medianx_empty_text": ("MEDIANX(FILTER(Opp, Opp[Rank] > 5), Opp[Name])", None),
-    "medianx_tbl_err": ('MEDIANX(ERROR("tbl"), Opp[Name])', (ERR, "DAX ERROR(): tbl")),
+    "medianx_empty_text": ("MEDIANX(FILTER(Opp, Opp[Rank] > 5), Opp[Name])",
+                           (ERR, "MEDIANX does not support expressions of type string/Boolean/date.")),
+    "medianx_tbl_err": ('MEDIANX(ERROR("tbl"), Opp[Name])',
+                        (ERR, "The MEDIANX function expects a table expression for argument '1', but a string or "
+                              "numeric expression was used.")),
 }
 MEASURES = {"clash_m": "IF(MAX(Opp[Name]) = 1, 1, 0)", "clash_lit": '"a" = 1', "clash_in": '1 IN {1, "a"}'}
 
