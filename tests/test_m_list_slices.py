@@ -3,7 +3,7 @@ Combine, rule by rule (audit-m-lists.md, LX1-LX35; read from Desktop 2.157's eng
 against Desktop's measured answers by pivot-studio's test_m_desktop (ty_probe_01-04)."""
 import pytest
 
-from pbix_mcp.m import MError, evaluate as _evaluate
+from pbix_mcp.m import MError, Refusal, evaluate as _evaluate
 from pbix_mcp.m.values import force
 
 
@@ -27,6 +27,12 @@ def err(m: str) -> MError:
 
 def message(m: str) -> str:
     return err(m).message
+
+
+def refusal_message(m: str) -> str:
+    with pytest.raises(Refusal) as e:
+        _read(evaluate(m))
+    return e.value.message
 
 
 # --- LX4, LX5: the range errors' argument names and CountOrCondition --------------------------------------------------
@@ -264,7 +270,7 @@ def test_sort_ties_follow_introsort():
 
 
 def test_bad_comparer():
-    assert message("List.Sort({1..40}, (x, y) => -1)") == \
+    assert refusal_message("List.Sort({1..40}, (x, y) => -1)") == \
         "List.Sort: a comparer giving inconsistent results isn't supported yet."           # LX33
     assert message('Table.Sort(Table.FromColumns({{1..40}}), (x, y) => -1)[Column1]') == \
         "The custom comparer resulted in an invalid sort."                                  # S10

@@ -37,6 +37,7 @@ from .tables import _need_table, row_record
 from .tables import _raiser
 from .values import (ANY, CellError, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, Thunk, bare, force,
                      keep_row, kind_of)
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 ASCENDING, DESCENDING = 0, 1                      # Order.Type
 BUFFER_EAGER, BUFFER_DELAYED = 1, 2               # BufferMode.Type
@@ -92,7 +93,7 @@ def lax_compare(a: Any, b: Any) -> int:
         x16, y16 = a.encode("utf-16-be"), b.encode("utf-16-be")
         return (x16 > y16) - (x16 < y16)
     if ka == "binary":
-        raise _error("Table.Sort: ordering binary values isn't supported yet.")
+        raise refused(_error("Table.Sort: ordering binary values isn't supported yet."))
     return (a > b) - (a < b)                       # dates, datetimes, datetimezones (by instant), times, durations, logicals
 
 
@@ -806,8 +807,8 @@ def _agg_type(fn: Function, given: Any) -> MType:
     """The column's type: the given one, else the function's declared return type (any for an each)."""
     if given is _NO_TYPE:
         if fn.node is None:                        # a library function's declared return type isn't kept
-            raise _error("Table.Group: the column type of an aggregation by a library function isn't supported "
-                         "yet; give its type.")
+            raise refused(_error("Table.Group: the column type of an aggregation by a library function isn't supported "
+                         "yet; give its type."))
         return fn.returns or ANY
     t = force(given)
     if not isinstance(t, MType):

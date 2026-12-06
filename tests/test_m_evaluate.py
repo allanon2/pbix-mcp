@@ -7,7 +7,7 @@ import math
 import pytest
 
 from pbix_mcp.builder import _build_enter_data_m
-from pbix_mcp.m import LIBRARY_NAMES, CellError, MError, Record, Table, evaluate, force_table
+from pbix_mcp.m import LIBRARY_NAMES, CellError, MError, Record, Refusal, Table, evaluate, force_table
 from pbix_mcp.m.library import number_from_text
 from pbix_mcp.m.load import load_rows, model_value
 
@@ -34,7 +34,7 @@ class TestLanguage:
         # expressions (ReadSharedExpression, ReadSectionsExpression), never an identifier lookup. Not supported here:
         # an explicit error, also where a #"#shared" binding is in scope.
         for expr in (word, f'let #"{word}" = 1 in {word}', f'[#"{word}" = 1, x = {word}][x]'):
-            with pytest.raises(MError) as e:
+            with pytest.raises(Refusal) as e:
                 evaluate(expr)
             assert (e.value.reason, e.value.message) == ("Expression.Error", f"{word} isn't supported yet.")
         assert evaluate(f'let #"{word}" = 1 in #"{word}"') == 1
@@ -162,10 +162,10 @@ class TestConversions:
         assert e.value.reason == "DataFormat.Error"
 
     def test_another_culture_is_an_error_not_a_guess(self):
-        # the cell that needs the culture's data refuses it (per cell, as Desktop's converters read the culture)
-        cell = self.transform(['"1,5"'], "type number", '"de-DE"')[0]
-        assert isinstance(cell, CellError) and cell.error.message == "Parsing a number in the culture 'de-DE' isn't " \
-                                                                     "supported yet."
+        # the cell that needs the culture's data refuses it, and a refusal is no cell error: the step is refused (#399)
+        with pytest.raises(Refusal) as e:
+            self.transform(['"1,5"'], "type number", '"de-DE"')
+        assert e.value.message == "Parsing a number in the culture 'de-DE' isn't supported yet."
 
     def test_en_au_reads_day_first(self):
         # As a Desktop refresh reads them with an explicit "en-AU" culture.
@@ -483,11 +483,13 @@ class TestReviewFindings:
             assert model_value(datetime_to_ole(d), "dateTime") == d
 
     def test_text_from_refuses_what_no_source_shows(self):
-        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {#infinity}, {1.2345678901234567e19 + 0}, '
-                     '{#datetime(2015, 11, 20, 10, 59, 0.5)}, {#time(1, 2, 3)}}), {{"c", type text}})')
+        t = evaluate('Table.TransformColumnTypes(#table({"c"}, {{3}, {1.2345678901234567e19 + 0}}), {{"c", type text}})')
         # a whole double past a long writes (decimal)double's 15 digits (N9, measured 2026-12-01, review x3)
-        assert t.rows[0][0] == "3" and t.rows[2][0] == "12345678901234600000"
-        assert all(isinstance(r[0], CellError) for i, r in enumerate(t.rows) if i not in (0, 2))
+        assert t.rows[0][0] == "3" and t.rows[1][0] == "12345678901234600000"
+        # what no source shows is refused, and a refusal is no cell error: the whole step is refused (#399)
+        for cell in ("#infinity", "#datetime(2015, 11, 20, 10, 59, 0.5)", "#time(1, 2, 3)"):
+            with pytest.raises(Refusal, match="to text isn't supported yet"):
+                evaluate(f'Table.TransformColumnTypes(#table({{"c"}}, {{{{3}}, {{{cell}}}}}), {{{{"c", type text}}}})').rows
 
 
 class TestDesktopRefresh:

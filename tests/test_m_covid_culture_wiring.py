@@ -3,7 +3,7 @@ Framework's CompareInfo answers measured on Windows 10.0.26300 on 2026-12-01 (th
 tests/test_m_covid_culture_match.py): a soft hyphen is ignorable, IgnoreCase keeps width, Ordinal sees every unit."""
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 
 SHY = "#(00AD)"
 
@@ -34,6 +34,6 @@ def test_distinct_under_a_culture():
 
 def test_unverified_culture_refused_at_use():
     assert evaluate('Comparer.FromCulture("fr-FR") is function') is True
-    with pytest.raises(MError) as e:
+    with pytest.raises(Refusal) as e:
         evaluate('Text.Contains("abc", "a", Comparer.FromCulture("fr-FR"))')
     assert e.value.message.startswith("Comparer.FromCulture's culture-sensitive comparison isn't supported yet")

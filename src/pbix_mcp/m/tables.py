@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from .values import bare, force_keep, unascribed       # TY32: an ascribed number is a number
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (ANY, CellError, ErrorRow, ExtraValuesRow, Function, LazyTable, MError, MType, Record, Table,
                      Thunk, force, keep_row, kind_of, project_row)
 
@@ -106,8 +107,8 @@ def _rename_columns(table: Any, renames: Any, missing: Any = None) -> Table:
     repeated = next((n for n in named if named.count(n) > 1 and not (checked.count([n, n]) == 1
                                                                      and named.count(n) == 2)), None)
     if repeated is not None:
-        raise _error(f"Table.RenameColumns: '{repeated}' is in more than one rename; whether they apply in order or "
-                     "at once isn't known yet.")
+        raise refused(_error(f"Table.RenameColumns: '{repeated}' is in more than one rename; whether they apply in order or "
+                     "at once isn't known yet."))
     for old, new in checked:
         if old not in columns:
             if mode == MISSING_IGNORE:
@@ -278,7 +279,7 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
         all_scalars = bool(options["PromoteAllScalars"]) if "PromoteAllScalars" in options else False
         culture = options["Culture"] if "Culture" in options else default_culture if all_scalars else culture
         if culture not in CULTURES:
-            raise _error(f"Table.PromoteHeaders: the culture {culture!r} isn't supported yet.")
+            raise refused(_error(f"Table.PromoteHeaders: the culture {culture!r} isn't supported yet."))
     if not t.rows:
         return _keys(Table(list(t.columns), [], list(t.types)), t)
     first = []
@@ -395,10 +396,10 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
         raise MError("Expression.Error", "The value for a 'ExtraValues.Type' enumeration was not one of the allowed "
                      "values: 'ExtraValues.List, ExtraValues.Error, ExtraValues.Ignore'.", extra)
     if splitter is None:
-        raise _error("Table.FromList: the default splitter (Splitter.SplitByComma) isn't supported yet.")
+        raise refused(_error("Table.FromList: the default splitter (Splitter.SplitByComma) isn't supported yet."))
     extra = EXTRA_ERROR if extra is None else extra
     if extra == EXTRA_LIST:
-        raise _error("Table.FromList: ExtraValues.List isn't supported yet.")
+        raise refused(_error("Table.FromList: ExtraValues.List isn't supported yet."))
     names, types = _from_list_columns(columns, splitter, items)
     given = columns if isinstance(columns, MType) and columns.kind == "table" and extra != EXTRA_LIST else None
     if len(set(names)) != len(names):

@@ -30,6 +30,7 @@ from ._culture_casing_data import CULTURE_UPPER, INVARIANT_UPPER
 from .covid_lists import MISSING, SelectedList
 from .dates import _custom, _BadFormat, _int32, _Unsupported, cast_error
 from .values import ANY, CellError, Function, MError, MType, Record, Table, force, force_keep, kind_of
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 # --- types (HL1-HL8) -------------------------------------------------------------------------------------------
 
@@ -192,8 +193,9 @@ def _schema_cell(doc: Record, field: str, kind: type, name: str) -> Any:
             return "true" if b else "false"           # Text.From of a logical
     except MError as e:
         return CellError(e)
-    return CellError(MError("Expression.Error", f"Table.Schema: a {kind_of(v)} {field} converted to {name} "
-                                                "isn't supported yet (#392, MD34)."))
+    # raised, never a cell error: a row-error step or an errors_as_null load would absorb that (#399)
+    raise Refusal("Expression.Error", f"Table.Schema: a {kind_of(v)} {field} converted to {name} "
+                                      "isn't supported yet (#392, MD34).")
 
 
 # --- List.Count, List.Transform (HL26-HL39) -----------------------------------------------------------------------
@@ -290,7 +292,7 @@ def list_transform(items: Any, transform: Any) -> TransformedList:
         # column is neither `type list` nor `{any}`, and the code read so far doesn't explain it. Refused until the
         # mechanism is found (pivot-studio #389); the items themselves are unaffected.
         def unsettled() -> MType:
-            raise MError("Expression.Error", "The type of a List.Transform over a table column's list isn't "
+            raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list isn't "
                                              "supported yet.")
         out._column_item = unsettled
         out._list_type = unsettled
@@ -395,7 +397,7 @@ def engine_zone(evaluator: Any) -> dt.tzinfo:
 
 def _whole_minutes(off: dt.timedelta) -> dt.timedelta:
     if off.total_seconds() % 60:
-        raise MError("Expression.Error", "The engine's time zone has an offset of seconds on this date (the tz "
+        raise Refusal("Expression.Error", "The engine's time zone has an offset of seconds on this date (the tz "
                                          "database's local mean time), which Windows' zone rules don't have: not "
                                          "supported yet.")
     return off
@@ -409,7 +411,7 @@ _WINDOWS_RULES_FROM = dt.datetime(2008, 1, 1)
 
 def _windows_rules(when: dt.datetime, zone: dt.tzinfo) -> None:
     if not isinstance(zone, dt.timezone) and when.replace(tzinfo=None) < _WINDOWS_RULES_FROM:
-        raise MError("Expression.Error", "The engine zone's offset before 2008 follows Windows' own zone rules (its "
+        raise Refusal("Expression.Error", "The engine zone's offset before 2008 follows Windows' own zone rules (its "
                                          "earliest rule applies to every earlier date), which aren't held here: not "
                                          "supported yet.")
 
@@ -668,7 +670,7 @@ def _to_local(evaluator: Any) -> Function:
         try:
             local = v.astimezone(zone)                  # HL81: the true offset, in the repeated hour too
         except OverflowError:                           # past 0001 or 9999 on the wall clock: what Desktop does
-            raise MError("Expression.Error", "DateTimeZone.ToLocal past the calendar's range isn't supported "
+            raise Refusal("Expression.Error", "DateTimeZone.ToLocal past the calendar's range isn't supported "
                                              "yet.") from None   # there isn't measured
         return local.replace(tzinfo=_fixed(_whole_minutes(local.utcoffset())))
     return Function("DateTimeZone.ToLocal", call, 1, 1)
@@ -718,7 +720,7 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[
     if fast is not None:
         return fast
     if culture not in dtparse.CULTURE_DATA:
-        raise MError("Expression.Error", f"Parsing a datetimezone in the culture '{culture}' isn't supported yet.")
+        raise Refusal("Expression.Error", f"Parsing a datetimezone in the culture '{culture}' isn't supported yet.")
     exact = _exact_pattern(text, culture)
     if exact is not None:
         return add_zone(exact, zone)
@@ -726,7 +728,7 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[
     try:
         got = dtparse.try_parse_offset(text, culture, clock, zone)   # DateTimeOffset.TryParse (#381: offsets read)
     except dtparse.Unsupported as e:
-        raise MError("Expression.Error", f"DateTimeZone: {e}") from None
+        raise Refusal("Expression.Error", f"DateTimeZone: {e}") from None
     if got is None:
         raise failed
     wall, offset = got
@@ -768,11 +770,11 @@ def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[st
     if not cultures.known(name):
         # Convert passes ResolveCulture(...).Value with no GetCultureInfo check (L 7840): an unknown name is a null
         # provider, so .NET parses in Desktop's process culture (the NUC's en-AU, v_dtz_format_16), not held (#382)
-        raise MError("Expression.Error", f"DateTimeZone.FromText with a Format in an unknown culture ('{name}') "
+        raise Refusal("Expression.Error", f"DateTimeZone.FromText with a Format in an unknown culture ('{name}') "
                                          "parses in Desktop's process culture, which isn't supported yet.")
     name = resolve_culture(name, evaluator.culture)
     if name not in dtparse.CULTURE_DATA:
-        raise MError("Expression.Error", f"Parsing a datetimezone in the culture '{name}' isn't supported yet.")
+        raise Refusal("Expression.Error", f"Parsing a datetimezone in the culture '{name}' isn't supported yet.")
     zone = engine_zone(evaluator)
     failed = MError("DataFormat.Error", _CANT_PARSE, Record.of({"Text": text, "Format": fmt, "Culture": culture}))
 
@@ -934,7 +936,7 @@ def _plain_culture(culture: Optional[str], evaluator: Any) -> str:
     from . import cultures
     name = culture if culture is not None else evaluator.culture
     if not cultures.known(name):
-        raise MError("Expression.Error", f"DateTimeZone.ToText in an unknown culture ('{name}') writes in Desktop's "
+        raise Refusal("Expression.Error", f"DateTimeZone.ToText in an unknown culture ('{name}') writes in Desktop's "
                                          "process culture, which isn't supported yet.")
     return cultures.canonical(name)
 
@@ -960,14 +962,14 @@ def _to_text(evaluator: Any) -> Function:
             fmt = _nullable_text(options)
             name = _plain_culture(culture, evaluator)
         if name not in dtparse.CULTURE_DATA:
-            raise MError("Expression.Error", f"Writing a datetimezone in the culture '{name}' isn't supported yet.")
+            raise Refusal("Expression.Error", f"Writing a datetimezone in the culture '{name}' isn't supported yet.")
         try:
             return format_dtz(v, fmt, dtparse.CULTURE_DATA[name])
         except _BadFormat:
             raise MError("Expression.Error", "The output DateTimeZone format specified isn't supported.", fmt) \
                 from None                               # HL77
         except _Unsupported as e:
-            raise MError("Expression.Error", e.message) from None
+            raise Refusal("Expression.Error", e.message) from None
     return Function("DateTimeZone.ToText", call, 1, 3)
 
 

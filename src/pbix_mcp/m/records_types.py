@@ -14,6 +14,7 @@ from array import array
 from typing import Any, Optional
 
 from .values import ANY, CellError, Function, MError, MType, Record, force
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 GUID_TYPE = MType("text", facet="Guid.Type")             # RT23: TypeValue.Guid, its own text type
 
@@ -69,7 +70,7 @@ def unknown_signature(t: MType) -> bool:
 
 def _refuse_unknown(t: MType) -> None:
     if unknown_signature(t):
-        raise _err("A library function's parameters aren't known yet (#368).")
+        raise refused(_err("A library function's parameters aren't known yet (#368)."))
 
 
 def _min(t: MType) -> int:

@@ -13,6 +13,7 @@ from typing import Any
 from .dates import cast_error
 from .helpers2 import _int64
 from .values import DoubleDecimal, Function, LazyBinary, MError, MType, force, kind_of
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 _NOT_BINARY = "We couldn't convert to Binary."            # Strings.Binary_NotConvertibleToBinary
 _BYTE_RANGE = "The number is out of range of a byte value."  # Strings.NumberOutOfRangeByte
@@ -45,7 +46,7 @@ def _number_to_text(evaluator: Any) -> Function:
         name = _culture(resolve_culture(culture, evaluator.culture), evaluator.culture)
         text = "R" if fmt is None else fmt                 # TB4
         if text[:1] in ("x", "X", "d", "D") or text not in ("R", "r"):
-            raise MError("Expression.Error", f"Number.ToText with the format '{text}' isn't supported yet: only "
+            raise Refusal("Expression.Error", f"Number.ToText with the format '{text}' isn't supported yet: only "
                                              "the default (\"R\") is ported.", fmt)
         # TB5-TB7: an Int32 or Decimal kind takes "R" as "G" (its digits, its decimal); a Double kind writes "R",
         # a whole value past 999999999999999 as its decimal's "G": what Text.From writes for the finite ones

@@ -10,13 +10,21 @@ import datetime as dt
 
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.load import load_rows
 from pbix_mcp.m.values import CellError, MType, Record
 
 
 def _error(m: str) -> MError:
     with pytest.raises(MError) as e:
+        v = evaluate(m)
+        if hasattr(v, "rows"):
+            v.rows  # noqa: B018  (a lazy table fails when read)
+    return e.value
+
+
+def _refusal(m: str) -> Refusal:
+    with pytest.raises(Refusal) as e:
         v = evaluate(m)
         if hasattr(v, "rows"):
             v.rows  # noqa: B018  (a lazy table fails when read)
@@ -109,7 +117,7 @@ def test_transform_read_error_cell():         # M35 where the function reads its
 # --- Date.From under a neutral culture ------------------------------------------------------------------------------
 
 def test_date_from_other_neutral_refused():  # a neutral culture whose patterns aren't held: an explicit refusal
-    e = _error('Date.From("15/03/2024", "fr")')
+    e = _refusal('Date.From("15/03/2024", "fr")')
     assert "neutral culture" not in e.message and "isn't supported yet" in e.message
 
 

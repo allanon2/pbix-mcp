@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.values import LazyBinary, binary_bytes
 
 NOW = dt.datetime(2026, 12, 5, 1, 2, 3, tzinfo=dt.timezone.utc)
@@ -21,6 +21,14 @@ def ev(expr: str, **kw):
 
 def err(expr: str) -> MError:
     with pytest.raises(MError) as e:
+        v = ev(expr)
+        if isinstance(v, LazyBinary):
+            v.read()
+    return e.value
+
+
+def refusal(expr: str) -> Refusal:
+    with pytest.raises(Refusal) as e:
         v = ev(expr)
         if isinstance(v, LazyBinary):
             v.read()
@@ -73,7 +81,7 @@ def test_tb2_parameter_types_checked_at_the_call():
 
 @pytest.mark.parametrize("fmt", ["F2", "G", "N", "E3", "D", "D5", "X", "x4", "0.00", "", "RR"])
 def test_tb4_other_formats_are_refused_by_name(fmt):
-    e = err(f'Number.ToText(12, "{fmt}")')
+    e = refusal(f'Number.ToText(12, "{fmt}")')
     assert e.reason == "Expression.Error" and f"'{fmt}'" in e.message and "isn't supported yet" in e.message
 
 

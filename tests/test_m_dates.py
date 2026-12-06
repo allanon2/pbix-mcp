@@ -6,7 +6,7 @@ import datetime as dt
 
 import pytest
 
-from pbix_mcp.m import CellError, MError, evaluate
+from pbix_mcp.m import CellError, MError, Refusal, evaluate
 from pbix_mcp.m.load import conforms
 from pbix_mcp.m.values import MType
 
@@ -15,6 +15,12 @@ D = dt.date
 
 def err(expr: str, culture: str = "en-US") -> MError:
     with pytest.raises(MError) as e:
+        evaluate(expr, culture=culture)
+    return e.value
+
+
+def refusal(expr: str, culture: str = "en-US") -> Refusal:
+    with pytest.raises(Refusal) as e:
         evaluate(expr, culture=culture)
     return e.value
 
@@ -139,10 +145,10 @@ class TestDateToText:
         assert err('Date.ToText("2024-03-05")').message == 'We cannot convert the value "2024-03-05" to type Date.'
 
     def test_refusals_name_what_is_missing(self):
-        assert "isn't supported yet" in err('Date.ToText(#date(2024, 3, 5), [Format = "yyyy"])').message
-        assert "isn't supported yet" in err('Date.ToText(#date(2024, 3, 5), "t")').message
-        assert "isn't supported yet" in err('Date.ToText(#date(2024, 3, 5), "zzz")').message
-        assert "isn't supported yet" in err('Date.ToText(#date(2024, 3, 5), "MMMM", "fr-FR")').message
+        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), [Format = "yyyy"])').message
+        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "t")').message
+        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "zzz")').message
+        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "MMMM", "fr-FR")').message
 
 
 class TestDurationsAndLists:

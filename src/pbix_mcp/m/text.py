@@ -19,6 +19,7 @@ from . import cultures
 from ._casing_data import UPPER
 from .dates import _int32, cast_error
 from .values import ANY, CellError, Function, MError, MType, Record, Table, Thunk, force, kind_of
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 
 def units(text: str) -> str:
@@ -170,7 +171,7 @@ def _culture_text(fn: Any, *args: Any) -> Any:
     try:
         return fn(*args)
     except ValueError:
-        raise MError("Expression.Error", _CULTURE_TEXT) from None
+        raise Refusal("Expression.Error", _CULTURE_TEXT) from None
 
 
 def _mismatch(x: Any, y: Any) -> MError:
@@ -350,7 +351,7 @@ def _return_type(f: Function) -> MType:
         return f.returns
     if f.node is not None:
         return ANY
-    raise MError("Expression.Error", f"Table.ReplaceValue with {f.name} as the replacer isn't supported yet "
+    raise Refusal("Expression.Error", f"Table.ReplaceValue with {f.name} as the replacer isn't supported yet "
                                      "(its return type isn't known).")
 
 

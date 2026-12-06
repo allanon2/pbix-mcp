@@ -24,7 +24,7 @@ from typing import Any, Optional
 
 from . import ast
 from .normalize import Const, Hole, _map, convertible, expression_of, normalize
-from .values import CellError, EngineFailure, Function, MError, Record, Thunk, bare, force, force_keep
+from .values import CellError, EngineFailure, Function, MError, Record, Refusal, Thunk, bare, force, force_keep
 
 # name: the index of the enumerable parameter (MR4, MR5)
 ACCUMULABLE = {"List.First": 0, "List.Sum": 0, "List.Count": 0, "List.FirstN": 0, "Table.RowCount": 0}
@@ -282,8 +282,8 @@ def _check_capacity(take: int) -> None:
         raise EngineFailure("Evaluation ran out of memory and can't continue.")
     if take > _CAPACITY_HELD:
         # a refusal no try may absorb: Desktop answers either the list or a failed refresh (the review of .18)
-        raise EngineFailure(f"List.FirstN's count {take} in a Table.Group aggregation reserves more than a refresh "
-                            "here is known to allocate: not supported yet.")
+        raise Refusal("Expression.Error", f"List.FirstN's count {take} in a Table.Group aggregation reserves more "
+                      "than a refresh here is known to allocate: not supported yet.")
 
 
 _CAPACITY_HELD = 2 ** 24

@@ -38,7 +38,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Any, Optional
 
 from . import ast, dtparse, library
-from .values import DoubleDecimal, Function, MError, kind_of, net_decimal
+from .values import DoubleDecimal, Function, MError, Refusal, kind_of, net_decimal
 
 
 class ShorthandUnsupported(Exception):
@@ -390,6 +390,8 @@ def _reads_as_other(shorthand: str, culture: str) -> bool:
         try:
             library._parse_datetime(text, culture)
             return True
+        except Refusal as e:                          # what the parse hasn't ported (#399)
+            raise ShorthandUnsupported(e.message) from None
         except MError as e:
             if "isn't supported" in e.message:
                 raise ShorthandUnsupported(e.message) from None

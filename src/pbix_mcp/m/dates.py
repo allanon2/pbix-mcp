@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from . import dtparse
 from .values import DoubleDecimal, Function, MError, MType, Record, bare, decimal_text, force, kind_of
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 INT8_TYPE = MType("number", facet="Int8.Type")
 DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")   # Day.Type: 0 is Sunday
@@ -431,7 +432,7 @@ def _date_to_text(evaluator: Any) -> Function:
         if date is None:
             return None
         if isinstance(options, Record):
-            raise _error("Date.ToText: an options record isn't supported yet.")
+            raise refused(_error("Date.ToText: an options record isn't supported yet."))
         if options is not None and not isinstance(options, str):
             raise cast_error(options, "Text")
         c = _culture_data(culture, evaluator.culture)
@@ -441,7 +442,7 @@ def _date_to_text(evaluator: Any) -> Function:
         except _BadFormat:
             raise MError("Expression.Error", "The output DateTime format specified isn't supported.", fmt) from None
         except _Unsupported as e:
-            raise _error(e.message) from None
+            raise refused(_error(e.message)) from None
     return Function("Date.ToText", call, 1, 3)
 
 
@@ -500,7 +501,7 @@ def _list_dates(start: Any, count: Any, step: Any) -> list[Any]:
         return []
     n = math.ceil(count) if math.isfinite(count) else math.inf
     if n > _MAX_ITEMS:
-        raise _error("List.Dates: a list this long isn't supported yet.")
+        raise refused(_error("List.Dates: a list this long isn't supported yet."))
     out: list[Any] = []
     base = dt.datetime(start.year, start.month, start.day)
     ticks = (step.days * 86400 + step.seconds) * 10_000_000 + step.microseconds * 10

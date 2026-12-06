@@ -4,12 +4,18 @@ optionals and an M function's own type, and the union of two function types, rul
 (audit-m-records-types.md RT1-RT23; audit-m-types.md TY27; read from Desktop 2.157's engine code)."""
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.values import CellError
 
 
 def message(m: str) -> str:
     with pytest.raises(MError) as e:
+        evaluate(m)
+    return e.value.message
+
+
+def refusal_message(m: str) -> str:
+    with pytest.raises(Refusal) as e:
         evaluate(m)
     return e.value.message
 
@@ -116,7 +122,7 @@ def test_an_m_functions_own_type():
 
 
 def test_a_library_functions_parameters_are_refused():
-    assert message("Type.FunctionParameters(Value.Type(Text.Split))") == \
+    assert refusal_message("Type.FunctionParameters(Value.Type(Text.Split))") == \
         "A library function's parameters aren't known yet (#368)."
 
 

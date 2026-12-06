@@ -165,4 +165,4 @@ def test_an_edited_querys_own_stored_copy_isnt_another_query(model):
     p = preview_step(model, edited, None, query="Other")         # only this query uses Foo: Desktop's error
     assert (p.kind, p.message) == ("error", UNKNOWN)
     p = preview_step(model, edited, None)                         # Other's stored copy uses it too: refused
-    assert p.kind == "error" and "not supported yet" in p.message
+    assert p.kind == "refused" and "not supported yet" in p.message     # never an M error (#399)

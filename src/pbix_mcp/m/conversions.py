@@ -28,6 +28,7 @@ from . import dtexact, dtparse
 from .dates import cast_error, value_source
 from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_number, force,
                      keep_row, kind_of, net_decimal, number_from_whole, over_15_digits)
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 # --- the frame (CV1-CV6) ------------------------------------------------------------------------------------------
 
@@ -195,7 +196,7 @@ NUMBER_FORMATS: dict[str, NumberFormat] = {
 
 def number_format(name: str) -> NumberFormat:
     if name not in NUMBER_FORMATS:
-        raise MError("Expression.Error", f"Parsing a number in the culture '{name}' isn't supported yet.")
+        raise Refusal("Expression.Error", f"Parsing a number in the culture '{name}' isn't supported yet.")
     return NUMBER_FORMATS[name]
 
 
@@ -818,7 +819,7 @@ def _timespan_exact(s: str, positive: bool = True) -> Optional[int]:
     if not m:
         return None
     if m.group(5) == "":
-        raise MError("Expression.Error", "Duration.From: a duration text ending in its fraction's separator isn't "
+        raise Refusal("Expression.Error", "Duration.From: a duration text ending in its fraction's separator isn't "
                                          "supported yet.")
     if m.group(6) is not None:
         days, hours, minutes, seconds, frac = int(m.group(6)), 0, 0, 0, ""
@@ -984,7 +985,7 @@ _CANT_PARSE_DATETIME = "We couldn't parse the input provided as a DateTime value
 
 def _held_dates(name: str, what: str) -> dtparse.DateCulture:
     if name not in dtparse.CULTURE_DATA:
-        raise MError("Expression.Error", f"Parsing a {what} in the culture '{name}' isn't supported yet.")
+        raise Refusal("Expression.Error", f"Parsing a {what} in the culture '{name}' isn't supported yet.")
     return dtparse.CULTURE_DATA[name]
 
 
@@ -1002,7 +1003,7 @@ def datetime_from_text(text: str, name: str, evaluator: Any) -> dt.datetime:
     try:
         got = dtparse.try_parse_zoned(text, name, clock=engine_clock(evaluator), zone=engine_zone(evaluator))
     except dtparse.Unsupported as e:
-        raise MError("Expression.Error", str(e)) from None
+        raise Refusal("Expression.Error", str(e)) from None
     if got is None:
         raise MError("DataFormat.Error", _CANT_PARSE_DATETIME, text)
     wall, offset, time_only = got
@@ -1113,7 +1114,7 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
         zoned = dtparse.try_parse_zoned(text, name, no_current_date_default=True, clock=engine_clock(evaluator),
                                         zone=engine_zone(evaluator))
     except dtparse.Unsupported as e:
-        raise MError("Expression.Error", f"Time.From: {e}") from None
+        raise Refusal("Expression.Error", f"Time.From: {e}") from None
     if zoned is None:
         raise failed
     wall, offset, time_only = zoned
@@ -1154,11 +1155,11 @@ def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
         if x >= 1.0 or x < 0.0:
             raise MError("DataFormat.Error", _NOT_TIME, value)
         if math.isnan(x):
-            raise MError("Expression.Error", "Time.From of NaN (an unchecked cast of NaN to ticks) isn't supported "
+            raise Refusal("Expression.Error", "Time.From of NaN (an unchecked cast of NaN to ticks) isn't supported "
                                              "yet.")
         ticks = round(x * 864_000_000_000.0)
         if ticks >= _TICKS_PER_DAY:
-            raise MError("Expression.Error", "Time.From of a number that rounds to 24:00 (a time the engine builds "
+            raise Refusal("Expression.Error", "Time.From of a number that rounds to 24:00 (a time the engine builds "
                                              "unchecked) isn't supported yet.")
         return (dt.datetime(1, 1, 1) + dt.timedelta(microseconds=ticks // 10)).time()
     if kind == "null":
@@ -1225,7 +1226,7 @@ def _from_text_with_format(kind: str, text: str, fmt: str, culture: Optional[str
         # .Value with no GetCultureInfo check: an unknown name is a null provider, so .NET parses in Desktop's
         # process culture (v_dtz_format_16), not held (#382)
         what = {"date": "Date", "datetime": "DateTime", "time": "Time"}[kind]
-        raise MError("Expression.Error", f"{what}.FromText with a Format in an unknown culture ('{name}') parses in "
+        raise Refusal("Expression.Error", f"{what}.FromText with a Format in an unknown culture ('{name}') parses in "
                                          "Desktop's process culture, which isn't supported yet.")
     name = cultures.canonical(name)
     if kind == "time":
@@ -1350,7 +1351,7 @@ def function_for_type(t: MType) -> Optional[str]:
         return _NUMBER_ALIASES.get(t.facet or "", "Number.From")
     if kind == "text":
         if t.facet == "Guid.Type":
-            raise MError("Expression.Error", "Converting a column to Guid.Type (Guid.From) isn't supported yet.")
+            raise Refusal("Expression.Error", "Converting a column to Guid.Type (Guid.From) isn't supported yet.")
         return "Text.From"
     if kind in _BY_KIND:
         return _BY_KIND[kind]
@@ -1372,7 +1373,7 @@ def _options(options: Record) -> tuple[Any, Any]:
             if isinstance(value, str) and all(" " <= ch != "\x7f" for ch in value):
                 src = '"' + value.replace('"', '""') + '"'                  # a text literal's source
             if src is None:
-                raise MError("Expression.Error", f"Table.TransformColumnTypes: a {kind_of(value)} value for the "
+                raise Refusal("Expression.Error", f"Table.TransformColumnTypes: a {kind_of(value)} value for the "
                                                  f"option '{key}' isn't supported yet.")
             raise MError("Expression.Error", f"This function doesn't support the query option '{key}' with value "
                                              f"'{src}'.")

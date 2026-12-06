@@ -12,7 +12,7 @@ import zipfile
 
 import pytest
 
-from pbix_mcp.m import CellError, MError, UnmappedSource, evaluate, force_table
+from pbix_mcp.m import CellError, MError, Refusal, UnmappedSource, evaluate, force_table
 
 
 def ev(m, files=None, **names):
@@ -198,7 +198,7 @@ class TestExcel:
         assert sheet.columns == ["Region", "Amount", "When", "Flag"] and sheet.rows[0] == ["East", 10.5, 45293, True]
 
     def test_what_no_refresh_settles_is_refused(self):
-        with pytest.raises(MError, match="delayTypes"):
+        with pytest.raises(Refusal, match="delayTypes"):
             ev('Excel.Workbook(File.Contents("w"))', files_of(w=self.workbook()))
 
 
@@ -237,7 +237,7 @@ class TestParquet:
 
     def test_other_types_are_refused(self):
         pa = pytest.importorskip("pyarrow")
-        with pytest.raises(MError, match="not supported"):
+        with pytest.raises(Refusal, match="not supported"):
             ev('Parquet.Document(File.Contents("p"))', files_of(p=self.parquet(l=pa.array([[1], [2]]))))
 
 
@@ -291,7 +291,7 @@ class TestReviewFindings:
     def test_renames_that_overlap_are_refused(self):
         T = '#table({"a", "b"}, {{1, 2}})'
         for pairs in ('{{"a", "b"}, {"b", "a"}}', '{{"a", "b"}, {"b", "c"}}'):
-            with pytest.raises(MError, match="more than one rename"):
+            with pytest.raises(Refusal, match="more than one rename"):
                 ev(f"Table.RenameColumns({T}, {pairs})")
         assert ev(f'Table.RenameColumns({T}, {{{{"a", "a"}}}})').columns == ["a", "b"]
 
@@ -403,7 +403,7 @@ class TestReviewFindings:
         assert ev('Parquet.Document(File.Contents("p"))',
                   files_of(p=parquet(u=pa.array([2 ** 64 - 1], pa.uint64())))).rows == [[2 ** 64 - 1]]
         from decimal import Decimal
-        with pytest.raises(MError, match="more digits"):
+        with pytest.raises(Refusal, match="more digits"):
             ev('Parquet.Document(File.Contents("p"))',
                files_of(p=parquet(d=pa.array([Decimal("1234567890123456789.123456")], pa.decimal128(28, 6)))))
         ns = pa.array([1_000_000_001], pa.timestamp("ns"))
@@ -480,7 +480,7 @@ class TestSecondReview:
         assert [(r[0], r[2], r[3], r[4]) for r in nav.rows] == [
             ("S", "S", "Sheet", False), ("Rng", "Rng", "DefinedName", False),
             ("_xlnm.Print_Area", "S!_xlnm.Print_Area", "DefinedName", False)]
-        with pytest.raises(MError, match="defined name"):
+        with pytest.raises(Refusal, match="defined name"):
             nav.rows[1][1].rows
 
     def test_option_types_are_checked(self):
@@ -492,7 +492,7 @@ class TestSecondReview:
         for options in ('[QuoteStyle=true]', '[IncludeByteOrderMark=true]', '{"x", "x"}'):
             with pytest.raises(MError):
                 ev(f'Csv.Document(File.Contents("f"), {options})', files_of(f=b"a,b\n"))
-        with pytest.raises(MError, match="UTF-32"):
+        with pytest.raises(Refusal, match="UTF-32"):
             ev('Csv.Document(File.Contents("f"))', files_of(f="a,b\n".encode("utf-32")))
 
     def test_promote_and_before_delimiter(self):

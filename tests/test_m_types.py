@@ -7,7 +7,7 @@ expectations), "hyp" where the audit marks the rule a hypothesis or unsettled. N
 """
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.values import DoubleDecimal, MType
 from decimal import Decimal
 
@@ -21,6 +21,14 @@ def ev(expr: str):
 
 def err(expr: str) -> MError:
     with pytest.raises(MError) as e:
+        v = ev(expr)
+        if isinstance(v, list):
+            len(v)
+    return e.value
+
+
+def refusal(expr: str) -> Refusal:
+    with pytest.raises(Refusal) as e:
         v = ev(expr)
         if isinstance(v, list):
             len(v)
@@ -265,14 +273,6 @@ ERRORS = [
     ("HX35-nullable", 'Value.ReplaceType(1, type nullable number)',
      "We cannot convert the specified value to the specified type."),
     ("HX35-kind", 'Value.ReplaceType(1, Character.Type)', "We cannot convert the value 1 to type Text."),
-    # TY10 over a column list: measured false, false on the NUC (ty_probe_03 cells 5-6), mechanism unknown (#389)
-    ("TY10-transform-type-refused", lets('Value.Type(List.Transform(c, each _)) = type list'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
-    ("TY10-select-after-transform-refused",
-     lets('Value.Type(List.Select(List.Transform(c, each _), each true)) = type list'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
-    ("TY10-transform-item-refused", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v")))'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
 ]
 
 
@@ -367,3 +367,22 @@ def test_ty19_ty20_a_stripped_nullable_form_is_its_own_type():
     # unioned further up: any (TY19), so field x is any; a copy of t1 would instead union as a record
     u = ev('let t1 = type [x = [z = text]], n = Type.Union({type null, t1}) in Type.Union({t1, type [x = n]})')
     assert _fields(u) == {"x": ("any", None, False)}
+
+
+# a refusal, never an M error: no try absorbs it (#399)
+REFUSALS = [
+    # TY10 over a column list: measured false, false on the NUC (ty_probe_03 cells 5-6), mechanism unknown (#389)
+    ("TY10-transform-type-refused", lets('Value.Type(List.Transform(c, each _)) = type list'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
+    ("TY10-select-after-transform-refused",
+     lets('Value.Type(List.Select(List.Transform(c, each _), each true)) = type list'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
+    ("TY10-transform-item-refused", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v")))'),
+     "The type of a List.Transform over a table column's list isn't supported yet."),
+]
+
+
+@pytest.mark.parametrize("expr,message", [c[1:] for c in REFUSALS], ids=[c[0] for c in REFUSALS])
+def test_type_refusals(expr, message):
+    e = refusal(expr)
+    assert (e.reason, e.message) == ("Expression.Error", message)

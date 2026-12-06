@@ -33,6 +33,7 @@ from functools import partial
 from typing import Any, Callable, Optional
 
 from .values import unascribed                   # TY32: an ascribed number is a number
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (ANY, CellError, Function, LazyBinary, LazyTable, MError, MType, Record, Table, binary_bytes,
                      force, kind_of)
 
@@ -103,11 +104,11 @@ def _csv_document(source: Any, columns: Any = None, delimiter: Any = None, extra
             or style not in (CSV_QUOTE_AFTER_DELIMITER, CSV_QUOTE_ALWAYS)):
         raise _error("Csv.Document: unknown QuoteStyle or CsvStyle.")
     if style == CSV_QUOTE_ALWAYS:
-        raise _error("Csv.Document: CsvStyle.QuoteAlways isn't supported yet.")
+        raise refused(_error("Csv.Document: CsvStyle.QuoteAlways isn't supported yet."))
     if delimiter is None:
         delimiter = ","
     if not (isinstance(delimiter, str) and len(delimiter) == 1):
-        raise _error("Csv.Document: only a single-character delimiter is supported yet.")
+        raise refused(_error("Csv.Document: only a single-character delimiter is supported yet."))
     if extra is not None and not (type(unascribed(extra)) is int and extra in (EXTRA_LIST, EXTRA_ERROR, EXTRA_IGNORE)):
         raise _error("Csv.Document: unknown ExtraValues.")
     text = _decode(source, 65001 if encoding is None else encoding)
@@ -185,8 +186,8 @@ def _csv_columns(columns: Any, rows: list[list[str]]) -> list[str]:
             raise _error("Csv.Document: a column name is repeated.")
         return names
     if isinstance(columns, MType):
-        raise _error("Csv.Document: Columns as a table type isn't supported yet (whether its types convert isn't "
-                     "known).")
+        raise refused(_error("Csv.Document: Columns as a table type isn't supported yet (whether its types convert isn't "
+                     "known)."))
     raise _error("Csv.Document: Columns must be a count or a list of names.")
 
 
@@ -197,12 +198,12 @@ def _decode(source: Any, encoding: Any) -> str:
         raise _error(f"Csv.Document needs text or binary, not {kind_of(source)}.")
     source = binary_bytes(source)
     if type(unascribed(encoding)) is not int or encoding not in ENCODINGS:
-        raise _error(f"The text encoding {encoding!r} isn't supported yet.")
+        raise refused(_error(f"The text encoding {encoding!r} isn't supported yet."))
     name = ENCODINGS[encoding]
     # A byte order mark wins over the encoding given: a Desktop refresh reads a UTF-16 file given 65001, and a
     # UTF-8 one given 1252, by their marks (#104's D3 probes).
     if source.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
-        raise _error("A UTF-32 file isn't supported yet.")
+        raise refused(_error("A UTF-32 file isn't supported yet."))
     for bom, by in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
         if source.startswith(bom):
             source, name = source[len(bom):], by
@@ -243,16 +244,18 @@ def _excel_workbook(workbook: Any, use_headers: Any = None, delay_types: Any = N
         delay_types = options["DelayTypes"] if "DelayTypes" in options else None
     if use_headers is not None and not isinstance(use_headers, bool) or not isinstance(infer, bool):
         raise _error("Excel.Workbook: useHeaders and InferSheetDimensions must be logicals.")
+    if delay_types is not None and not isinstance(delay_types, bool):   # an argument's type before a refusal (#399)
+        raise _error("Excel.Workbook: delayTypes must be a logical.")
     if delay_types is not True:
-        raise _error("Excel.Workbook: column types without delayTypes aren't supported yet (Desktop writes true).")
+        raise refused(_error("Excel.Workbook: column types without delayTypes aren't supported yet (Desktop writes true)."))
     if not isinstance(workbook, (bytes, LazyBinary)):
         raise _error(f"Excel.Workbook needs binary, not {kind_of(workbook)}.")
     workbook = binary_bytes(workbook)
     digest = hashlib.sha256(workbook).hexdigest()
     sheets, tables, names = _malformed_is_an_error(lambda: _workbook_parts(workbook))
     if names and any(tables.values()):
-        raise _error("Excel.Workbook: a workbook with both tables and defined names isn't supported yet (their "
-                     "order isn't measured).")
+        raise refused(_error("Excel.Workbook: a workbook with both tables and defined names isn't supported yet (their "
+                     "order isn't measured)."))
     headers = bool(use_headers)
     rows: list[list[Any]] = []
     for name, state, part in sheets:
@@ -269,7 +272,7 @@ def _excel_workbook(workbook: Any, use_headers: Any = None, delay_types: Any = N
 
 
 def _defined_name(item: str) -> Table:
-    raise _error(f"Excel.Workbook: reading the defined name {item!r} isn't supported yet.")
+    raise refused(_error(f"Excel.Workbook: reading the defined name {item!r} isn't supported yet."))
 
 
 _MALFORMED = (KeyError, ET.ParseError, ValueError, zipfile.BadZipFile, NotImplementedError, RuntimeError,
@@ -329,7 +332,7 @@ def _workbook_parts(workbook: bytes) -> tuple[list[tuple[str, str, str]], dict[s
     all_sheets = [s.get("name") or "" for s in wb.iterfind("m:sheets/m:sheet", _NS)]
     for d in wb.iterfind("m:definedNames/m:definedName", _NS):
         if d.get("hidden") in ("1", "true"):
-            raise _error("Excel.Workbook: a hidden defined name isn't supported yet.")
+            raise refused(_error("Excel.Workbook: a hidden defined name isn't supported yet."))
         name, local = d.get("name") or "", d.get("localSheetId")
         names.append((name, f"{all_sheets[int(local)]}!{name}" if local is not None else name))
     return sheets, tables, names
@@ -431,7 +434,7 @@ def _cell_value(c: ET.Element, shared: list[Optional[str]]) -> Any:
         if v is not None and c.find("m:f", _NS) is not None:
             return ""          # a formula whose cached value is empty: Desktop reads "" (#104)
         if v is not None:
-            raise _error(f"Excel.Workbook: the cell {where} stores an empty value; not supported yet.")
+            raise refused(_error(f"Excel.Workbook: the cell {where} stores an empty value; not supported yet."))
         return None
     if t == "n":
         try:
@@ -455,7 +458,7 @@ def _cell_value(c: ET.Element, shared: list[Optional[str]]) -> Any:
         return raw.strip() == "1"
     if t == "e":
         return CellError(MError("DataFormat.Error", f"Invalid cell value '{raw}'."))
-    raise _error(f"Excel.Workbook: the cell {where} has type {t!r}, not supported yet.")
+    raise refused(_error(f"Excel.Workbook: the cell {where} has type {t!r}, not supported yet."))
 
 
 def _grid(workbook: bytes, part: str, bounds: Optional[tuple[int, int, int, int]], infer: bool) -> list[list[Any]]:
@@ -470,7 +473,7 @@ def _grid(workbook: bytes, part: str, bounds: Optional[tuple[int, int, int, int]
     for c in root.iterfind("m:sheetData/m:row/m:c", _NS):
         ref = c.get("r")
         if ref is None:
-            raise _error("Excel.Workbook: a cell without a reference isn't supported yet.")
+            raise refused(_error("Excel.Workbook: a cell without a reference isn't supported yet."))
         at = _cell_ref(ref)
         stored.append(at)
         value = _cell_value(c, shared)
@@ -512,7 +515,7 @@ def _table(workbook: bytes, part: str, t: dict) -> Table:
     if t["ref"] is None:
         raise _error(f"Excel.Workbook: table {t['name']!r} has no range.", "DataFormat.Error")
     if t["header"] != 1:
-        raise _error(f"Excel.Workbook: table {t['name']!r} has no header row; not supported yet.")
+        raise refused(_error(f"Excel.Workbook: table {t['name']!r} has no header row; not supported yet."))
     min_col, min_row, max_col, max_row = _range(t["ref"])
     body = _grid(workbook, part, (min_col, min_row + 1, max_col, max_row), False) if max_row > min_row else []
     return Table(list(t["columns"]), body, [ANY] * len(t["columns"]))
@@ -527,7 +530,7 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
     whatever the zone), time, binary, and a decimal as a double when the double gives its digits back (a wider
     one is refused here)."""
     if options is not None:
-        raise _error("Parquet.Document: options aren't supported yet.")
+        raise refused(_error("Parquet.Document: options aren't supported yet."))
     if not isinstance(source, (bytes, LazyBinary)):
         raise _error(f"Parquet.Document needs binary, not {kind_of(source)}.")
     source = binary_bytes(source)
@@ -567,7 +570,7 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
             mtype = MType("number", True)
             convert = partial(_decimal_number, field.name)
         else:
-            raise _error(f"Parquet.Document: column {field.name!r} has type {t}, not supported yet.")
+            raise refused(_error(f"Parquet.Document: column {field.name!r} has type {t}, not supported yet."))
         try:
             values = [None if v is None else convert(v) for v in column.to_pylist()]
         except (ValueError, OverflowError, ArithmeticError) as e:
@@ -582,8 +585,8 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
 def _decimal_number(column: str, v: Any) -> int | float:
     f = float(v)
     if Decimal(repr(f)) != v.normalize() and Decimal(f) != v:
-        raise _error(f"Parquet.Document: column {column!r} holds {v}, more digits than a double keeps; not supported "
-                     "yet.")
+        raise refused(_error(f"Parquet.Document: column {column!r} holds {v}, more digits than a double keeps; not supported "
+                     "yet."))
     return int(v) if v == v.to_integral_value() and abs(v) < 2 ** 63 else f
 
 

@@ -84,6 +84,18 @@ def test_an_unknown_culture_is_refused():
         display_text(1.5, "xx-ZZ")
 
 
+def test_a_refused_parse_is_a_refused_shorthand(monkeypatch):
+    # unreachable with the held cultures (each has a two-digit year rule): the arm stays, a refusal never a guess (#399)
+    from pbix_mcp.m import Refusal, library
+    from pbix_mcp.m.shorthand import value_shorthand
+
+    def refuse(text, culture, *a, **k):
+        raise Refusal("Expression.Error", "A two-digit year in the culture 'xx' isn't supported yet.")
+    monkeypatch.setattr(library, "_parse_datetime", refuse)
+    with pytest.raises(ShorthandUnsupported, match="two-digit year"):
+        value_shorthand("15/03/24", "en-AU")         # the shorthand of a text: does it read back as a date?
+
+
 def test_ten_decimals_less_the_rounded_digits():
     # the digit count is of the magnitude rounded to a whole number, as Desktop's ToString("0").Length: 9.876543219
     # rounds to 10, two digits, eight decimals

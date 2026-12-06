@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from pbix_mcp.m import CellError, Function, MError, MType, evaluate
+from pbix_mcp.m import CellError, Function, MError, MType, Refusal, evaluate
 from pbix_mcp.m.values import DoubleDecimal
 
 SYDNEY = ZoneInfo("Australia/Sydney")
@@ -23,6 +23,12 @@ def ev(m: str):
 
 def err(m: str) -> MError:
     with pytest.raises(MError) as e:
+        ev(m)
+    return e.value
+
+
+def refusal(m: str) -> Refusal:
+    with pytest.raises(Refusal) as e:
         ev(m)
     return e.value
 
@@ -361,8 +367,8 @@ def test_cv45_cv46_time_from_kinds_and_numbers():
     for m in ("Time.From(#date(2024,1,1))", "Time.From(1)", "Time.From(-0.1)", "Time.From(true)"):
         e = err(m)
         assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't convert to Time."), m
-    assert "isn't supported yet" in err("Time.From(1 - 1e-16)").message
-    assert "isn't supported yet" in err("Time.From(#nan)").message
+    assert "isn't supported yet" in refusal("Time.From(1 - 1e-16)").message
+    assert "isn't supported yet" in refusal("Time.From(#nan)").message
 
 
 def test_cv47_time_text():

@@ -29,6 +29,7 @@ import uuid
 from typing import Any, Callable, Optional
 
 from .values import ANY, DoubleDecimal, MError, MType, Record, Table, force, kind_of
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 Runner = Callable[[str, "dict[str, bytes]"], "dict[str, bytes]"]
 TEXT_TYPE = MType("text")
@@ -155,7 +156,7 @@ def _cell_text(v: Any, mtype: MType) -> str:
         return v.strftime("%m/%d/%Y %H:%M:%S ") + _offset(v.utcoffset())
     if kind == "duration":
         return _timespan(v)
-    raise MError("Expression.Error", f"Python.Execute: a {kind} in a table argument isn't supported yet (how "
+    raise Refusal("Expression.Error", f"Python.Execute: a {kind} in a table argument isn't supported yet (how "
                                      "Desktop writes it isn't measured).")
 
 

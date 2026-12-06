@@ -3,7 +3,7 @@
 audit rules M1-M54). Each expected value is worked out by hand from the rule, never computed by the code under test."""
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.library import LIBRARY
 from pbix_mcp.m.covid_lists import _transform_column_names
 from pbix_mcp.m.evaluate import force_table
@@ -18,6 +18,14 @@ def rows(expr: str) -> list[list]:
 
 def err(expr: str) -> MError:
     with pytest.raises(MError) as e:
+        v = evaluate(expr)
+        if isinstance(v, Table):
+            force_table(v, errors_as_null=False)
+    return e.value
+
+
+def refusal(expr: str) -> Refusal:
+    with pytest.raises(Refusal) as e:
         v = evaluate(expr)
         if isinstance(v, Table):
             force_table(v, errors_as_null=False)
@@ -109,8 +117,8 @@ def test_m5_a_function_reporting_its_culture_and_case(monkeypatch):
     cultured = Function("Cultured", lambda *_: 1 / 0, 2, 2)
     cultured.culture_case = ("en-US", False)
     monkeypatch.setitem(LIBRARY, "Cultured", cultured)
-    assert err('List.Contains({"a"}, "A", Cultured)').message == "A culture comparer (en-US) isn't supported yet."
-    assert err('Table.TransformColumnNames(#table({"a"}, {{1}}), each _, [Comparer = Cultured])').message == \
+    assert refusal('List.Contains({"a"}, "A", Cultured)').message == "A culture comparer (en-US) isn't supported yet."
+    assert refusal('Table.TransformColumnNames(#table({"a"}, {{1}}), each _, [Comparer = Cultured])').message == \
         "A culture comparer (en-US) isn't supported yet."
 
 
@@ -253,7 +261,7 @@ class TestTransformColumns:
         assert t.columns == ["a", "b"] and t.types[0] == MType("number", True, facet="Int32.Type")
         t = evaluate(f'Table.TransformColumns({TYPED}, {{"a", Python.Execute}})')
         assert t.columns == ["a", "b"]
-        with pytest.raises(MError) as e:
+        with pytest.raises(Refusal) as e:
             t.types
         assert e.value.message == "The column type of a transform by Python.Execute isn't known yet; give its type."
         assert evaluate(f'Table.TransformColumns({TYPED}, {{"a", Date.Year, type number}})').types[0].kind == "number"

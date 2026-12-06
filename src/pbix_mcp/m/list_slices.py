@@ -23,6 +23,7 @@ from typing import Any, Iterator, Optional
 
 from .covid_lists import MISSING, SelectedList
 from .values import force_keep, CellError, Function, MError, force
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 _INT32_MAX = 2 ** 31 - 1
 
@@ -542,7 +543,7 @@ class _Sorted(_Streamed):
         try:
             introsort(values, self._compare)
         except BadComparer:
-            raise MError("Expression.Error", "List.Sort: a comparer giving inconsistent results isn't supported "
+            raise Refusal("Expression.Error", "List.Sort: a comparer giving inconsistent results isn't supported "
                                              "yet.") from None   # LX33: Desktop's answer unmeasured
         return iter(values)
 

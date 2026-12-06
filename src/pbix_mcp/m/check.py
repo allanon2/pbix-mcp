@@ -1701,7 +1701,8 @@ def first_unknown_import(tree: ast.Node, known: Callable[[str], bool], elsewhere
             message = SOURCE_UNKNOWN_SECTION.format(section)
         if elsewhere(imp):
             shown = name if section is None else f"{section}!{name}"
-            return MError("Expression.Error", f"'{shown}' isn't recognized and another query uses it too: whether "
+            from .values import Refusal
+            return Refusal("Expression.Error", f"'{shown}' isn't recognized and another query uses it too: whether "
                                               "this query fails before it runs depends on the section's member order, "
                                               "which isn't held here (not supported yet).")
         return MError("Expression.Error", message)

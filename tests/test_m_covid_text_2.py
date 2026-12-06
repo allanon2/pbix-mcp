@@ -3,7 +3,7 @@ Replacer.ReplaceValue / Replacer.ReplaceText (K40-K47), rune mode (K17, K23, Tex
 culture check (C5, as far as the fork knows cultures). Expected values worked out by hand from the rules."""
 import pytest
 
-from pbix_mcp.m import CellError, MError, evaluate
+from pbix_mcp.m import CellError, MError, Refusal, evaluate
 from pbix_mcp.m.values import ANY, MType
 
 EMOJI = "\U0001F600"
@@ -14,6 +14,12 @@ INVALID = "The processed text in argument 'text' contains an invalid unicode cod
 
 def err(expr: str, **kw) -> MError:
     with pytest.raises(MError) as e:
+        evaluate(expr, **kw)
+    return e.value
+
+
+def refusal(expr: str, **kw) -> Refusal:
+    with pytest.raises(Refusal) as e:
         evaluate(expr, **kw)
     return e.value
 
@@ -55,7 +61,7 @@ class TestLaxCultureComparer:                                                   
         assert evaluate('Comparer.FromCulture("en-US")(1, "a")') == -1
         assert evaluate('Comparer.FromCulture("en-US")(null, 1)') == -1
         assert evaluate('Comparer.FromCulture("en-AU", true)(#date(2024, 1, 1), 5)') == -1
-        assert err('Comparer.FromCulture("fr-FR")("a", "b")').message.startswith(
+        assert refusal('Comparer.FromCulture("fr-FR")("a", "b")').message.startswith(
             "Comparer.FromCulture's culture-sensitive comparison isn't supported yet")
         assert err('Comparer.FromCulture("en-US")({1}, 1)').message == \
             "We cannot apply operator < to types List and Number."

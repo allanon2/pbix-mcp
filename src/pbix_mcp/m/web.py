@@ -26,6 +26,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from .sources import SourceUnsupported, UnmappedSource
 from .values import Function, LazyBinary, MError, Record, force, kind_of
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 DEFAULT_TIMEOUT = 100.0          # seconds, when Timeout is null or absent
 USER_AGENT = "Microsoft.Data.Mashup (https://go.microsoft.com/fwlink/?LinkID=304225)"
@@ -157,7 +158,7 @@ def parse_url(text: str) -> Url:
     if not host or any(c.isspace() for c in parts.netloc):
         raise _error("Invalid URI: The hostname could not be parsed.", "DataFormat.Error", text)
     if parts.username or parts.password:
-        raise _error("Web.Contents: a URL with a user name or password isn't supported yet.", detail=text)
+        raise refused(_error("Web.Contents: a URL with a user name or password isn't supported yet.", detail=text))
     if ":" in host:
         host = f"[{host}]"
     if port is not None and port != _DEFAULT_PORTS.get(scheme):
@@ -220,8 +221,8 @@ def _set(groups: list, key: Optional[str], values: list[str], add: bool) -> None
 
 def _build_query(groups: list) -> str:
     if any(k is None for k, _ in groups):
-        raise _error("Web.Contents: Query on a URL with a parameter that has no value (\"?name\") isn't supported "
-                     "yet (what Power Query does with it isn't measured).")
+        raise refused(_error("Web.Contents: Query on a URL with a parameter that has no value (\"?name\") isn't supported "
+                     "yet (what Power Query does with it isn't measured)."))
     return "&".join(f"{escape(k)}={escape(v)}" for k, vs in groups for v in vs)
 
 
@@ -369,7 +370,7 @@ def _request_headers(headers: Optional[Record]) -> list[tuple[str, str]]:
     if headers is not None:
         for name in headers.fields:
             if name.lower() in _TYPED_HEADERS:
-                raise _error(f"Web.Contents: the {name} header isn't supported yet.")
+                raise refused(_error(f"Web.Contents: the {name} header isn't supported yet."))
             value = _text(headers[name])
             if name.lower() == "accept-encoding":
                 for part in value.split(","):
@@ -397,8 +398,8 @@ def _timeout(value: Any) -> Optional[float]:
     if ms > 2 ** 31 - 1:
         return None
     if ms < 0:
-        raise _error("Web.Contents: a negative Timeout isn't supported yet (what Power Query does with it isn't "
-                     "measured).")
+        raise refused(_error("Web.Contents: a negative Timeout isn't supported yet (what Power Query does with it isn't "
+                     "measured)."))
     return ms / 1000
 
 

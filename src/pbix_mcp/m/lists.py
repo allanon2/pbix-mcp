@@ -28,6 +28,7 @@ from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any
 
 from .values import DoubleDecimal, MError, Record, decimal_number, force, kind_of
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 PRECISION_DOUBLE, PRECISION_DECIMAL = 0, 1        # Precision.Type
 MAX_NUMBERS = 10_000_000                          # the longest List.Numbers built whole
@@ -212,7 +213,7 @@ def _list_numbers(start: Any, count: Any, increment: Any = None) -> list:
     if c < 0 or math.isnan(c):                     # the comparison puts NaN below every number
         raise _error("The 'count' argument is out of range.", count)
     if c > MAX_NUMBERS:
-        raise _error(f"List.Numbers: a list of more than {MAX_NUMBERS} items isn't supported yet.")
+        raise refused(_error(f"List.Numbers: a list of more than {MAX_NUMBERS} items isn't supported yet."))
     n = math.ceil(c)                               # items while i < count
     s, step = _as_double(start), 1.0 if increment is None else _as_double(increment)
     return [_number(s + step * float(i)) for i in range(n)]
@@ -252,7 +253,7 @@ def _text_to_binary(text: Any, encoding: Any = None, bom: Any = None) -> Any:
     if page < 0 or page > 65535:
         raise _error("The text encoding is invalid.", encoding)
     if page not in _CODECS:
-        raise _error(f"Text.ToBinary: code page {page} isn't supported yet.")
+        raise refused(_error(f"Text.ToBinary: code page {page} isn't supported yet."))
     codec, preamble = _CODECS[page]
     s = _utf16_view(text)
     if page == 20127:
@@ -260,8 +261,8 @@ def _text_to_binary(text: Any, encoding: Any = None, bom: Any = None) -> Any:
     try:
         body = s.encode(codec)
     except UnicodeEncodeError as e:                # 1252 and 28591: Windows' best-fit table isn't ported
-        raise _error(f"Text.ToBinary: the character {s[e.start]!r} isn't in code page {page}; "
-                     "its replacement isn't supported yet.") from None
+        raise refused(_error(f"Text.ToBinary: the character {s[e.start]!r} isn't in code page {page}; "
+                     "its replacement isn't supported yet.")) from None
     return (preamble if bom else b"") + body           # 1252 has no preamble
 
 

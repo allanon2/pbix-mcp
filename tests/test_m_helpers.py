@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import CellError, Table
 
@@ -30,6 +30,14 @@ def rows(expr: str, **kw) -> list[list]:
 
 def err(expr: str, **kw) -> MError:
     with pytest.raises(MError) as e:
+        v = ev(expr, **kw)
+        if isinstance(v, Table):
+            force_table(v, errors_as_null=False)
+    return e.value
+
+
+def refusal(expr: str, **kw) -> Refusal:
+    with pytest.raises(Refusal) as e:
         v = ev(expr, **kw)
         if isinstance(v, Table):
             force_table(v, errors_as_null=False)
@@ -288,7 +296,7 @@ def test_from_errors():
     for expr in ('DateTimeZone.From(#date(2024,1,1), "xx-bogus")', 'DateTimeZone.From(null, "xx-bogus")'):
         assert err(expr).message == "The specified culture is not supported."
     # Windows applies a zone's earliest rule to every earlier date (1950-01-01 is +11:00 on the NUC): refused here
-    assert "Windows' own zone rules" in err("DateTimeZone.From(#datetime(1950,1,1,0,0,0))").message
+    assert "Windows' own zone rules" in refusal("DateTimeZone.From(#datetime(1950,1,1,0,0,0))").message
     assert ev("DateTimeZone.From(#datetime(1950,1,1,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=10))) == \
         dtz(1950, 1, 1, 0, 0, 0, h=10)
 
@@ -397,14 +405,14 @@ def test_nested_transform_reads_only_the_item_asked():                   # HL36
 
 
 def test_to_local_past_the_calendar_is_refused():
-    e = err("DateTimeZone.ToLocal(#datetimezone(9999,12,31,23,30,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=1)))
+    e = refusal("DateTimeZone.ToLocal(#datetimezone(9999,12,31,23,30,0,0,0))", time_zone=dt.timezone(dt.timedelta(hours=1)))
     assert "isn't supported yet" in e.message
 
 
 def test_to_text_record_without_format_takes_its_culture_as_given():     # HL76: case-insensitive, unresolved
     assert ev(f'DateTimeZone.ToText({ZT}, [Culture = "en-au"])') == "31/12/2010 1:30:25 AM +02:00"
     assert ev(f'DateTimeZone.ToText({ZT}, [], "EN-AU")') == "31/12/2010 1:30:25 AM +02:00"
-    assert "process culture" in err(f'DateTimeZone.ToText({ZT}, [Culture = "xx-bogus"])').message
+    assert "process culture" in refusal(f'DateTimeZone.ToText({ZT}, [Culture = "xx-bogus"])').message
 
 
 def test_capital_u_is_no_datetimezone_format():                          # .NET: DateTimeOffset has no "U"

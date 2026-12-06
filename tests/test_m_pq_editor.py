@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import CellError, LazyTable, Table
 
@@ -40,6 +40,13 @@ def cells(expr: str) -> list[list]:
 def call_err(expr: str) -> MError:
     """The error raised by the call itself, before the table is read."""
     with pytest.raises(MError) as e:
+        evaluate(expr)
+    return e.value
+
+
+def call_refusal(expr: str) -> Refusal:
+    """The error raised by the call itself, before the table is read."""
+    with pytest.raises(Refusal) as e:
         evaluate(expr)
     return e.value
 
@@ -197,7 +204,7 @@ class TestGroupRows:
         assert evaluate(f'Table.Group({T}, "k", {{"n", Table.RowCount, type number}})').types[1].kind == "number"
         # refused where the type is read: the rows and the earlier checks come first
         assert evaluate(f'Table.RowCount(Table.Group({T}, "k", {{"n", Table.RowCount}}))') == 3
-        with pytest.raises(MError, match="isn't supported"):
+        with pytest.raises(Refusal, match="isn't supported"):
             evaluate(f'Table.Group({T}, "k", {{"n", Table.RowCount}})').types
         assert "GroupKind.Type" in call_err(f'Table.Group({T}, "k", {{"n", Table.RowCount}}, 7)').message
 
@@ -400,7 +407,7 @@ class TestListNumbers:
         assert evaluate("List.Numbers(10, 3, -2)") == [10, 8, 6]
 
     def test_l4_endless_refused(self):
-        assert "isn't supported" in call_err("List.Numbers(1, #infinity)").message
+        assert "isn't supported" in call_refusal("List.Numbers(1, #infinity)").message
 
 
 # --- Text.ToBinary -----------------------------------------------------------------------------------------------------
@@ -427,7 +434,7 @@ class TestTextToBinary:
         for bad in ("-1", "70000"):
             e = call_err(f'Text.ToBinary("x", {bad})')
             assert e.message == "The text encoding is invalid.", bad
-        assert "isn't supported" in call_err('Text.ToBinary("x", 99)').message
+        assert "isn't supported" in call_refusal('Text.ToBinary("x", 99)').message
 
     def test_x5_byte_order_marks(self):
         assert evaluate('Text.ToBinary("x", 65001, true)') == b"\xef\xbb\xbfx"
@@ -445,10 +452,10 @@ class TestTextToBinary:
         assert evaluate('Text.ToBinary("é#(0001F600)", 20127)') == b"???"     # a "?" per UTF-16 unit (pq_to_binary)
         assert evaluate('Text.ToBinary("x", 0)') == b"x"                      # the machine's ANSI page
         assert evaluate('Text.ToBinary("é", 28591)') == b"\xe9"
-        assert "isn't supported" in call_err('Text.ToBinary("#(0101)", 28591)').message
+        assert "isn't supported" in call_refusal('Text.ToBinary("#(0101)", 28591)').message
 
     def test_x7_1252_outside_refused(self):
-        assert "isn't supported" in call_err('Text.ToBinary("#(0101)", 1252)').message
+        assert "isn't supported" in call_refusal('Text.ToBinary("#(0101)", 1252)').message
 
 
 # --- the sample's queries -------------------------------------------------------------------------------------------

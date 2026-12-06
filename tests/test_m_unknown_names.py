@@ -3,7 +3,7 @@ SimpleDocumentEvaluator.cs 509-520), measured on Desktop 2.157 (u369_* fixtures)
 the first free name in order of first use that is neither Desktop's library, the evaluator's, nor a model query."""
 import pytest
 
-from pbix_mcp.m import MError, compile_document, evaluate
+from pbix_mcp.m import MError, Refusal, compile_document, evaluate
 from pbix_mcp.m._desktop_names import DESKTOP_NAMES
 from pbix_mcp.m.library import LIBRARY_NAMES
 
@@ -83,12 +83,12 @@ def test_section_access_comes_first_with_its_own_message():
 def test_a_name_another_query_imports_too_is_refused_not_placed():
     # Desktop locates an import at its first use in the whole section; the section's order isn't held here
     other = {(None, "Foo")}.__contains__
-    with pytest.raises(MError) as e:
+    with pytest.raises(Refusal) as e:
         compile_document("let a = Foo in 1", known=NONE, elsewhere=other)
     assert "not supported yet" in e.value.message and "'Foo'" in e.value.message
     # an earlier name only this query uses is certainly located here: raised
     assert compile_error("let a = Zed, b = Foo in 1", other) == msg("Zed")
-    with pytest.raises(MError) as e:
+    with pytest.raises(Refusal) as e:
         compile_document("let a = Foo, b = Zed in 1", known=NONE, elsewhere=other)
     assert "not supported yet" in e.value.message
 

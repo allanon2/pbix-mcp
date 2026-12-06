@@ -3,7 +3,7 @@ values are .NET Framework 4.8's answers on Windows 10.0.26300, measured 2026-12-
 differential, scratch order_results; the names from CultureInfo's constructor)."""
 import pytest
 
-from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m import culture_match as cm
 
 
@@ -44,7 +44,7 @@ def test_unknown_sorts(name):
 
 
 def test_alternate_sort_text_refused_not_guessed():
-    with pytest.raises(MError) as e:
+    with pytest.raises(Refusal) as e:
         evaluate('Comparer.FromCulture("de-DE_phoneb")("a", "b")')
     assert e.value.message.startswith("Comparer.FromCulture's culture-sensitive comparison isn't supported yet")
 

@@ -17,6 +17,7 @@ from .tables import MISSING_ERROR, MISSING_IGNORE, MISSING_USE_NULL
 from .table_ops import _NO_TYPE, _aggregations
 from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, Record, Table, force, force_keep,
                      keep_row, project_row)
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 NULL_TYPE = MType("null", True)
 
@@ -230,7 +231,7 @@ def _comparer_equality(fn: Function) -> Optional[Callable[[Any, Any], bool]]:
         return None
     culture, ignore_case = cc
     if culture is not None:
-        raise _error(f"A culture comparer ({culture}) isn't supported yet.", fn)
+        raise refused(_error(f"A culture comparer ({culture}) isn't supported yet.", fn))
 
     def equal(a: Any, b: Any) -> bool:
         if isinstance(a, str) and isinstance(b, str):
@@ -366,7 +367,7 @@ def _declared_type(fn: Function) -> MType:
         return ANY
     if fn.name in DECLARED_RETURNS:
         return DECLARED_RETURNS[fn.name]
-    raise _error(f"The column type of a transform by {fn.name} isn't known yet; give its type.")
+    raise refused(_error(f"The column type of a transform by {fn.name} isn't known yet; give its type."))
 
 
 def _column_type(fn: Function, given: Any) -> MType:
@@ -508,7 +509,7 @@ def _name_options(options: Any) -> tuple[int, Callable[[str], str]]:
             raise _error("The specified comparer does not support culture sensitive comparisons.", fn)
         culture, ignore_case = cc
         if culture is not None:
-            raise _error(f"A culture comparer ({culture}) isn't supported yet.", fn)
+            raise refused(_error(f"A culture comparer ({culture}) isn't supported yet.", fn))
         if ignore_case:
             key = _upper
     return max_length, key

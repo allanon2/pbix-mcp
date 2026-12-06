@@ -27,6 +27,7 @@ from typing import Any, Callable, Optional, TypeVar
 from . import dtparse
 from .covid_lists import COVID_LISTS
 from .values import unascribed                   # TY32: an ascribed number is a number
+from .values import Refusal, refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_text, force,
                      keep_row, kind_of)
 
@@ -56,7 +57,7 @@ def _culture(culture: Any, default: str) -> str:
     if not isinstance(name, str):
         raise _error(f"A culture must be text, not {kind_of(name)}.")
     if name not in CULTURES:
-        raise _error(f"The culture '{name}' isn't supported yet.")
+        raise refused(_error(f"The culture '{name}' isn't supported yet."))
     return name
 
 
@@ -131,7 +132,7 @@ def _parse_datetime(text: str, culture: str, clock: Optional[Callable[[], dt.dat
     try:
         value = dtparse.try_parse(text, culture, clock, now_zone)   # the engine's "now" (#387)
     except dtparse.Unsupported as e:
-        raise _error(str(e)) from None
+        raise refused(_error(str(e))) from None
     if value is None:
         raise _error("We couldn't parse the input provided as a DateTime value.", "DataFormat.Error")
     return value, bool(value.hour or value.minute) or _time_marks(text, culture)
@@ -191,7 +192,7 @@ def to_text(v: Any, culture: str) -> Any:
         text = "%.15G" % v
         return text if float(text) == v else "%.17G" % v
     if isinstance(v, dt.datetime) and culture == "":
-        raise _error("Converting a datetime value to text in the invariant culture isn't supported yet.")
+        raise refused(_error("Converting a datetime value to text in the invariant culture isn't supported yet."))
     if isinstance(v, dt.datetime) and v.tzinfo:
         from .helpers import format_dtz                  # D15: DateTimeZone.ToText's default (measured, #105h)
         return format_dtz(v, None, dtparse.CULTURE_DATA[culture])
@@ -201,7 +202,7 @@ def to_text(v: Any, culture: str) -> Any:
     if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
         return _date_text(v, culture)                       # #date(5, 1, 1) is "1/1/0005" (en-AU "1/01/0005")
     # Infinities, fractional seconds, zones, times and durations aren't settled by a Desktop refresh yet.
-    raise _error(f"Converting a {kind_of(v)} value to text isn't supported yet.")
+    raise refused(_error(f"Converting a {kind_of(v)} value to text isn't supported yet."))
 
 
 def _date_text(v: dt.date, culture: str) -> str:
@@ -386,14 +387,14 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None,
     from . import cultures
     # W17 (measured 2026-12-01, #105d): a neutral culture parses; its patterns aren't held here, so the refusal below
     if culture not in dtparse.CULTURE_DATA:               # a culture .NET knows whose patterns aren't held here
-        raise _error(f"Parsing a date in the culture '{culture}' isn't supported yet.")
+        raise refused(_error(f"Parsing a date in the culture '{culture}' isn't supported yet."))
     exact = _try_parse_exact(v, culture)
     if exact is not None:
         return exact                                      # W13
     try:
         d, timed = _parse_datetime(v, culture, clock, now_zone)   # W13, W14; the engine's "now" (#387)
-    except MError as e:
-        if e.reason != "DataFormat.Error" and not _time_marks(v, culture):
+    except (MError, Refusal) as e:    # W15 rejects text with time marks whatever it reads as, a refusal too (#399)
+        if (isinstance(e, Refusal) or e.reason != "DataFormat.Error") and not _time_marks(v, culture):
             raise                     # a refusal keeps its reason
         timed = True                  # unread, or rejected for its time marks whatever it reads as (W15)
     if timed:

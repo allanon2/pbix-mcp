@@ -6,7 +6,7 @@ negative check: chained it selects nothing (Desktop's ``null``, an empty sum), a
 ``new List<IValueReference>(-1)`` fails the whole refresh with .NET's message."""
 import pytest
 
-from pbix_mcp.m import EngineFailure, evaluate
+from pbix_mcp.m import EngineFailure, Refusal, evaluate
 from pbix_mcp.m.accumulate import plan
 from pbix_mcp.m.values import CellError, MError, force
 
@@ -125,10 +125,10 @@ def test_a_count_too_large_to_reserve_fails_the_refresh_or_is_refused():
             one(f"each List.FirstN([v], {count})", "{{1, 1}}")
         assert e.value.message == "Evaluation ran out of memory and can't continue."
     for count in ("2146435071", "268435456"):        # depends on the GC's settings and the memory free: refused
-        with pytest.raises(EngineFailure) as e:      # by a failure no try absorbs (the review of .18)
+        with pytest.raises(Refusal) as e:      # by a failure no try absorbs (the review of .18)
             one(f"each List.FirstN([v], {count})", "{{1, 1}}")
         assert "not supported yet" in e.value.message
-    with pytest.raises(EngineFailure):
+    with pytest.raises(Refusal):
         evaluate('try Table.Group(#table({"k", "v"}, {{1, 1}}), {"k"}, {{"a", each List.FirstN([v], 100000000)}})'
                  '{0}[a] otherwise 0')
     assert items(one("each List.FirstN([v], 16777216)", "{{1, 1}}")) == [1]

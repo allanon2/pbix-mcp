@@ -8,7 +8,7 @@ import pytest
 
 import importlib
 
-from pbix_mcp.m import CellError, MError, evaluate
+from pbix_mcp.m import CellError, MError, Refusal, evaluate
 
 EV = importlib.import_module("pbix_mcp.m.evaluate")
 D = dt.date
@@ -21,6 +21,12 @@ NOT_PARSED = "We couldn't parse the input provided as a Date value."
 
 def err(expr: str, **kw) -> MError:
     with pytest.raises(MError) as e:
+        evaluate(expr, **kw)
+    return e.value
+
+
+def refusal(expr: str, **kw) -> Refusal:
+    with pytest.raises(Refusal) as e:
         evaluate(expr, **kw)
     return e.value
 
@@ -163,7 +169,7 @@ class TestDateFromText:
     def test_w17_a_neutral_culture_cannot_parse(self):
         for culture in ("en",):   # #105d: en parses (en-US's patterns, measured); another neutral is refused
             assert evaluate(f'Date.From("3/15/2024", "{culture}")') == D(2024, 3, 15)
-            e = err('Date.From("15/03/2024", "fr")')
+            e = refusal('Date.From("15/03/2024", "fr")')
             # W17 overturned (#105d, w_date_from: Desktop parses it): no neutral-culture error; the patterns of a
             # neutral culture aren't held, so an explicit refusal
             assert "neutral culture" not in e.message and "isn't supported yet" in e.message
@@ -323,7 +329,7 @@ class TestCulturesFromDotNetList:
 
     def test_any_neutral_culture_reads_the_fast_iso_forms_and_refuses_other_text(self):
         assert evaluate('Date.From("2024-03-15", "fr")') == dt.date(2024, 3, 15)
-        with pytest.raises(MError) as e:
+        with pytest.raises(Refusal) as e:
             evaluate('Date.From("15/03/2024", "FR")')
         assert "neutral culture" not in e.value.message and "isn't supported yet" in e.value.message   # #105d
 

@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from pbix_mcp.m import MError, ScriptNotRun, evaluate, script_key
+from pbix_mcp.m import MError, Refusal, ScriptNotRun, evaluate, script_key
 from pbix_mcp.m.python import from_csv, outputs, to_csv, wrap_script
 
 # The input tables of the probes, and the CSV Desktop wrote for each.
@@ -122,11 +122,14 @@ class TestPythonExecute:
         ('Python.Execute(1)', "script as text"),
         ('Python.Execute("x", [dataset = 1])', "must be a table"),
         ('Python.Execute("x", {1})', "record of tables"),
-        ('Python.Execute("x", [dataset = #table({"a"}, {{{1}}})])', "list in a table argument"),
     ])
     def test_bad_arguments_are_errors(self, m, message):
         with pytest.raises(MError, match=message):
             evaluate(m, python=_runner({}))
+
+    def test_a_list_in_a_table_argument_is_refused(self):     # how Desktop writes it isn't measured (#399)
+        with pytest.raises(Refusal, match="list in a table argument"):
+            evaluate('Python.Execute("x", [dataset = #table({"a"}, {{{1}}})])', python=_runner({}))
 
     def test_a_script_error_is_an_m_error(self):
         from pbix_mcp.m.python import script_failed

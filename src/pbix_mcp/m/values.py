@@ -23,6 +23,22 @@ class MError(Exception):
         self.reason, self.message, self.detail = reason, message, detail
 
 
+class Refusal(Exception):
+    """What the fork hasn't ported, refused by name and never guessed (pivot-studio #399). Deliberately not an MError:
+    no ``try``, Table.ReplaceErrorValues, row-error step or ``errors_as_null`` load absorbs it, so a refusal never
+    becomes a made-up value (ADR-0007: unsupported always visible). A refresh refuses the table and keeps its data, as
+    for ``SourceUnsupported``; a preview says the step is refused. Its fields read as an MError's."""
+
+    def __init__(self, reason: Optional[str], message: Optional[str], detail: Any = None):
+        super().__init__(f"[{reason}] {message}")
+        self.reason, self.message, self.detail = reason, message, detail
+
+
+def refused(error: MError) -> Refusal:
+    """A module's error helper's MError as a refusal, its reason, message and detail kept."""
+    return Refusal(error.reason, error.message, error.detail)
+
+
 class EngineFailure(Exception):
     """A .NET exception escaping Power Query's engine (not an M error): Desktop's whole refresh fails with its message
     (pivot-studio #396: FirstN's accumulator with a negative count). Deliberately not an MError: no ``try`` absorbs it."""

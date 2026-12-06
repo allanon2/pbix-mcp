@@ -20,6 +20,7 @@ from . import ast
 from .library import LIBRARY
 from .check import compile_document
 from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, bare, force, kind_of
+from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 Resolver = Callable[[str], Any]
 _monotonic = time.monotonic          # the elapsed-time clock DateTime.LocalNow adds to the base (tests replace it)
@@ -210,7 +211,7 @@ class _Evaluator:
 
     def _Identifier(self, n: ast.Identifier, scope: _Scope) -> Any:
         if n.predefined and n.name in ("#shared", "#sections"):     # their own expressions in Desktop
-            raise MError("Expression.Error", f"{n.name} isn't supported yet.")
+            raise Refusal("Expression.Error", f"{n.name} isn't supported yet.")
         return self.lookup(n.name, _Scope({}, None) if n.predefined else scope)
 
     def _SectionAccess(self, n: ast.SectionAccess, scope: _Scope) -> Any:
@@ -519,7 +520,7 @@ def _format_message(fmt: Any, params: Any) -> Any:
     for i, p in enumerate(params or []):
         p = force(p)
         if not isinstance(p, (str, int, float)) or isinstance(p, bool):
-            raise MError("Expression.Error", f"A {kind_of(p)} message parameter isn't supported yet.")
+            raise Refusal("Expression.Error", f"A {kind_of(p)} message parameter isn't supported yet.")
         out = out.replace("#{" + str(i) + "}", p if isinstance(p, str) else str(p))
     return out
 

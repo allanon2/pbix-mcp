@@ -26,6 +26,7 @@ from .dates import _int32, cast_error
 from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
 from .values import bare, force_keep, ascribe_number, ascribe_text, plain_type, MetaLogical  # TY31, TY34, MD25
+from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
                      decimal_number, force, kind_of)
 
@@ -302,7 +303,7 @@ def _replace_type_core(value: Any, t: Any) -> Any:
         out = copy.copy(value)                           # review 2026-12-03: replace() drops a Comparer's culture
         object.__setattr__(out, "_own_type", t)          # and case flags (instance attributes, not fields)
         return out
-    raise _err(f"Value.ReplaceType of a {kind} value isn't supported yet.")
+    raise refused(_err(f"Value.ReplaceType of a {kind} value isn't supported yet."))
 
 
 # --- Number.Random, Number.RandomBetween (HX43-HX46) ----------------------------------------------------------------
@@ -363,7 +364,7 @@ def _from_file_time(evaluator: Any, zoned: bool) -> Function:
         try:
             local = utc.astimezone(zone)                 # HX50: the true offset
         except OverflowError:                            # HX51: past 9999 on the wall clock, unsettled
-            raise _err(f"{name} past the calendar's range isn't supported yet.") from None
+            raise refused(_err(f"{name} past the calendar's range isn't supported yet.")) from None
         local = local.replace(tzinfo=_fixed(_whole_minutes(local.utcoffset())))
         return local if zoned else local.replace(tzinfo=None)   # HX52: the wall time
     return Function(name, call, 1, 1)
@@ -433,7 +434,7 @@ def _add_days(value: Any, days: Any) -> Any:
         try:
             out.astimezone(dt.timezone.utc)
         except OverflowError:                            # HX64: the UTC instant out of range, unsettled
-            raise _err("Date.AddDays past DateTimeOffset's UTC range isn't supported yet.") from None
+            raise refused(_err("Date.AddDays past DateTimeOffset's UTC range isn't supported yet.")) from None
     return out
 
 

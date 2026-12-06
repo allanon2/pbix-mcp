@@ -42,6 +42,7 @@ from pbix_mcp.m import (
     EngineFailure,
     MError,
     MSyntaxError,
+    Refusal,
     ScriptNotRun,
     Table,
     SourceUnsupported,
@@ -84,7 +85,8 @@ class StepPreview:
     (it uses library functions this evaluator doesn't implement, by name in ``names``, through the queries it reads
     too), "unsupportedSource" (a source a refresh here can't read, such as a web source that needs sign-in: ``path``
     and ``message``), "unmapped" (it reads a file or URL the caller doesn't map: ``path``), or "notRun" (a Python step not approved to
-    run: ``message``).
+    run: ``message``), or "refused" (something the evaluator hasn't ported, refused by name, never an M error: ``message``;
+    #399).
     A table's cells are values, or ``CellError`` for a cell whose value is an error."""
     kind: str
     columns: list = field(default_factory=list)     # (name, MType)
@@ -208,6 +210,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return StepPreview("notRun", message=str(e))
     except EngineFailure as e:                    # the editor's own words for it are unmeasured: the .NET message
         return StepPreview("error", reason=None, message=e.message)
+    except Refusal as e:                          # what the evaluator hasn't ported, never an M error (#399)
+        return StepPreview("refused", message=e.message)
     except MError as e:
         return StepPreview("error", reason=e.reason, message=e.message)
     except MSyntaxError as e:
@@ -282,7 +286,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
         except UnmappedSource as e:
             result.unmapped[name] = e.path
             continue
-        except SourceUnsupported as e:
+        except (SourceUnsupported, Refusal) as e:   # the table keeps its data, reported unsupported (#399)
             result.unsupported[name] = e
             continue
         except ScriptNotRun as e:
