@@ -314,7 +314,7 @@ class TestTables:
             "Decimal.Type",
             # #105's sixth batch (pbix_mcp.m.helpers2, audit HX)
             "Record.FieldNames", "Number.NaN", "Number.PositiveInfinity", "Number.NegativeInfinity", "Number.Epsilon",
-            "List.Distinct", "Table.ToRecords", "Table.Column", "Value.ReplaceType", "Number.Random",
+            "List.Distinct", "List.Union", "Table.ToRecords", "Table.Column", "Value.ReplaceType", "Number.Random",
             "Number.RandomBetween", "DateTimeZone.FromFileTime", "DateTime.FromFileTime", "Number.IntegerDivide",
             "Date.AddDays",
             # #384 (pbix_mcp.m.helpers3, audit TB; pbix_mcp.m.list_types, audit TY)

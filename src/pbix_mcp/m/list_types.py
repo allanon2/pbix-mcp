@@ -196,34 +196,18 @@ def _union(t1: MType, t2: MType, visited: list) -> MType:
     d1, d2 = _domain(t1), _domain(t2)
     r = _clear_domain(_core(t1, t2, visited))
     if d1 is not None and d2 is not None:
-        # SetDomain(r, List.Union({d1, d2})): List.Union's list is lazy in Desktop, and the fork lacks it, so the
-        # field refuses when read (a merged type a field union then discards is never read, ty_probe_08 row 4)
+        # SetDomain(r, List.Union({d1, d2})): Desktop's lazy list, read (and failing) only when read (#400)
+        from .helpers2 import union_list
         from .metadata import add_meta
         from .values import Record, Thunk
-        return add_meta(r, Record({"DomainValues": _RefusedDomain(_refuse_union)}))
+        return add_meta(r, Record({"DomainValues": Thunk.of(union_list([d1, d2]))}))
     return r
-
-
-def _refuse_union() -> Any:
-    raise MError("Expression.Error", "Type.Union of two types that both have DomainValues needs List.Union, "
-                                     "which isn't ported yet (MD33).")
-
-
-class _RefusedDomain(Thunk):
-    """A merged DomainValues field: Desktop's lazy List.Union list, refused here when read (#400)."""
-    __slots__ = ()
-
-
-REFUSED_DOMAIN: list = []   # a merged domain not computed: Desktop's lazy List.Union list, here refused when read
 
 
 def _domain(t: MType) -> Optional[list]:
     """TypeServices.GetDomain: the metadata's DomainValues when it is a list, else none."""
     if t.meta is None or "DomainValues" not in t.meta.fields:
         return None
-    th = t.meta.fields["DomainValues"]
-    if isinstance(th, _RefusedDomain):            # an earlier merge's: a list in Desktop, not read here, read or not
-        return REFUSED_DOMAIN
     v = t.meta.get_keep("DomainValues")
     return v if isinstance(v, list) else None
 

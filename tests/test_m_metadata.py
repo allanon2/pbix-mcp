@@ -318,14 +318,15 @@ def test_table_schema_reads_the_documentation():
 
 # --- domains (MD33) ---------------------------------------------------------------------------------------------------
 
-def test_a_domain_merge_reached_is_refused_when_read():
-    # two field types of different identity, each with a domain, and a merged type equal to neither: List.Union
+def test_a_domain_merge_is_list_union():
+    # two field types of different identity, each with a domain, and a merged type equal to neither: List.Union (#400;
+    # md_p4e_domains_schema row 0 measured "1,2|1")
     m = ('let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], '
          'type [a = (Int32.Type meta [DomainValues = {2}])]}) in Type.RecordFields(r)[a][Type]')
     t = ev(m)
     assert t.kind == "number"
-    with pytest.raises(MError, match="List.Union"):
-        ev(f"Value.Metadata({m})[DomainValues]")
+    assert list(ev(f"Value.Metadata({m})[DomainValues]")) == [1, 2]
+    assert ev(f"Record.FieldNames(Value.Metadata({m}))") == ["DomainValues"]
 
 
 # --- the load (MD28) -------------------------------------------------------------------------------------------------
@@ -411,7 +412,7 @@ OUTSIDE = [
     ("4 IsWritable text", 'Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = "true"])], {}))[IsWritable]{0}', True),
     ("4b IsWritable number", "Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = 0])], {}))[IsWritable]{0}", False),
     ("4c Description logical", "Table.Schema(#table(type table [c = (type text meta [Documentation.FieldDescription = true])], {}))[Description]{0}", "true"),
-    ("3c refused when read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), u = Type.Union({r, type [a = (Int16.Type meta [DomainValues = {3}])]}) in (try Value.Metadata(Type.RecordFields(u)[a][Type])[DomainValues])[HasError]", True),
+    ("3c merged twice", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), u = Type.Union({r, type [a = (Int16.Type meta [DomainValues = {3}])]}) in Text.Combine(List.Transform(Value.Metadata(Type.RecordFields(u)[a][Type])[DomainValues], Text.From), \",\")", "1,2"),   # UnionFieldsImmediate keeps field1
     ("9b non_nullable meta dropped", "List.Count(Record.FieldNames(Value.Metadata(Type.Union({type [a = number], Type.Union({type [a = number], type null}) meta [m = 1]}))))", 1),
     ("5 FromList default logical", 'Value.Metadata(Table.FromList({1}, each {_}, {"a", "b"}, true meta [k = 1]){0}[b])[k]', 1),
     ("5b FromList default null", 'Value.Metadata(Table.FromList({1}, each {_}, {"a", "b"}, null meta [k = 1]){0}[b])[k]', 1),
@@ -457,7 +458,7 @@ SECOND = [
     ("IsWritable logical keeps the object", 'Value.Metadata(Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = (true meta [tag = 1])])], {}))[IsWritable]{0})[tag]', 1),
     ("cast error Detail holds the object", "Value.Metadata((try ((true meta [tag = 1]){0}))[Error][Detail][Value])[tag]", 1),
     ("cast error message plain", "(try ((true meta [tag = 1]){0}))[Error][Message]", "We cannot convert the value true to type List."),
-    ("domain after a read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), f = Type.RecordFields(r)[a][Type] in if (try Value.Metadata(f)[DomainValues])[HasError] then Type.Union({f, Int16.Type meta [DomainValues = {3}]}) is type else null", True),
+    ("domain after a read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), f = Type.RecordFields(r)[a][Type], n = List.Count(Value.Metadata(f)[DomainValues]) in (Type.Union({f, Int16.Type meta [DomainValues = {3}]}) is type) and n = 2", True),   # Union(none, f) clears f's domain
     ("Description null carrier kept", 'Value.Metadata(Table.Schema(#table(type table [c = (type text meta [Documentation.FieldDescription = (null meta [tag = 1])])], {}))[Description]{0})[tag]', 1),
     ("ReplaceType error Detail holds the object", "Value.Metadata((try Value.ReplaceType(1 meta [tag = 1], type text))[Error][Detail][Value])[tag]", 1),
     ("ReplaceType nullable error Detail", "Value.Metadata((try Value.ReplaceType(1 meta [tag = 1], type nullable number))[Error][Detail][Value])[tag]", 1),

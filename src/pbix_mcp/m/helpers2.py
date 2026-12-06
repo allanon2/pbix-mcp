@@ -169,6 +169,95 @@ def _list_distinct(items: Any, criteria: Any = None) -> DistinctList:
     return out
 
 
+# --- List.Union (#400; Library.cs UnionFunctionValue, BagOperationFunctionValue) -----------------------------------
+
+class _Bag:
+    """A Dictionary<Value, int> under the criteria's comparer: each value's count, keys in insertion order."""
+
+    def __init__(self, equality: Any):
+        self._eq, self._buckets, self.entries = equality, {}, []
+
+    def _find(self, key: Any) -> Optional[list]:
+        return next((e for e in self._buckets.get(self._eq.bucket(key), ()) if self._eq.equals(key, e[0])), None)
+
+    def count(self, key: Any) -> int:
+        e = self._find(key)
+        return 0 if e is None else e[1]
+
+    def set(self, key: Any, n: int) -> None:
+        e = self._find(key)
+        if e is None:
+            e = [key, 0]
+            self._buckets.setdefault(self._eq.bucket(key), []).append(e)
+            self.entries.append(e)
+        e[1] = n
+
+
+class UnionList(SelectedList):
+    """List.Union's list (#400), lazy as Desktop's StreamedListValue: every read counts each list's values (a bag per
+    list), merges the bags keeping each value's larger count (the first bag's keys, then the second's), then
+    enumerates the lists combined, yielding each item while its value's count lasts: first appearance order, the
+    items themselves (metadata kept). A failure counting (an item not a list, an error item, the selector's error)
+    ends the enumeration before its first item (yielded as a ``CellError``)."""
+
+    def __init__(self, lists: list, selector: Optional[Function], equality: Any):
+        super().__init__(lists, selector)               # type: ignore[arg-type]
+        self._equality = equality
+
+    def _key(self, value: Any) -> Any:
+        key = bare(value) if self._selection is None else force(self._selection.invoke([value]))
+        _read_all(key)                                   # the comparer hashes it (HX19)
+        return key
+
+    def __iter__(self):
+        try:
+            lists, bag = [], None
+            for item in self._source:                    # GetEnumerator: the bags, before any item
+                lst = force(item)
+                if not isinstance(lst, list):
+                    raise cast_error(lst, "List")        # list.Value.AsList
+                lists.append(lst)
+                counts = _Bag(self._equality)
+                for x in lst:
+                    key = self._key(force_keep(x))
+                    counts.set(key, counts.count(key) + 1)
+                if bag is None:
+                    bag = counts
+                else:                                    # Union: bag1.Keys.Concat(bag2.Keys), each the larger count
+                    for key, _ in [*bag.entries, *counts.entries]:
+                        bag.set(key, max(bag.count(key), counts.count(key)))
+        except MError as e:
+            yield CellError(e)
+            return
+        for lst in lists:                                # ListValue.Combine(lists)
+            for x in lst:
+                try:
+                    value = force_keep(x)
+                    key = self._key(value)
+                except MError as e:
+                    yield CellError(e)
+                    return
+                n = bag.count(key)
+                if n > 0:
+                    bag.set(key, n - 1)
+                    yield value
+
+    def __repr__(self) -> str:
+        return f"UnionList({self._source!r})"
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+def union_list(lists: Any, criteria: Any = None) -> UnionList:
+    """List.Union(lists as list, optional equationCriteria): the criteria resolved at the call, as List.Distinct's
+    (ListEquationCriteria.CreateEqualityComparer, a hash required)."""
+    lists = force(lists)
+    if not isinstance(lists, list):
+        raise cast_error(lists, "List")                  # TypeValue.List: not nullable
+    selector, equality = _distinct_criteria(criteria)
+    return UnionList(lists, selector, equality)
+
+
 # --- Table.ToRecords, Table.Column (HX23-HX32) ----------------------------------------------------------------------
 
 def _table(v: Any) -> Table:
@@ -445,6 +534,7 @@ HELPERS2: dict[str, Any] = {
     "Number.NegativeInfinity": -math.inf,
     "Number.Epsilon": math.ulp(0.0),                     # HX6: double.Epsilon, 2^-1074
     "List.Distinct": Function("List.Distinct", _list_distinct, 1, 2),
+    "List.Union": Function("List.Union", union_list, 1, 2),
     "Table.ToRecords": Function("Table.ToRecords", _to_records, 1, 1),
     "Table.Column": Function("Table.Column", _table_column, 2, 2),
     "Value.ReplaceType": Function("Value.ReplaceType", _replace_type, 2, 2, keeps=True),   # MD25
@@ -458,7 +548,7 @@ HELPERS2: dict[str, Any] = {
 
 # HX66: each function's declared return type, for a column a transform by it makes (M28)
 DECLARED2: dict[str, MType] = {
-    "Record.FieldNames": MType("list"), "List.Distinct": MType("list"), "Table.ToRecords": MType("list"),
+    "Record.FieldNames": MType("list"), "List.Distinct": MType("list"), "List.Union": MType("list"), "Table.ToRecords": MType("list"),
     "Table.Column": MType("list"), "Value.ReplaceType": MType("any", True), "Number.Random": MType("number"),
     "Number.RandomBetween": MType("number"), "DateTimeZone.FromFileTime": MType("datetimezone", True),
     "DateTime.FromFileTime": MType("datetime", True), "Number.IntegerDivide": MType("number", True),
