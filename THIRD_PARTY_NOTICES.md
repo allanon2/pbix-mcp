@@ -102,7 +102,8 @@ in the `pbix-mcp` distribution.
 - Used for: `src/pbix_mcp/m/numfmt.py` is a Python translation of its
   formatting functions (ParseFormatSpecifier, RoundNumber, NumberToString,
   NumberToStringFormat and their helpers) and of its `NumberToDouble`, with its
-  power-of-ten tables.
+  power-of-ten tables; `numfmt.decimal_from_double` translates `VarDecFromR8`
+  from the same tag's `src/palrt/decconv.cpp` (`(decimal)double`).
 - Notice: Copyright (c) .NET Foundation and Contributors. Licensed under the
   MIT License (the same permission notice as above).
 

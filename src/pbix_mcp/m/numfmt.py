@@ -741,3 +741,48 @@ def format_decimal(value: Decimal, fmt: str, nfi: NumberFormatInfo) -> str:
     if ch:
         return number_to_string(number, ch, digits, nfi, True)
     return number_to_string_format(number, fmt, nfi)
+
+
+# --- (decimal)double -----------------------------------------------------------------------------------------------
+
+def decimal_from_double(value: float) -> Optional[Decimal]:
+    """VarDecFromR8, what .NET Framework's ``(decimal)double`` calls (dotnet/coreclr v2.0.0 ``palrt/decconv.cpp``,
+    MIT): the double scaled by a power of ten in double arithmetic to a 15-digit integer, rounded half to even on
+    the double's remainder, then scaled back exactly. None where .NET raises OverflowException (past 2^96)."""
+    bits = struct.unpack("<Q", struct.pack("<d", value))[0]
+    sign, iexp = bits >> 63, ((bits >> 52) & 0x7FF) - 1022
+    if iexp < -94:
+        return Decimal(0)
+    if iexp > 96:
+        return None
+    dbl = abs(value)
+    power = 14 - ((iexp * 19728) >> 16)
+    if power >= 0:
+        power = min(power, 28)
+        dbl = dbl * 10.0 ** power
+    elif power != -1 or dbl >= 1e15:
+        dbl = dbl / 10.0 ** -power
+    else:
+        power = 0
+    if dbl < 1e14 and power < 28:
+        dbl *= 10
+        power += 1
+    mant = int(dbl)
+    rest = dbl - float(mant)
+    if rest > 0.5 or (rest == 0.5 and mant & 1):
+        mant += 1
+    if mant == 0:
+        return Decimal(0)
+    if power < 0:
+        mant *= 10 ** -power
+        if mant >> 96:
+            return None
+        power = 0
+    else:
+        lmax = min(power, 14)
+        for cur in (8, 4, 2, 1):
+            if cur <= lmax and mant % 10 ** cur == 0:
+                mant //= 10 ** cur
+                power -= cur
+                lmax -= cur
+    return Decimal((sign, tuple(int(c) for c in str(mant)), -power))

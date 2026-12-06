@@ -143,6 +143,29 @@ def test_388_r_with_a_precision_on_a_whole_number_is_refused():
     assert e.reason == "Expression.Error" and "'R2'" in e.message and "isn't supported yet" in e.message
 
 
+def test_388_r_and_a_nul_on_a_whole_number_is_refused_too():
+    # Int32NumberValue maps only an exact "R" to "G"; "R" and a NUL reaches the native parser as "R": an Int32 raises
+    # (number.cpp's NumberToString has no R case), a Double writes the number (review of 2f6d382)
+    e = refusal('Number.ToText(5, "R#(0000)x")')
+    assert e.reason == "Expression.Error" and "isn't supported yet" in e.message
+
+
+def test_388_a_whole_double_past_a_long_is_net_s_decimal():
+    # (decimal)double is VarDecFromR8: 1.273891091663345E+27 is 1273891091663340000000000000 on .NET Framework 4.8
+    # (measured, fixtures/decimal_from_double_net48.tsv); an exact 15-digit rounding gives ...350000...
+    assert ev("Text.From(1.273891091663345e27 * 1)") == "1273891091663340000000000000"
+    assert ev('Number.ToText(1.273891091663345e27 * 1, "F2")') == "1273891091663340000000000000"
+
+
+def test_388_promote_headers_writes_numbers_in_the_invariant_culture():
+    # TableModule.cs GetOptions: the invariant culture unless a Culture is given or PromoteAllScalars (review of 2f6d382)
+    t = '#table({"a", "b", "c"}, {{#infinity, -#infinity, 1.5}})'
+    assert ev(f"Table.ColumnNames(Table.PromoteHeaders({t}))") == ["Infinity", "-Infinity", "1.5"]
+    assert ev(f"Table.ColumnNames(Table.PromoteHeaders({t}, [PromoteAllScalars = false]))") == \
+        ["Infinity", "-Infinity", "1.5"]
+    assert ev(f'Table.ColumnNames(Table.PromoteHeaders({t}, [Culture = "en-US"]))') == ["\u221e", "-\u221e", "1.5"]
+
+
 def test_388_text_from_rounds_17_digits_as_net_does():
     # 656696535413197 / 16 is 41043533463324.8125 exactly: 17 digits round its tie up, as .NET's _ecvt
     assert ev("Text.From(656696535413197 / 16)") == "41043533463324.813"

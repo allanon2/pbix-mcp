@@ -273,11 +273,12 @@ def _promote_headers(table: Any, options: Any = None, default_culture: str = "en
     a, a_1, a_1_2; "a", "a_1", "a" become a, a_1, a_2; "a", "a", "b", "a" become a, a_1, b, a_2).
 
     The culture is the Culture option's, else the query's default with PromoteAllScalars, else the invariant
-    culture, whose numbers are written as en-US's are (without PromoteAllScalars only numbers are written)."""
+    culture (GetOptions starts from it: TableModule.cs), whose NaN and infinities are "NaN" and "Infinity" (#388's
+    review; without PromoteAllScalars only numbers are written)."""
     from .dates import cast_error
     from .library import CULTURES, resolve_culture, to_text
     t = _need_table(table, "Table.PromoteHeaders")
-    all_scalars, culture = False, "en-US"
+    all_scalars, culture = False, ""
     if options is not None:
         if not isinstance(options, Record) or any(k not in ("PromoteAllScalars", "Culture") for k in options.fields):
             raise _error("Table.PromoteHeaders: only the PromoteAllScalars and Culture options are known.")

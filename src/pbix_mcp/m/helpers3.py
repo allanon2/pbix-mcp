@@ -77,7 +77,8 @@ def _double_or_int32_text(value: float, text: str, nfi: numfmt.NumberFormatInfo)
     differential's section D)."""
     if math.isfinite(value) and value.is_integer() and -2 ** 31 <= value < 2 ** 31:
         ch, digits = numfmt.parse_format_specifier(numfmt._c_string(text))
-        if ch in ("R", "r") and digits >= 0:
+        # an exact "R" only is Int32's "G" (Equals, OrdinalIgnoreCase); "R5" or "R" and a NUL raise on an Int32
+        if ch in ("R", "r") and (digits >= 0 or text not in ("R", "r")):
             raise Refusal("Expression.Error", f"Number.ToText with the format '{text}' isn't supported yet for a "
                                              "whole number: its kind (Int32 or Double) isn't held.", text)
         if text in ("R", "r"):
@@ -90,13 +91,14 @@ def _double_or_int32_text(value: float, text: str, nfi: numfmt.NumberFormatInfo)
 
 
 def _try_get_decimal(value: float) -> Optional[Decimal]:
-    """DoubleNumberValue.TryGetDecimal of a whole double: exact within a long, else (decimal)double's 15 digits
-    (measured, review 2026-12-01, as ``library.to_text``); None past a decimal (and for the infinities)."""
+    """DoubleNumberValue.TryGetDecimal of a whole double: exact within a long, else (decimal)double, .NET's
+    VarDecFromR8 (``numfmt.decimal_from_double``, measured on 20,000 doubles, #388's review); None past a decimal
+    (and for the infinities)."""
     if -2 ** 63 <= value < 2 ** 63:
         return Decimal(int(value))
-    if abs(value) < 7.9228162514264337593543950335e28:
-        return Decimal(format(value, ".14e"))
-    return None
+    if math.isinf(value):
+        return None
+    return numfmt.decimal_from_double(value)
 
 
 # --- Table.ColumnCount (TB9) ------------------------------------------------------------------------------------

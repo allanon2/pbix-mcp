@@ -76,3 +76,18 @@ def test_the_cultures_are_the_dumped_number_format_info():
         assert getattr(numfmt.NUMBER_FORMAT_INFO[culture], names[prop]) == want, (culture, prop)
         seen += 1
     assert seen == 4 * 25
+
+
+def test_decimal_from_double_as_net_framework_converts():
+    # VarDecFromR8 on whole doubles in [2^63, 2^97), measured on Windows (2026-12-07): every case an exact 15-digit
+    # rounding gets wrong, every 50th of the rest, and the first eight (2^63, 2^64, 7.92e28, past a decimal)
+    path = ROOT / "tests" / "fixtures" / "decimal_from_double_net48.tsv"
+    rows = [line.rstrip("\n").split("\t") for line in path.open(encoding="ascii") if not line.startswith("#")]
+    assert len(rows) > 600
+    bad = []
+    for h, want in rows:
+        d = numfmt.decimal_from_double(struct.unpack("<d", struct.pack("<Q", int(h, 16)))[0])
+        got = "ERR:OverflowException" if d is None else str(int(d))
+        if got != want:
+            bad.append((h, got, want))
+    assert bad == [], f"{len(bad)} differ, first: {bad[:10]}"
