@@ -38,18 +38,18 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
     from mcp.types import ToolAnnotations
 except ModuleNotFoundError as _exc:  # pragma: no cover - import-time guard
-    # mcp 2.0 dropped mcp.server.fastmcp (the server API is now
-    # mcp.server.mcpserver). pyproject pins mcp<2, so this only fires when the
-    # bound is overridden -- say a bare `pip install mcp -U` in an existing
-    # environment. Say which package is wrong instead of a bare
-    # "No module named 'mcp.server.fastmcp'".
+    # The server is built on mcp 2's MCPServer (mcp.server.mcpserver); the 1.x
+    # line had FastMCP at mcp.server.fastmcp instead. pyproject requires mcp>=2,
+    # so this only fires when the bound is overridden -- an older mcp already
+    # in the environment. Say which package is wrong instead of a bare
+    # "No module named 'mcp.server.mcpserver'".
     raise ImportError(
-        "pbix-mcp requires the mcp 1.x server API (mcp.server.fastmcp), which "
-        "mcp 2.0 removed. Install a compatible version with "
-        "`pip install 'mcp>=1.0.0,<2'`."
+        "pbix-mcp requires the mcp 2.x server API (mcp.server.mcpserver), which "
+        "mcp 1.x doesn't have. Install a compatible version with "
+        "`pip install 'mcp>=2.3.0,<3'`."
     ) from _exc
 
 from pbix_mcp.errors import (
@@ -74,7 +74,7 @@ from pbix_mcp.models.responses import DAXEvalResponse, DAXResult, ToolResponse, 
 # ---------------------------------------------------------------------------
 # MCP Server
 # ---------------------------------------------------------------------------
-mcp = FastMCP(
+mcp = MCPServer(
     "pbix-mcp",
     instructions="Full read/write editor for .pbix/.pbit report files",
 )

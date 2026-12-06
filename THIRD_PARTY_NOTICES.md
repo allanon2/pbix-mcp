@@ -25,10 +25,14 @@ Canonical-Huffman string-page codec (MS-XLDM §2.7.4).
 - Project: <https://github.com/Hugoberry/xmhuffman-cython>
 - Used for: encoding/decoding Huffman-compressed VertiPaq string dictionaries.
 
-### mcp (Model Context Protocol Python SDK / FastMCP) — MIT License
+### mcp (Model Context Protocol Python SDK) — MIT License
 - Project: <https://github.com/modelcontextprotocol/python-sdk>
-- Used for: the MCP server runtime (FastMCP, `mcp.server.fastmcp`). Pinned to the
-  1.x line (`mcp>=1.0.0,<2`).
+- Used for: the MCP server runtime (`MCPServer`, `mcp.server.mcpserver`). Pinned to the
+  2.x line (`mcp>=2.3.0,<3`). Its own runtime dependencies new in 2.x: `mcp-types`
+  (MIT, the same project), `httpx2` (BSD-3-Clause, <https://github.com/pydantic/httpx2>)
+  and `opentelemetry-api` (Apache-2.0, <https://github.com/open-telemetry/opentelemetry-python>);
+  through `httpx2`, `httpcore2` (BSD-3-Clause) and `truststore` (MIT), and on Emscripten only
+  `httpx2-jsfetch` (BSD-3-Clause).
 
 ### pydantic — MIT License
 - Project: <https://github.com/pydantic/pydantic>

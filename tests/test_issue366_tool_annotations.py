@@ -30,6 +30,11 @@ def _tools() -> list:
     return asyncio.run(server.mcp.list_tools())
 
 
+def _hints(tool) -> dict:
+    """A tool's annotations as a client receives them: the wire form, by the spec's camelCase names."""
+    return tool.annotations.model_dump(by_alias=True)
+
+
 def _digest(root: str) -> dict:
     found = {}
     for folder, _, names in os.walk(root):
@@ -120,14 +125,14 @@ def test_every_tool_declares_all_it_is_asked_to():
     tools = _tools()
     assert len(tools) >= 134
     for tool in tools:
-        hints = tool.annotations
-        assert hints is not None, tool.name
-        assert hints.title, tool.name
-        assert isinstance(hints.readOnlyHint, bool), tool.name
-        assert isinstance(hints.destructiveHint, bool), tool.name
-        assert isinstance(hints.idempotentHint, bool), tool.name
-        assert hints.openWorldHint is False, tool.name  # the package makes no network call
-        assert not (hints.readOnlyHint and hints.destructiveHint), tool.name
+        assert tool.annotations is not None, tool.name
+        hints = _hints(tool)
+        assert hints["title"], tool.name
+        assert isinstance(hints["readOnlyHint"], bool), tool.name
+        assert isinstance(hints["destructiveHint"], bool), tool.name
+        assert isinstance(hints["idempotentHint"], bool), tool.name
+        assert hints["openWorldHint"] is False, tool.name  # the package makes no network call
+        assert not (hints["readOnlyHint"] and hints["destructiveHint"]), tool.name
         assert len(tool.name) <= 64
 
 
@@ -151,14 +156,14 @@ def test_the_server_does_not_call_itself_by_a_trademarked_name():
 def test_what_can_lose_something_is_marked_destructive(name):
     # pbix_close discards unsaved edits with force=True; pbix_create and the
     # exports replace a file already at the path, and pbix_export_pbip a folder
-    hints = next(t for t in _tools() if t.name == name).annotations
-    assert hints.readOnlyHint is False and hints.destructiveHint is True
+    hints = _hints(next(t for t in _tools() if t.name == name))
+    assert hints["readOnlyHint"] is False and hints["destructiveHint"] is True
 
 
 def test_every_read_only_tool_leaves_the_file_and_its_working_copy_alone(opened, tmp_path):
     calls = _read_only_calls(tmp_path, opened)
     # opening is read-only too, and has a test of its own below
-    read_only = {t.name for t in _tools() if t.annotations.readOnlyHint}
+    read_only = {t.name for t in _tools() if _hints(t)["readOnlyHint"]}
     assert read_only - {"pbix_open", "pbix_open_pbip"} == set(calls)
 
     info = server._open_files["a"]

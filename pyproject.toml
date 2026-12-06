@@ -26,14 +26,11 @@ classifiers = [
 ]
 
 dependencies = [
-    # The MCP server is built on FastMCP, which lives at mcp.server.fastmcp in
-    # the 1.x line. mcp 2.0 removed that module entirely (the server API is now
-    # mcp.server.mcpserver), so an unbounded ">=1.0.0" silently resolved to a
-    # release this package cannot import at all: every `pip install pbix-mcp`
-    # after mcp 2.0.0 shipped produced ModuleNotFoundError on first use. Porting
-    # to the 2.x API is real work; until then the bound states the truth. The
-    # floor is the first release checked with FastMCP.tool(annotations=...).
-    "mcp>=1.7.1,<2",
+    # The MCP server is built on mcp 2's MCPServer (mcp.server.mcpserver); the
+    # 1.x line's FastMCP (mcp.server.fastmcp) is gone from 2.0 on, so neither
+    # line imports the other's server. The floor is the release this was
+    # checked on; the ceiling, the next major, which may move the API again.
+    "mcp>=2.3.0,<3",
     "xpress9",
     "xmhuffman>=0.3.0",
     "pydantic>=2.0",
