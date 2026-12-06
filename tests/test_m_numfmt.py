@@ -91,3 +91,16 @@ def test_decimal_from_double_as_net_framework_converts():
         if got != want:
             bad.append((h, got, want))
     assert bad == [], f"{len(bad)} differ, first: {bad[:10]}"
+
+
+def test_a_callers_decimal_context_reaches_nothing():
+    # second review (Sol): _ecvt used a copy of the caller's context, so a FloatOperation trap raised and a small
+    # Emax overflowed; .NET's answer doesn't depend on the host's settings
+    import decimal
+    nfi = numfmt.NUMBER_FORMAT_INFO["en-US"]
+    with decimal.localcontext() as ctx:
+        ctx.traps[decimal.FloatOperation] = True
+        ctx.Emax, ctx.Emin, ctx.prec = 99, -99, 3
+        assert numfmt.format_double(0.125, "F2", nfi) == "0.13"
+        assert numfmt.format_double(1e300, "R", nfi) == "1E+300"
+        assert numfmt.format_double(5e-324, "R", nfi) == "4.94065645841247E-324"

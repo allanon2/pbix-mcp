@@ -82,6 +82,10 @@ MUTANTS = {
 
 def main(cases: str, results: str, ids_out: str = "") -> int:
     survivors, killing = [], set()
+    total, bad, missing, _ = compare.run(cases, results)   # a mutant counts only against a complete, passing base
+    if not total or bad or missing:
+        print(f"VERDICT FAIL: the unmutated port doesn't pass ({total} cases, {len(bad)} differ, {missing} missing)")
+        return 1
     for label, (name, repl) in MUTANTS.items():
         setattr(numfmt, name, repl)
         out = io.StringIO()

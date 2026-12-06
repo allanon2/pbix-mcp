@@ -15,7 +15,7 @@ gives them on Windows 10 without user overrides (``CultureService.CreateCultureI
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import MAX_EMAX, MIN_EMIN, ROUND_HALF_UP, Context, Decimal, localcontext
 import math
 import struct
 from typing import Optional
@@ -114,8 +114,8 @@ def _ecvt(value: float, precision: int) -> tuple[str, int]:
     and the decimal point's position. DoubleToNumber drops the digits of zero."""
     if value == 0:
         return "", 0
-    with localcontext() as ctx:
-        ctx.prec, ctx.rounding = precision, ROUND_HALF_UP
+    # a context of its own: a copy of the caller's would carry its traps (FloatOperation) and exponent limits
+    with localcontext(Context(prec=precision, rounding=ROUND_HALF_UP, Emax=MAX_EMAX, Emin=MIN_EMIN, traps=[])):
         r = +Decimal(abs(value))
     _, coefficient, exponent = r.as_tuple()
     digits = "".join(map(str, coefficient))
