@@ -400,6 +400,7 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
     if extra == EXTRA_LIST:
         raise _error("Table.FromList: ExtraValues.List isn't supported yet.")
     names, types = _from_list_columns(columns, splitter, items)
+    given = columns if isinstance(columns, MType) and columns.kind == "table" and extra != EXTRA_LIST else None
     if len(set(names)) != len(names):
         raise _error(f"The field '{next(n for n in names if names.count(n) > 1)}' already exists in the record.")
     width = len(names)
@@ -422,7 +423,10 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
             # and so does reading any one of its cells.
             row = ErrorRow(e, width)
         rows.append(row)
-    return Table(names, rows, types)
+    out = Table(names, rows, types)
+    if given is not None:
+        object.__setattr__(out, "_own_type", given)   # FromListTableValue(tableTypeValue, …)
+    return out
 
 
 def _fn(name: str, call: Any, lo: int, hi: int) -> Function:

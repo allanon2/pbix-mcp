@@ -458,6 +458,12 @@ SECOND = [
     ("cast error Detail holds the object", "Value.Metadata((try ((true meta [tag = 1]){0}))[Error][Detail][Value])[tag]", 1),
     ("cast error message plain", "(try ((true meta [tag = 1]){0}))[Error][Message]", "We cannot convert the value true to type List."),
     ("domain after a read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), f = Type.RecordFields(r)[a][Type] in if (try Value.Metadata(f)[DomainValues])[HasError] then Type.Union({f, Int16.Type meta [DomainValues = {3}]}) is type else null", True),
+    ("Description null carrier kept", 'Value.Metadata(Table.Schema(#table(type table [c = (type text meta [Documentation.FieldDescription = (null meta [tag = 1])])], {}))[Description]{0})[tag]', 1),
+    ("ReplaceType error Detail holds the object", "Value.Metadata((try Value.ReplaceType(1 meta [tag = 1], type text))[Error][Detail][Value])[tag]", 1),
+    ("ReplaceType nullable error Detail", "Value.Metadata((try Value.ReplaceType(1 meta [tag = 1], type nullable number))[Error][Detail][Value])[tag]", 1),
+    ("ReplaceType null error Detail", "Value.Metadata((try Value.ReplaceType(null meta [tag = 1], type text))[Error][Detail][Value])[tag]", 1),
+    ("FromList keeps the table type", 'let tt = type table [c = text] meta [Documentation.FieldCaption = [c = "tbl"]] in Table.Schema(Table.FromList({"x"}, Splitter.SplitByNothing(), tt))[FieldCaption]{0}', "tbl"),
+    ("FromList type identity", "let tt = type table [c = text] in Value.Type(Table.FromList({}, Splitter.SplitByNothing(), tt)) = tt", True),
 ]
 
 
@@ -471,3 +477,11 @@ def test_strip_meta_deep_reaches_table_cells():
     from pbix_mcp.m.metadata import strip_meta_deep
     t = strip_meta_deep(ev('#table({"a"}, {{{true meta [tag = 1]}}})'))
     assert type(force_table(t, errors_as_null=False)[0][0][0]) is bool
+
+
+def test_strip_meta_deep_reaches_nested_tables():
+    from pbix_mcp.m.metadata import strip_meta_deep
+    v = strip_meta_deep(ev('{#table({"a"}, {{true meta [k = 1]}})}'))
+    assert type(force_table(v[0], errors_as_null=False)[0][0]) is bool
+    t = strip_meta_deep(ev('#table({"t"}, {{#table({"a"}, {{true meta [k = 1]}})}})'))
+    assert type(force_table(force_table(t, errors_as_null=False)[0][0], errors_as_null=False)[0][0]) is bool

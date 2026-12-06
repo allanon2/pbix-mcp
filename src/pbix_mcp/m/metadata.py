@@ -372,7 +372,7 @@ def strip_meta_deep(value: Any) -> Any:
     if isinstance(value, (MetaNull, MetaLogical)):
         return bare(value)
     if isinstance(value, list) and not hasattr(value, "_source"):
-        if any(isinstance(x, (MetaNull, MetaLogical, list, Record)) for x in list.__iter__(value)):
+        if any(isinstance(x, (MetaNull, MetaLogical, list, Record, Table)) for x in list.__iter__(value)):
             out = list(list.__iter__(value)) if type(value) in (list, MetaList) else _clone(value, None)
             out[:] = [strip_meta_deep(x) for x in list.__iter__(value)]
             return out
@@ -380,7 +380,7 @@ def strip_meta_deep(value: Any) -> Any:
     if isinstance(value, Record) and not isinstance(value, Table):
         return Record({k: Thunk(lambda t=t: strip_meta_deep(t.get())) for k, t in value.fields.items()})
     if isinstance(value, Table) and not isinstance(value, LazyTable):
-        if any(isinstance(c, (MetaNull, MetaLogical, list, Record)) for r in value.rows for c in r):
+        if any(isinstance(c, (MetaNull, MetaLogical, list, Record, Table)) for r in value.rows for c in r):
             rows = []
             for r in value.rows:
                 cells = [strip_meta_deep(c) for c in r]

@@ -180,7 +180,7 @@ def _schema_cell(doc: Record, field: str, kind: type, name: str) -> Any:
         return CellError(e)
     b = plain(v)
     if b is None or isinstance(b, kind) and (kind is not bool or isinstance(b, bool)):
-        if kind is str:                                  # Text.From of a text: SubtractMetaValue (MD37)
+        if kind is str and b is not None:                # Text.From of a text: SubtractMetaValue (MD37); a null itself
             from .metadata import subtract
             return subtract(v)
         return v                                         # Logical.From of a logical: the value itself

@@ -235,7 +235,14 @@ def _replace_type(value: Any, t: Any) -> Any:
     from .metadata import is_empty, meta_of, new_meta, subtract
     value = force_keep(value)
     m = meta_of(value)
-    out = _replace_type_core(subtract(bare(value)), t)   # As(T) on the value; its metadata put back below
+    plain = subtract(bare(value))
+    try:
+        out = _replace_type_core(plain, t)               # As(T) on the value; its metadata put back below
+    except MError as e:                                  # v.As(T)'s error holds v itself: [Value = v, …]
+        d = e.detail
+        if plain is not value and isinstance(d, Record) and "Value" in d.fields and d.fields["Value"].get() is plain:
+            e.detail = Record({**d.fields, "Value": Thunk.of(value)})
+        raise
     return out if is_empty(m) else new_meta(out, m)
 
 
