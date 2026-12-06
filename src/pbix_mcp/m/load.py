@@ -49,7 +49,7 @@ from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Optional, Sequence
 
 from .library import number_from_text, ole_to_datetime
-from .values import CellError, DoubleDecimal, ErrorRow, ExtraValuesRow, MError, MType, Table, kind_of
+from .values import CellError, DoubleDecimal, ErrorRow, ExtraValuesRow, MError, MType, Table, bare, kind_of
 
 DATA_TYPES = ("string", "int64", "double", "decimal", "boolean", "dateTime")
 _DECIMAL = (Decimal("-922337203685477.5808"), Decimal("922337203685477.5807"))   # a currency's range
@@ -168,7 +168,9 @@ def _stored_datetime(v: dt.datetime) -> dt.datetime:
 def model_value(value: Any, data_type: str, m_type: Optional[MType] = None) -> Any:
     """``value`` as the model stores it in a column of ``data_type`` (pbix-mcp's names: string, int64, double,
     decimal, boolean, dateTime), from an M column of ``m_type`` (None: any). Step 2 only; the caller checks
-    ``conforms`` first, and ``load_rows`` folds a string column's spellings."""
+    ``conforms`` first, and ``load_rows`` folds a string column's spellings. A value carrying metadata loads as its
+    plain value (MD28)."""
+    value = bare(value)
     if value is None:
         return None
     kind = kind_of(value)

@@ -637,7 +637,10 @@ def _buffer(items: Any) -> list:
     from .list_types import TypedList, list_type_of
     items = _list_arg(items)
     kept = list(_refs(items))                            # LX24: at the call, references only
-    return TypedList(kept, list_type_of(items))          # NewType(list.Type), read at the call
+    out = TypedList(kept, list_type_of(items))           # NewType(list.Type), read at the call
+    from .metadata import is_empty, meta_of, new_meta
+    m = meta_of(items)
+    return out if is_empty(m) else new_meta(out, m)      # NewMeta(list.MetaValue) (MD27)
 
 
 def _reverse(items: Any) -> list:

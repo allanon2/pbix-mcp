@@ -125,6 +125,8 @@ RULES = [
     ("MD9 list carries", "Value.Metadata({1} meta [a = 1])[a]", 1),
     ("MD9 nothing read", 'Value.Metadata({error "x"} meta [a = 1])[a]', 1),
     ("MD9 its type", "let l = Value.ReplaceType({1}, type {number}) in Value.Type(l meta [a = 1]) = Value.Type(l)", True),
+    ("MD27 List.Buffer keeps the list's", "Value.Metadata(List.Buffer({1} meta [a = 1]))[a]", 1),
+    ("MD27 List.Buffer keeps its type", "let t = type {number} in Value.Type(List.Buffer(Value.ReplaceType({1}, t) meta [a = 1])) = t", True),
     ("MD10 record carries", "Value.Metadata([x = 1] meta [a = 1])[a]", 1),
     ("MD10 fields unread", 'Value.Metadata([x = error "x"] meta [a = 1])[a]', 1),
     ("MD11 table carries", 'Value.Metadata(#table({"c"}, {{1}}) meta [a = 1])[a]', 1),
@@ -320,3 +322,15 @@ def test_a_domain_merge_reached_is_refused_when_read():
     assert t.kind == "number"
     with pytest.raises(MError, match="List.Union"):
         ev(f"Value.Metadata({m})[DomainValues]")
+
+
+# --- the load (MD28) -------------------------------------------------------------------------------------------------
+
+def test_a_carrier_loads_as_its_plain_value():
+    from pbix_mcp.m.load import model_value
+    assert model_value(ev("true meta [a = 1]"), "boolean") is True
+    assert model_value(ev("true meta [a = 1]"), "string") == "TRUE"
+    assert model_value(ev("true meta [a = 1]"), "int64") == -1
+    assert model_value(ev("null meta [a = 1]"), "string") is None
+    assert model_value(ev("7 meta [a = 1]"), "int64") == 7
+    assert model_value(ev('"x " meta [a = 1]'), "string") == "x"
