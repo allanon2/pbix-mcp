@@ -48,9 +48,11 @@ TABLES = {
                      [2, "b", False, dt.datetime(2026, 1, 6), 0.2],
                      [3, "a", True, dt.datetime(2026, 1, 7), 0.3]]},
     "_M": {"columns": ["Column1"], "rows": [["x"]]},
+    "dbo.T": {"columns": ["K"], "rows": [["a"], ["b"]]},
 }
 COLUMN_TYPES = {("Opp", "Rank"): "Int64", ("Opp", "Name"): "String", ("Opp", "Flag"): "Boolean",
-                ("Opp", "When"): "DateTime", ("Opp", "Probability"): "Double", ("_M", "Column1"): "String"}
+                ("Opp", "When"): "DateTime", ("Opp", "Probability"): "Double", ("_M", "Column1"): "String",
+                ("dbo.T", "K"): "String"}
 MEASURES = {"Total": "SUM(Opp[Rank])", "clash_m": "IF(MAX(Opp[Name]) = 1, 1, 0)"}
 
 
@@ -115,3 +117,37 @@ def test_nonvisual_on_a_grouped_column_still_filters_and_a_filter_table_is_check
         _run('EVALUATE SUMMARIZECOLUMNS(Opp[Name], NONVISUAL(FILTER(VALUES(Opp[Rank]), Opp[Rank] = 1)), '
              '"t", SUM(Opp[Rank]))')
     assert e.value.message.endswith("NONVISUAL function cannot be applied on non group-by columns.")
+
+
+# The outside review's cases (2026-12-07): valid DAX the rules must not refuse, and refusals they must reach.
+# Not measured on Desktop.
+
+@pytest.mark.parametrize("text, want", [
+    # a bare [Name] of the iterated table, not Opp[Name] (Text): in a VAR and as MEDIANX's expression
+    ('EVALUATE ROW("v", SUMX(ADDCOLUMNS(VALUES(Opp[Rank]), "Name", 5), VAR v = [Name] RETURN IF(v = 5, 1, 0)))',
+     [[3]]),
+    ('EVALUATE ROW("v", MEDIANX(SELECTCOLUMNS(Opp, "Name", Opp[Rank]), [Name]))', [[2]]),
+    # a grouped column inside ROLLUPADDISSUBTOTAL (ROLLUPGROUP is refused as unsupported before this rule;
+    # counted: a rolled-up table as the query's result is another gap, "rows of different columns")
+    ('EVALUATE ROW("v", COUNTROWS(SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Rank], "s"), '
+     'NONVISUAL(TREATAS({1}, Opp[Rank])), "t", SUM(Opp[Rank]))))', [[2]]),
+    # a table name with a dot in it is not refused (the filter itself doesn't apply there: another gap, as on .23)
+    ("EVALUATE SUMMARIZECOLUMNS('dbo.T'[K], NONVISUAL(FILTER(VALUES('dbo.T'[K]), 'dbo.T'[K] = \"a\")), "
+     "\"n\", COUNTROWS('dbo.T'))", [["a", 2], ["b", 2]]),
+])
+def test_review_cases_valid_dax_still_answers(text, want):
+    assert _value(text) == want
+
+
+@pytest.mark.parametrize("text, message", [
+    ('EVALUATE ROW("v", VAR v = "a" RETURN IF(FALSE(), 1 IN {v}, FALSE()))',
+     "Function 'CONTAINSROW' does not support comparing values of type Text with values of type Integer."),
+    ('EVALUATE ROW("v", MEDIANX([Total], Opp[Name]))',
+     "The MEDIANX function expects a table expression for argument '1', but a string or numeric expression was used."),
+    ('EVALUATE ROW("v", MEDIANX(BLANK(), Opp[Rank]))',
+     "The MEDIANX function expects a table expression for argument '1', but a string or numeric expression was used."),
+])
+def test_review_cases_refused(text, message):
+    with pytest.raises(DAXEvaluationError) as e:
+        _run(text)
+    assert message in e.value.message

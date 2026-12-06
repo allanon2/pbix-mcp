@@ -19659,7 +19659,7 @@ class DAXEngine:
             if inner:
                 return inner
             vc = self._env_static_code(left, ctx, env)
-            tc = self._static_table_code(right, ctx)
+            tc = self._static_table_code(right, ctx, env)
             if vc is not None and tc is not None:
                 vk, tk = _STATIC_KIND[vc], _STATIC_KIND[tc]
                 if vk != tk and {vk, tk} != {'date', 'number'}:
@@ -19704,14 +19704,14 @@ class DAXEngine:
                 if name is not None:
                     # each VAR is typed by its value, in scope from the next
                     # declaration on (a later one of the same name shadows it)
-                    try:
-                        env2[name.strip().lower()] = self._static_type(value, ctx, env2)
-                    except Exception:
-                        env2[name.strip().lower()] = None
+                    # through _env_static_code's guards: a bare [Name] of a
+                    # row context or a mixed column gives the VAR no type, as
+                    # the same text has none as an operand
+                    env2[name.strip().lower()] = self._env_static_code(value, ctx, env2)
             return self._static_walk(tail, ctx, depth + 1, env2) if tail else None
         return None
 
-    def _static_table_code(self, table_text: str, ctx: DAXContext) -> Optional[str]:
+    def _static_table_code(self, table_text: str, ctx: DAXContext, env: Optional[dict] = None) -> Optional[str]:
         """The declared type code of IN's one-column table, or None: a
         constructor's (text beside other kinds makes it Text, as
         _in_text_column reads it; a row constructor is not read) or one
@@ -19723,7 +19723,7 @@ class DAXEngine:
                 a = a.strip()
                 if not a or a.startswith('('):
                     return None
-                c = self._static_type(a, ctx)
+                c = self._static_type(a, ctx, env)
                 if c == 'B':
                     continue
                 if c not in _STATIC_KIND:
@@ -19741,7 +19741,7 @@ class DAXEngine:
         if kind == _P_FUNC and data[0] in ('VALUES', 'DISTINCT', 'ALL', 'ALLNOBLANKROW'):
             args = self._split_args(data[1])
             if len(args) == 1:
-                return self._static_code(args[0].strip(), ctx)
+                return self._env_static_code(args[0], ctx, env)
         return None
 
     def _mixed_column(self, text: str, ctx: DAXContext) -> bool:
@@ -21863,7 +21863,9 @@ class DAXEngine:
             raise _DAXEvaluationError(
                 "The MEDIANX function expects a table expression for argument '1', but a string or numeric "
                 "expression was used.")
-        if self._static_type(row_expr, ctx) in ('S', 'L', 'T'):
+        # (_static_code's guards: a bare [Name] is the iterated table's
+        # column, whatever a model column of that name holds)
+        if self._static_code(row_expr, ctx) in ('S', 'L', 'T'):
             raise _DAXEvaluationError(
                 "MEDIANX does not support expressions of type string/Boolean/date.")
         table_ref = self._eval_expr(args[0].strip(), ctx)
@@ -21899,16 +21901,18 @@ class DAXEngine:
     def _scalar_table_arg(self, text: str, ctx: DAXContext) -> bool:
         """Is ``text``, given where a table is expected, a scalar expression
         by its form: a literal, a scalar operator, a function the static
-        typing reads a type from (_static_type), or ERROR (whose value is a
-        scalar)? A VAR, a measure or a column reference is not judged here."""
+        typing reads a type from (_static_type), a measure, ERROR or BLANK()?
+        A VAR or a column reference is not judged here."""
         t = text.strip()
         kind, data = (_PLAN_CACHE.get(t) or _analyze_expr(t))[0]
         if kind in (_P_CONST, _P_CMP, _P_IN, _P_LOGICAL, _P_NOT, _P_NEG, _P_BINARY, _P_CONCAT, _P_POW):
             return True
         if kind == _P_PAREN:
             return self._scalar_table_arg(data, ctx)
+        if kind in (_P_BRACKET1, _P_BRACKET2):
+            return self._measure_exists(data, ctx)          # a measure's value is a scalar
         if kind == _P_FUNC:
-            if data[0] == 'ERROR':
+            if data[0] in ('ERROR', 'BLANK'):
                 return True
             try:
                 return self._static_type(t, ctx) is not None
@@ -24018,17 +24022,32 @@ class DAXEngine:
         its leading column references, and the columns ROLLUPADDISSUBTOTAL
         and ROLLUPGROUP name among them."""
         out: set = set()
+
+        def column(text: str):
+            # read, never evaluated: a filter argument is evaluated once, by
+            # its own branch
+            if self._parse_column_ref(text) is None:
+                return None
+            ref = self._column_arg(text, ctx)
+            return ref if isinstance(ref, tuple) and len(ref) == 2 else None
+
+        def rollup(text: str) -> bool:
+            st = text.strip()
+            if not (st.upper().startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) and st.endswith(')')):
+                return False
+            for inner in self._split_args(st[st.index('(') + 1:-1]):
+                ref = column(inner)
+                if ref is not None:
+                    out.add((str(ref[0]).lower(), str(ref[1]).lower()))
+                else:
+                    rollup(inner)       # ROLLUPGROUP inside ROLLUPADDISSUBTOTAL
+            return True
+
         for a in args:
-            st = a.strip()
-            up = st.upper()
-            if up.startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) and st.endswith(')'):
-                for inner in self._split_args(st[st.index('(') + 1:-1]):
-                    ref = self._column_arg(inner, ctx)
-                    if isinstance(ref, tuple) and len(ref) == 2:
-                        out.add((str(ref[0]).lower(), str(ref[1]).lower()))
+            if rollup(a):
                 continue
-            ref = self._column_arg(st, ctx)
-            if not (isinstance(ref, tuple) and len(ref) == 2):
+            ref = column(a.strip())
+            if ref is None:
                 break
             out.add((str(ref[0]).lower(), str(ref[1]).lower()))
         return out
@@ -24092,16 +24111,18 @@ class DAXEngine:
                          if isinstance(fres, list) else None)
                 if frows:
                     filters: dict = {}
+                    named: dict = {}            # each key's (table, column), never split back
                     for r in frows:
                         t = r.get('__table__')
                         if r.get('__column__'):
-                            filters.setdefault(
-                                f"{t}.{r['__column__']}", []).append(
-                                r.get('__value__'))
+                            key = f"{t}.{r['__column__']}"
+                            named[key] = (t, r['__column__'])
+                            filters.setdefault(key, []).append(r.get('__value__'))
                         else:
                             for k, v in self._row_cols(r).items():
+                                named[f"{t}.{k}"] = (t, k)
                                 filters.setdefault(f"{t}.{k}", []).append(v)
-                    self._nonvisual_grouped_check([tuple(k.split('.', 1)) for k in filters], grouped)
+                    self._nonvisual_grouped_check(list(named.values()), grouped)
                     ctx = ctx.with_filters(
                         {k: list(dict.fromkeys(v))
                          for k, v in filters.items()})
@@ -25099,16 +25120,16 @@ class DAXEngine:
         # (above; ROW("a", 1, "A", 2, "b", ) is Argument '6')
         seen: set = set()
         names = []
-        for k in range(0, len(args) - 1, 2):
-            col_name = self._eval_expr(args[k].strip(), ctx)
-            col_name_str = str(col_name) if col_name else f"col_{k}"
-            if col_name_str.lower() in seen:
-                raise _DAXEvaluationError(
-                    f"Function 'ROW' cannot add column [{col_name_str}], as it has the same "
-                    "name with an existing column.")
-            seen.add(col_name_str.lower())
-            names.append(col_name_str)
         try:
+            for k in range(0, len(args) - 1, 2):
+                col_name = self._eval_expr(args[k].strip(), ctx)
+                col_name_str = str(col_name) if col_name else f"col_{k}"
+                if col_name_str.lower() in seen:
+                    raise _DAXEvaluationError(
+                        f"Function 'ROW' cannot add column [{col_name_str}], as it has the same "
+                        "name with an existing column.")
+                seen.add(col_name_str.lower())
+                names.append(col_name_str)
             while i + 1 < len(args):
                 col_name_str = names[i // 2]
                 col_val = self._eval_expr(args[i + 1].strip(), ctx)
