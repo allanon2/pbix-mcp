@@ -1220,7 +1220,7 @@ def _from_text_with_format(kind: str, text: str, fmt: str, culture: Optional[str
         fast = fast_iso_time(text)               # IP 55: the ISO time reads no culture, so a null provider passes
         if fast is not None:
             return fast
-        raise MError("Expression.Error", f"Time.FromText with a Format in an unknown culture ('{name}'): .NET reads "
+        raise Refusal("Expression.Error", f"Time.FromText with a Format in an unknown culture ('{name}'): .NET reads "
                                          "the null culture's time patterns and throws, which isn't supported.")
     if not cultures.known(name):
         # .Value with no GetCultureInfo check: an unknown name is a null provider, so .NET parses in Desktop's
@@ -1245,7 +1245,7 @@ def _from_text_with_format(kind: str, text: str, fmt: str, culture: Optional[str
     try:
         got = dtexact.try_parse_exact(text, fmt, name, _local_now_ticks(evaluator), datetime=True)
     except dtexact.FormatError:
-        raise MError("Expression.Error", f"{kind}.FromText with the format '{fmt}': .NET throws a FormatException "
+        raise Refusal("Expression.Error", f"{kind}.FromText with the format '{fmt}': .NET throws a FormatException "
                                          "that Desktop's refresh doesn't catch, so the refresh fails; not supported."
                      ) from None
     if got is None:

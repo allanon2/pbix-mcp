@@ -95,7 +95,8 @@ def test_a_refresh_refuses_the_table_and_keeps_its_data(model):  # noqa: F811
 
 # --- the sweep: every refusal the evaluator raises is a Refusal -------------------------------------------------------
 
-_WORDING = re.compile(r"supported yet|known yet|isn't held|aren't held|not held here", re.I)
+_WORDING = re.compile(r"supported yet|known yet|isn't held|aren't held|not held here|isn't ported|; not supported\.|"
+                      r"which isn't supported\.|for internal use", re.I)
 # raised for a layer that isn't M evaluation (the editor's shorthand), or caught and re-raised as a Refusal
 _INTERNAL = {"ShorthandUnsupported", "_Unsupported", "Unsupported"}
 

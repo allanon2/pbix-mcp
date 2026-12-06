@@ -788,7 +788,7 @@ def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[st
     try:
         got = dtexact.try_parse_exact(text, fmt, name, now_ticks)
     except dtexact.FormatError:
-        raise MError("Expression.Error", f"DateTimeZone.FromText with the format '{fmt}': .NET throws a "
+        raise Refusal("Expression.Error", f"DateTimeZone.FromText with the format '{fmt}': .NET throws a "
                                          "FormatException that Desktop's refresh doesn't catch, so the refresh "
                                          "fails; not supported.") from None
     if got is None:

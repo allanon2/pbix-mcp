@@ -74,7 +74,8 @@ def file_contents(evaluator: Any) -> Function:
         if not isinstance(path, str):
             raise _error(f"File.Contents needs a path, not {kind_of(path)}.")
         if options is not None:
-            raise _error("File.Contents' options are for internal use (Microsoft's reference) and aren't supported.")
+            raise refused(_error("File.Contents' options are for internal use (Microsoft's reference) and aren't "
+                                 "supported."))
         files: Optional[Callable[[str], bytes]] = getattr(evaluator, "files", None)
         if files is None:
             raise UnmappedSource(path)
@@ -497,7 +498,7 @@ def _grid(workbook: bytes, part: str, bounds: Optional[tuple[int, int, int, int]
             bounds = (min_col, min_row, max_col, last)
     min_col, min_row, max_col, max_row = bounds
     if (max_col - min_col + 1) * max(0, max_row - min_row + 1) > _MAX_CELLS:
-        raise _error(f"Excel.Workbook: the sheet spans more than {_MAX_CELLS} cells; not supported.")
+        raise refused(_error(f"Excel.Workbook: the sheet spans more than {_MAX_CELLS} cells; not supported."))
     return [[cells.get((col, r)) for col in range(min_col, max_col + 1)] for r in range(min_row, max_row + 1)]
 
 

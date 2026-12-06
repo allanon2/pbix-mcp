@@ -457,14 +457,16 @@ class TestSecondReview:
             self.sheet_xml('<row r="1"><c r="A1" t="s"><v>-1</v></c></row>'),
             self.sheet_xml('<row r="1"><c r="A1" t="b"><v>2</v></c></row>'),
             self.sheet_xml('<row r="1"><c r="A1"><v>-1E400</v></c></row>'),
-            self.sheet_xml('<row r="1"><c r="A1"><v>1</v></c></row>', "A1:A99999999"),
-            self.sheet_xml('<row r="1"><c r="A1"><v>1</v></c><c r="XFD1048576"/></row>', "A1:XFD1048576"),
+            self.sheet_xml('<row r="1"><c r="A1"><v>1</v></c></row>', "A1:A99999999"),   # past Excel's last row
             b"PK\x03\x04 not a zip",
         ]
         for data in broken:
             with pytest.raises(MError) as e:
                 self.sheet(data)
             assert e.value.reason in ("DataFormat.Error", "Expression.Error")
+        # a valid sheet past the cell cap is refused, not an M error (#399): what Desktop does with one isn't measured
+        with pytest.raises(Refusal, match="cells; not supported"):
+            self.sheet(self.sheet_xml('<row r="1"><c r="A1"><v>1</v></c><c r="XFD1048576"/></row>', "A1:XFD1048576"))
 
     def test_escapes_and_defined_names(self):
         data = self.sheet_xml('<row r="1"><c r="A1" t="inlineStr"><is><t>x_x000D_y_x0009_z</t></is></c></row>')
