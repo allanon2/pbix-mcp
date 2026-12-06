@@ -99,6 +99,9 @@ RULES = [
     ("MD22 or keeps b", N("false or (false meta [a = 1])"), 1),
     ("MD22 null and false: plain", N("null and (false meta [a = 1])"), 0),
     ("MD22 null and: null", "(null meta [a = 1]) and true", None),
+    ("MD22 and null right: plain", N("true and (null meta [a = 1])"), 0),
+    ("MD23 is nullable", "(null meta [a = 1]) is nullable number", True),
+    ("MD17 r's own metadata dropped", N("Value.Metadata(1 meta ([a = 1] meta [z = 1]))"), 0),
     ("MD23 ?? annotated null", "(null meta [a = 1]) ?? 5", 5),
     ("MD23 ?? keeps left", N("(1 meta [a = 1]) ?? 5"), 1),
     ("MD23 as keeps", N("(1 meta [a = 1]) as number"), 1),
@@ -158,6 +161,10 @@ KEEP = [
     ("List.First item", "List.First({X})", "null true num"),
     ("List.First default", "List.First({}, X)", "null true num"),
     ("List.LastN item", "List.LastN({0, X}, 1){0}", "null true num"),
+    ("List.LastN by condition", "List.LastN({0, X}, each true){1}", "null true num"),
+    ("Table.Group List.Transform result",
+     'Table.Group(#table({"g", "v"}, {{1, 0}}), {"g"}, {{"t", each List.First(List.Transform([v], (x) => X))}}){0}[t]',
+     "null true num"),
     ("List.Buffer item", "List.Buffer({X}){0}", "null true num"),
     ("List.FirstN item", "List.FirstN({X, 1}, 1){0}", "null true num"),
     ("List.Skip item", "List.Skip({0, X}, 1){0}", "null true num"),
@@ -237,6 +244,13 @@ def test_consumers_read_the_plain_value():
     assert ev('Text.From(true meta [a = 1])') == "true"
     assert ev("List.Contains({null}, null meta [a = 1])") is True
     assert ev("Number.From(null meta [a = 1])") is None
+    t = ev('Table.ExpandRecordColumn(#table({"r"}, {{null meta [k = 1]}}), "r", {"a"})')
+    assert force_table(t, errors_as_null=False) == [[None]]                        # an annotated null cell
+    t = ev('Table.TransformColumnTypes(#table({"a"}, {{"1"}}), {{"a", type number}}, [Culture = null meta [k = 1]])')
+    assert force_table(t, errors_as_null=False) == [[1]]                           # an option field read plain
+    t = ev('Csv.Document(Text.ToBinary("a,b"), [Delimiter = ",", QuoteStyle = null meta [k = 1]])')
+    assert force_table(t, errors_as_null=False) == [["a", "b"]]                    # null: the default style
+    assert message('(true meta [a = 1]){0}') == "We cannot convert the value true to type List."   # written plain
 
 
 def test_a_carrier_is_its_kind():
