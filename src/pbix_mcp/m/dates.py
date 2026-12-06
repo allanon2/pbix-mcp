@@ -105,12 +105,12 @@ def cast_error(v: Any, type_name: str) -> MError:
     if isinstance(v, str):
         shown = v[:20] + "..." if len(v) > 20 else v
         return _cast_mismatch(f'We cannot convert the value "{shown}" to type {type_name}.', v, type_name)
-    v = bare(v)                                          # a carrier is written as its plain value (#392)
-    src = value_source(v)
+    shown = bare(v)                                      # a carrier is written as its plain value (#392)
+    src = value_source(shown)
     if src is None:
-        return _cast_mismatch(f"We cannot convert a value of type {_KIND_NAME[kind_of(v)]} to type {type_name}.", v,
-                              type_name)
-    return _cast_mismatch(f"We cannot convert the value {src} to type {type_name}.", v, type_name)
+        return _cast_mismatch(f"We cannot convert a value of type {_KIND_NAME[kind_of(shown)]} to type {type_name}.",
+                              v, type_name)
+    return _cast_mismatch(f"We cannot convert the value {src} to type {type_name}.", v, type_name)   # Detail: v
 
 
 def _cast_mismatch(message: str, v: Any, type_name: str) -> MError:

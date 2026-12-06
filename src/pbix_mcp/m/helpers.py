@@ -95,7 +95,7 @@ def value_type(value: Any) -> MType:
     if kind == "list":
         from .list_types import list_type_of
         return list_type_of(value)
-    if kind in ("number", "text", "logical", "date", "datetime", "datetimezone", "time", "duration"):
+    if kind in ("number", "text", "logical", "date", "datetime", "datetimezone", "time", "duration", "binary"):
         own = getattr(value, "_m_type", None)           # an ascribed type (TY31, TY34, MD25)
         if own is not None:
             return own
@@ -180,7 +180,10 @@ def _schema_cell(doc: Record, field: str, kind: type, name: str) -> Any:
         return CellError(e)
     b = plain(v)
     if b is None or isinstance(b, kind) and (kind is not bool or isinstance(b, bool)):
-        return v
+        if kind is str:                                  # Text.From of a text: SubtractMetaValue (MD37)
+            from .metadata import subtract
+            return subtract(v)
+        return v                                         # Logical.From of a logical: the value itself
     try:                                                 # the culture-free conversions
         if kind is bool:
             from .conversions import logical_from

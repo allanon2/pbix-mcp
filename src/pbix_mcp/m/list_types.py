@@ -15,7 +15,7 @@ import itertools
 from typing import Any, Callable, Optional
 
 from .covid_lists import SelectedList
-from .values import ANY, Function, MError, MType, force
+from .values import ANY, Function, MError, MType, Thunk, force
 
 LIST = MType("list")                   # `type list`, ListTypeValue.Any (TY1)
 NONE = MType("none")
@@ -200,13 +200,18 @@ def _union(t1: MType, t2: MType, visited: list) -> MType:
         # field refuses when read (a merged type a field union then discards is never read, ty_probe_08 row 4)
         from .metadata import add_meta
         from .values import Record, Thunk
-        return add_meta(r, Record({"DomainValues": Thunk(_refuse_union)}))
+        return add_meta(r, Record({"DomainValues": _RefusedDomain(_refuse_union)}))
     return r
 
 
 def _refuse_union() -> Any:
     raise MError("Expression.Error", "Type.Union of two types that both have DomainValues needs List.Union, "
                                      "which isn't ported yet (MD33).")
+
+
+class _RefusedDomain(Thunk):
+    """A merged DomainValues field: Desktop's lazy List.Union list, refused here when read (#400)."""
+    __slots__ = ()
 
 
 REFUSED_DOMAIN: list = []   # a merged domain not computed: Desktop's lazy List.Union list, here refused when read
@@ -217,7 +222,7 @@ def _domain(t: MType) -> Optional[list]:
     if t.meta is None or "DomainValues" not in t.meta.fields:
         return None
     th = t.meta.fields["DomainValues"]
-    if getattr(th, "_compute", None) is _refuse_union:   # an earlier merge's: a list in Desktop, not read here
+    if isinstance(th, _RefusedDomain):            # an earlier merge's: a list in Desktop, not read here, read or not
         return REFUSED_DOMAIN
     v = t.meta.get_keep("DomainValues")
     return v if isinstance(v, list) else None

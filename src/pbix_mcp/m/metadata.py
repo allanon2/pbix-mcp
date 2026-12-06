@@ -50,11 +50,11 @@ class MetaList(list):
 
 class MetaLazyBinary(LazyBinary):
     """A lazy binary with metadata (MetaTypeBinaryValue, MD8): the inner binary's bytes, read through it."""
-    __slots__ = ("_meta", "_inner")
+    __slots__ = ("_meta", "_inner", "_m_type")
 
-    def __init__(self, inner: LazyBinary, meta: Record):
+    def __init__(self, inner: LazyBinary, meta: Optional[Record], m_type: Any = None):
         super().__init__(inner.read)
-        self._inner, self._meta = inner, meta
+        self._inner, self._meta, self._m_type = inner, meta, m_type
 
 
 def _inner(value: Any) -> Any:
@@ -152,6 +152,19 @@ def _clone(source: Any, meta: Record) -> Any:
     return out
 
 
+def binary_with(value: Any, meta: Optional[Record], m_type: Any) -> Any:
+    """BinaryValue.New(meta, type) (MD8, MD25): the plain binary without metadata or an ascribed type."""
+    if isinstance(value, LazyBinary):
+        inner = _inner(value)
+        return inner if meta is None and m_type is None else MetaLazyBinary(inner, meta, m_type)
+    plain = bytes(value) if isinstance(value, MetaBytes) else value
+    if meta is None and m_type is None:
+        return plain
+    out = MetaBytes(plain)
+    out._meta, out._m_type = meta, m_type
+    return out
+
+
 def new_meta(value: Any, meta: Record) -> Any:
     """Value.NewMeta (MD2-MD13): ``value`` with ``meta`` as its metadata record (``[]`` removes it), its value and
     its type object kept."""
@@ -170,15 +183,8 @@ def new_meta(value: Any, meta: Record) -> Any:
         return _text(value, m)
     if isinstance(value, (dt.date, dt.time, dt.timedelta)):
         return _instant(value, m)
-    if isinstance(value, LazyBinary):
-        inner = _inner(value)
-        return inner if m is None else MetaLazyBinary(inner, m)
-    if isinstance(value, bytes):
-        if m is None:
-            return bytes(value) if isinstance(value, MetaBytes) else value
-        out = MetaBytes(value)
-        out._meta = m
-        return out
+    if isinstance(value, (LazyBinary, bytes)):
+        return binary_with(value, m, getattr(value, "_m_type", None))
     if isinstance(value, MType):
         inner = _inner(value)
         enum_meta = value.__dict__.get("_enum_meta")
@@ -374,10 +380,10 @@ def strip_meta_deep(value: Any) -> Any:
     if isinstance(value, Record) and not isinstance(value, Table):
         return Record({k: Thunk(lambda t=t: strip_meta_deep(t.get())) for k, t in value.fields.items()})
     if isinstance(value, Table) and not isinstance(value, LazyTable):
-        if any(isinstance(c, (MetaNull, MetaLogical)) for r in value.rows for c in r):
+        if any(isinstance(c, (MetaNull, MetaLogical, list, Record)) for r in value.rows for c in r):
             rows = []
             for r in value.rows:
-                cells = [bare(c) for c in r]
+                cells = [strip_meta_deep(c) for c in r]
                 if type(r) is list:
                     rows.append(cells)
                 else:

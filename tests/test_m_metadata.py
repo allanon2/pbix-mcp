@@ -444,3 +444,30 @@ def test_non_nullable_of_a_carrier_drops_its_metadata():
     t = ev("type nullable number meta [m = 1]")
     out = non_nullable(t)
     assert out.nullable is False and out.meta is None                     # TypeValue.NonNullable: no metadata
+
+
+# --- the second outside review (Sol, Opus) --------------------------------------------------------------------------
+
+SECOND = [
+    ("binary keeps an ascribed type", "Value.Metadata(Value.Type(Value.ReplaceType(#binary({1}), type binary meta [tag = 1])))[tag]", 1),
+    ("binary plain type plain", "Value.Type(Value.ReplaceType(#binary({1}), type binary)) = type binary", True),
+    ("binary: meta keeps the type", "Value.Metadata(Value.Type(Value.ReplaceType(#binary({1}), type binary meta [tag = 1]) meta [k = 1]))[tag]", 1),
+    ("binary value kept", "Value.ReplaceType(#binary({1}), type binary meta [tag = 1]) = #binary({1})", True),
+    ("Description text drops meta", 'List.Count(Record.FieldNames(Value.Metadata(Table.Schema(#table(type table [c = (type text meta [Documentation.FieldDescription = ("label" meta [tag = 1])])], {}))[Description]{0})))', 0),
+    ("IsWritable logical keeps the object", 'Value.Metadata(Table.Schema(#table(type table [c = (type text meta [Documentation.IsWritable = (true meta [tag = 1])])], {}))[IsWritable]{0})[tag]', 1),
+    ("cast error Detail holds the object", "Value.Metadata((try ((true meta [tag = 1]){0}))[Error][Detail][Value])[tag]", 1),
+    ("cast error message plain", "(try ((true meta [tag = 1]){0}))[Error][Message]", "We cannot convert the value true to type List."),
+    ("domain after a read", "let r = Type.Union({type [a = (Int64.Type meta [DomainValues = {1}])], type [a = (Int32.Type meta [DomainValues = {2}])]}), f = Type.RecordFields(r)[a][Type] in if (try Value.Metadata(f)[DomainValues])[HasError] then Type.Union({f, Int16.Type meta [DomainValues = {3}]}) is type else null", True),
+]
+
+
+@pytest.mark.parametrize("name,m,want", SECOND, ids=[c[0] for c in SECOND])
+def test_second_review(name, m, want):
+    got = ev(m)
+    assert bare(got) == want and type(bare(got)) is type(want)
+
+
+def test_strip_meta_deep_reaches_table_cells():
+    from pbix_mcp.m.metadata import strip_meta_deep
+    t = strip_meta_deep(ev('#table({"a"}, {{{true meta [tag = 1]}}})'))
+    assert type(force_table(t, errors_as_null=False)[0][0][0]) is bool

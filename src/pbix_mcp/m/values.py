@@ -628,6 +628,7 @@ class MetaDuration(dt.timedelta):
 
 class MetaBytes(bytes):
     _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None          # an ascribed type (MD25)
 
 
 # --- a facet type ascribed to a number or a text (TY30-TY34) ----------------------------------------------------------

@@ -264,8 +264,9 @@ def _replace_type_core(value: Any, t: Any) -> Any:
             return ascribe_text(value, t)                # TY34
         if kind == "logical":                           # LogicalValue.New(meta, type): a type object kept (MD25)
             return value if plain_type(t) else MetaLogical(value, None, t)
-        if kind == "binary":
-            return value                                 # TY35 (no type slot for a binary here)
+        if kind == "binary":                             # MetaTypeBinaryValue (MD8, MD25)
+            from .metadata import binary_with
+            return binary_with(value, None, None if plain_type(t) else t)
         from .metadata import _instant
         return _instant(value, None, None if plain_type(t) else t)   # DateValue.New and the like (MD25)
     if kind == "list":
