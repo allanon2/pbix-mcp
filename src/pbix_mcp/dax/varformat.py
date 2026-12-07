@@ -35,7 +35,8 @@ INVARIANT = 0x7F
 # locale's own (measured: ja-JP's "dddd" is Tuesday, its Long Date 2026年1月6日)
 ENGLISH_PICTURE_NAMES = frozenset((0x04, 0x11, 0x12))
 # the Thai Buddhist era (VarFormat prints 2569): not ported
-REFUSED_LCIDS = frozenset((0x41E,))
+# Thai: VarFormat prints its dates in the Buddhist era (6/1/2569, measured), not ported; its numbers are ordinary
+DATES_REFUSED_LCIDS = frozenset((0x41E,))
 MEDIUM_DEFAULT = "{dd}-{mmm}-{yy}"
 
 
@@ -86,7 +87,7 @@ class LocaleNameError(ValueError):
 # experiment folder; Desktop 2.157 gave en_US as en-US, " en-US" and zh-CHS its error, format-360.json):
 # "_" is "-" (en_US, sr_Latn_RS, xx_YY); a well-formed name it doesn't know is 0x1000 (xx-YY, x-bogus, i-klingon,
 # en-US-u-ca-gregory, en-123); 0 for a space, "." or "@", an empty subtag (-, en-, en--US, en-US_), and a first subtag
-# of one letter, nine letters or digits (a, abcdefghi, 1234). Other shapes weren't asked: refused. A sort suffix
+# of one letter, nine letters or digits (a, abcdefghi, 1234; "x" alone too, measured by Desktop: x-bogus is Afar). Other shapes weren't asked: refused. A sort suffix
 # (de-DE_phoneb is 0x10407) isn't held: refused.
 _BAD_CHARS = frozenset(" .@")
 _SORTS = frozenset(("phoneb", "technl", "modern", "radstr", "stroke", "pronun", "tradnl", "unicod", "bopomo"))
@@ -104,7 +105,8 @@ def _lcid(culture: str, d) -> int:
     if any(t == "" for t in subtags):
         return 0
     first = subtags[0]
-    if first.isdigit() or (len(first) == 1 and first not in "xi") or (len(first) >= 9 and first.isalpha()):
+    if (first.isdigit() or (len(first) == 1 and (first not in "xi" or len(subtags) == 1))
+            or (len(first) >= 9 and first.isalpha())):
         return 0
     well_formed = ((first.isascii() and first.isalpha() and 2 <= len(first) <= 3) or first in ("x", "i")) and all(
         t.isascii() and t.isalnum() and len(t) <= 8 for t in subtags[1:])
@@ -133,7 +135,7 @@ def resolve(culture: Optional[str], data: Any = None) -> Optional[Locale]:
         if data is None:
             _CACHE[culture] = LocaleNameError()
         raise LocaleNameError()
-    if lcid < 0 or lcid in REFUSED_LCIDS or lcid not in d["LOCALES"]:
+    if lcid < 0 or lcid not in d["LOCALES"]:
         loc = None
     else:
         fields, days, adays, months, amonths = d["LOCALES"][lcid]
@@ -145,6 +147,8 @@ def resolve(culture: Optional[str], data: Any = None) -> Optional[Locale]:
                      en[3] if english else months, en[4] if english else amonths,
                      d["MEDIUM"].get(lcid, MEDIUM_DEFAULT))
     if data is None:
+        if len(_CACHE) > 4096:      # a culture per row from a column: bounded
+            _CACHE.clear()
         _CACHE[culture] = loc
     return loc
 
@@ -307,6 +311,8 @@ def _tokens(pic: str) -> list:
 
 def format_date(val, fmt: str, loc: Locale) -> Optional[str]:
     """FORMAT(date, fmt) in ``loc``: a named format or a picture; None where refused."""
+    if loc.lcid in DATES_REFUSED_LCIDS:
+        return None
     v = _dt(val)
     name = fmt.strip().lower()
     if name in NAMED:

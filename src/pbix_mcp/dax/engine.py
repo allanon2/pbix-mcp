@@ -2275,23 +2275,37 @@ _FMT_WIDE_CTX = decimal.Context(prec=1000, rounding=decimal.ROUND_HALF_UP,
                                 Emax=decimal.MAX_EMAX, Emin=decimal.MIN_EMIN)
 
 
-_SCI_RE = re.compile(r'^([0#])(?:\.([0#]*))?[Ee]([+-])(0+)$')
+_SCI_RE = re.compile(r'^(\(?)([0#])(\.([0#]*))?([Ee])([+-])(0+)(\)?)$')
 
 
 def _format_scientific(val, fmt: str, dec_sep: str) -> Optional[str]:
-    """A one-section scientific picture with one integer placeholder ("0.00E+00", the Scientific named format):
-    the mantissa rounded half away from zero, E+ signing the exponent always, E- only below zero, the exponent
-    padded to its zeros (oleaut32 VarFormat, which DAX FORMAT is, pivot-studio #360: 0.5 is 5.00E-01, -1234.5
-    -1.23E+03, 0 0.00E+00). Any other shape: None, for the caller's own rules."""
-    m = _SCI_RE.match(fmt.strip())
-    if not m or isinstance(val, bool):
+    """A scientific picture with one integer placeholder ("0.00E+00", the Scientific named format), in up to three
+    sections (positive;negative;zero), a section optionally in parentheses: the mantissa rounded half away from
+    zero, E+ signing the exponent always, E- only below zero, the letter's case kept, a separator kept when its
+    decimals are all dropped, the exponent padded to its zeros (oleaut32 VarFormat, which DAX FORMAT is, pivot-studio
+    #360, measured 2026-12-07: 0.5 is 5.00E-01, -1234.5 -1.23E+03, 0 0.00E+00, 1234.5 in "0.00e-00" 1.23e03, 1000 in
+    "0.##E+00" 1.E+03, -1234.5 in "0.00E+00;(0.00E+00)" (1.23E+03)). Any other shape: None, for the caller's own
+    rules."""
+    if isinstance(val, bool):
         return None
-    _ip, frac, sign, zeros = m.groups()
-    frac = frac or ''
-    digits = len(frac)
+    sections = fmt.strip().split(';')
+    if len(sections) > 3:
+        return None
+    matches = [_SCI_RE.match(sec.strip()) for sec in sections]
+    if not all(matches) or any(bool(m.group(1)) != bool(m.group(8)) for m in matches):
+        return None
     x = val if isinstance(val, decimal.Decimal) else decimal.Decimal(repr(float(val))) if not isinstance(val, int) \
         else decimal.Decimal(val)
     neg = x < 0
+    m = matches[0]
+    own_sign = False
+    if neg and len(matches) > 1:
+        m, own_sign = matches[1], True
+    elif x == 0 and len(matches) > 2:
+        m = matches[2]
+    paren, _ip, dot, frac, letter, sign, zeros, _close = m.groups()
+    frac = frac or ''
+    digits = len(frac)
     x = abs(x)
     if x == 0:
         mant, exp = decimal.Decimal(0), 0
@@ -2307,9 +2321,12 @@ def _format_scientific(val, fmt: str, dec_sep: str) -> Optional[str]:
         # optional decimals drop their trailing zeros (beyond the required ones)
         need = len(frac.rstrip('#'))
         fp = fp[:need] + fp[need:].rstrip('0')
-    body = ip + (dec_sep + fp if fp else '')
+    body = ip + (dec_sep + fp if dot else '')
     esign = '-' if exp < 0 else ('+' if sign == '+' else '')
-    return ('-' if neg else '') + body + 'E' + esign + str(abs(exp)).zfill(len(zeros))
+    out = body + letter + esign + str(abs(exp)).zfill(len(zeros))
+    if paren:
+        out = '(' + out + ')'
+    return ('-' if neg and not own_sign else '') + out
 
 
 def _format_number(val, fmt: str, group_sep: str = ",",
@@ -21177,6 +21194,17 @@ class DAXEngine:
                 # Power BI Desktop 2.157: the name as given ("" the invariant culture, an unknown one Afar;
                 # pbix_mcp.dax.varformat)
                 culture, given = loc_arg, True
+            elif (isinstance(loc_arg, (int, float)) and not isinstance(loc_arg, bool)
+                  and float(loc_arg).is_integer()):
+                # a whole number is its text: FORMAT(d, "Long Date", 1031) is the name error, "1031" (Desktop
+                # 2.157, 2026-12-07, pivot-studio #360 review-360.json); BLANK is no culture (measured)
+                culture, given = str(int(loc_arg)), True
+            elif loc_arg is not None:
+                # a fractional number, a Boolean or a date as the culture: not measured
+                why = 'FORMAT with a culture that is not text'
+                self._note_unsupported(why)
+                self._format_refusals.append((tuple(self._selected_measures), why))
+                return None
         if not given:
             culture = getattr(ctx, 'culture', None)
         if val is None:
@@ -27296,6 +27324,12 @@ class DAXEngine:
         while i < len(parts):
             ref = self._column_arg(parts[i], ctx)
             if isinstance(ref, tuple) and len(ref) == 2:
+                bare = parts[i].strip()
+                if (bare.startswith('[') and rows and isinstance(rows[0], dict)
+                        and bare[1:-1].lower() in rows[0].get('__ambiguous__', ())):
+                    # a bare [Name] over a GROUPBY holding Opp[Name] and [Name]: Desktop's ambiguity error, as
+                    # every other reference to it (it grouped by Opp[Name] silently)
+                    raise _DAXEvaluationError(f"The ambiguous column reference {bare} can't be resolved.")
                 group_cols.append(ref[1])
                 i += 1
             else:
@@ -27320,8 +27354,9 @@ class DAXEngine:
                     f"Function 'GROUPBY' cannot add column [{nm}], as it has the same name with an "
                     "existing column.")
             seen.add(nm.lower())
-        # a row's keys are case-sensitive: "name" beside Name fits as it is
-        same = set(names) & {str(c) for c in group_cols}
+        # names compare case-insensitively, as DAX's ("NAME" beside Opp[Name] is the same case as "Name")
+        grouped = {str(c).lower() for c in group_cols}
+        same = {n for n in names if n.lower() in grouped}
         keys = [_SAME_NAME + n if n in same else n for n in names]
         groups: dict = {}
         for r in rows:

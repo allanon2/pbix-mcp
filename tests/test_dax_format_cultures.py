@@ -659,7 +659,9 @@ def test_what_isnt_ported_is_refused(picture):
 
 @pytest.mark.parametrize("culture", ["th-TH", "th", "de-DE_phoneb", "qps-ploc"])
 def test_a_culture_not_ported_is_refused(alias, culture):
-    assert V.resolve(culture) is None
+    # Thai: its dates only (the Buddhist era; its numbers are ordinary, test_thai_numbers_format)
+    loc = V.resolve(culture)
+    assert loc is None or V.format_date(datetime(2026, 1, 6), "Short Date", loc) is None
     got = _ask(alias, f'EVALUATE ROW("v", FORMAT(DATE(2026,1,6), "Short Date", "{culture}"))')
     assert not got.get("success") and "unsupported" in got["message"]
 
@@ -670,6 +672,18 @@ def test_a_name_locale_name_to_lcid_refuses_is_desktops_error(alias, culture):
         V.resolve(culture)
     got = _ask(alias, f'EVALUATE ROW("v", FORMAT(DATE(2026,1,6), "Short Date", "{culture}"))')
     assert not got.get("success") and got["message"].endswith("because 'The parameter is incorrect.'."), got
+
+
+@pytest.mark.parametrize("dax,want", [
+    # VarFormat, measured 2026-12-07 (sci-grid: th-TH and en-US alike)
+    ('FORMAT(-1234.5, "Currency", "th-TH")', "-\u0e3f1,234.50"), ('FORMAT(1234.5, "#,##0.00", "th-TH")', "1,234.50"),
+    ('FORMAT(1234.5, "0.00e-00", "th-TH")', "1.23e03"), ('FORMAT(1000, "0.##E+00", "en-US")', "1.E+03"),
+    ('FORMAT(1234.5, "0.E+00", "en-US")', "1.E+03"), ('FORMAT(0.00012, "0.0e-0", "en-US")', "1.2e-4"),
+    ('FORMAT(-1234.5, "0.00E+00;(0.00E+00)", "en-US")', "(1.23E+03)")])
+def test_thai_numbers_format_and_scientific_pictures(alias, dax, want):
+    got = _ask(alias, f'EVALUATE ROW("v", {dax})')
+    assert got.get("success"), got.get("message")
+    assert got["data"]["tables"][0]["rows"] == [[want]]
 
 
 @pytest.mark.parametrize("culture,want", [
@@ -714,8 +728,9 @@ def test_every_windows_culture_as_varformat():
             else:
                 bad.append((c, val, fmt, want, got))
     assert not bad, bad[:10]
-    # 912 cultures x 124 probes; refused: th-TH and th (the Buddhist era); Desktop's error: LCID 0
-    assert (len(cult), same, refused, errs) == (916, 113088, 2, ["zh-CHS", "zh-CHT"])
+    # 912 cultures x 124 probes, and th-TH and th's 45 number probes; refused: their 79 date probes (the Buddhist
+    # era); Desktop's error: LCID 0
+    assert (len(cult), same, refused, errs) == (916, 113178, 158, ["zh-CHS", "zh-CHT"])
 
 
 # Desktop 2.157's answers to what the port answered but Desktop hadn't been asked (pivot-studio

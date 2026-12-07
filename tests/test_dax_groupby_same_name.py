@@ -168,6 +168,126 @@ DESKTOP = json.loads(r"""{
  ]
 }""")
 
+# the fresh review's open points, put to Desktop 2.157 (2026-12-07, pivot-studio review-360.json, CASES_360R): a name
+# in another case is the same name, a bare [Name] over the GROUPBY is ambiguous in a GROUPBY over it and in ORDER BY;
+# FORMAT's culture as a number is its text, BLANK no culture, "x" alone the name error; Thai's numbers; Scientific
+DESKTOP.update(json.loads(r"""{
+ "rv_gb_upper": [
+  "EVALUATE GROUPBY(Opp, Opp[Name], \"NAME\", SUMX(CURRENTGROUP(), Opp[Rank]))",
+  {
+   "columns": [
+    "Opp[Name]",
+    "[NAME]"
+   ],
+   "rows": [
+    [
+     "a",
+     4
+    ],
+    [
+     "b",
+     2
+    ]
+   ]
+  }
+ ],
+ "rv_gb_upper_ref": [
+  "EVALUATE SELECTCOLUMNS(GROUPBY(Opp, Opp[Name], \"NAME\", SUMX(CURRENTGROUP(), Opp[Rank])), \"x\", [NAME])",
+  {
+   "error": "The ambiguous column reference [NAME] can't be resolved."
+  }
+ ],
+ "rv_gb_nested": [
+  "EVALUATE GROUPBY(GROUPBY(Opp, Opp[Name], \"Name\", SUMX(CURRENTGROUP(), Opp[Rank])), [Name])",
+  {
+   "error": "The ambiguous column reference [Name] can't be resolved."
+  }
+ ],
+ "rv_gb_order": [
+  "EVALUATE GROUPBY(Opp, Opp[Name], \"Name\", SUMX(CURRENTGROUP(), Opp[Rank])) ORDER BY [Name]",
+  {
+   "error": "The ambiguous column reference [Name] can't be resolved."
+  }
+ ],
+ "rv_fmt_lcid_num": [
+  "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", 1031))",
+  {
+   "error": "The locale name specified in FORMAT is not supported because 'The parameter is incorrect.'."
+  }
+ ],
+ "rv_fmt_blank": [
+  "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", BLANK()))",
+  {
+   "columns": [
+    "[v]"
+   ],
+   "rows": [
+    [
+     "Tuesday, January 6, 2026"
+    ]
+   ]
+  }
+ ],
+ "rv_fmt_x": [
+  "EVALUATE ROW(\"v\", FORMAT(DATE(2026,1,6), \"Long Date\", \"x\"))",
+  {
+   "error": "The locale name specified in FORMAT is not supported because 'The parameter is incorrect.'."
+  }
+ ],
+ "rv_fmt_th_num": [
+  "EVALUATE ROW(\"v\", FORMAT(-1234.5, \"Currency\", \"th-TH\"))",
+  {
+   "columns": [
+    "[v]"
+   ],
+   "rows": [
+    [
+     "-฿1,234.50"
+    ]
+   ]
+  }
+ ],
+ "rv_fmt_sci_e": [
+  "EVALUATE ROW(\"v\", FORMAT(1234.5, \"0.00e-00\", \"en-US\"))",
+  {
+   "columns": [
+    "[v]"
+   ],
+   "rows": [
+    [
+     "1.23e03"
+    ]
+   ]
+  }
+ ],
+ "rv_fmt_sci_two": [
+  "EVALUATE ROW(\"v\", FORMAT(-1234.5, \"0.00E+00;(0.00E+00)\", \"en-US\"))",
+  {
+   "columns": [
+    "[v]"
+   ],
+   "rows": [
+    [
+     "(1.23E+03)"
+    ]
+   ]
+  }
+ ],
+ "rv_fmt_sci_dot": [
+  "EVALUATE ROW(\"v\", FORMAT(1000, \"0.##E+00\", \"en-US\"))",
+  {
+   "columns": [
+    "[v]"
+   ],
+   "rows": [
+    [
+     "1.E+03"
+    ]
+   ]
+  }
+ ]
+}"""))
+
 
 @pytest.fixture(scope="module")
 def alias(tmp_path_factory):

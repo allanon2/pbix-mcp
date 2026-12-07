@@ -1201,6 +1201,10 @@ def _order(eng, de, ctx, slot, ev, rows, cells, heads, what):
             continue
         bare = item.expression.strip()
         if bare.startswith('[') and bare.endswith(']'):
+            if any(isinstance(r, dict) and _unbracket(bare).lower() in r.get('__ambiguous__', ()) for r in rows):
+                # a GROUPBY's [Name] beside its Opp[Name]: Desktop 2.157's ambiguity error (2026-12-07,
+                # pivot-studio #360, review-360.json), not the new column
+                raise DAXEvaluationError(f"{what}: The ambiguous column reference {bare} can't be resolved.")
             j = by_lineage.get(('', _unbracket(bare).lower()))
             if j is not None:
                 for k, c in enumerate(cells):
