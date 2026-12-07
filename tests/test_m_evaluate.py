@@ -324,7 +324,7 @@ class TestTables:
             "List.Range", "List.RemoveLastN", "List.Alternate", "List.Split", "List.Combine",
             # #390 (pbix_mcp.m.records_types, audit RT)
             "Record.FieldValues", "Record.ToList", "Record.HasFields", "Text.Split", "Type.RecordFields",
-            "Type.IsOpenRecord", "Type.FunctionParameters", "Type.FunctionRequiredParameters", "Type.IsNullable",
+            "Type.IsOpenRecord", "Type.FunctionParameters", "Type.FunctionRequiredParameters", "Type.FunctionReturn", "Type.IsNullable",
             "Value.Is", "Value.As", "Value.RemoveMetadata", "Guid.Type",
             "Value.Metadata", "Value.ReplaceMetadata"}
         assert {"Table.RenameColumns", "Table.RemoveColumns", "Table.SelectColumns", "Table.AddColumn",

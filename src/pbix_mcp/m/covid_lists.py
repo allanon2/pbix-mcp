@@ -382,7 +382,7 @@ def _column_type(fn: Function, given: Any) -> MType:
 _READS = object()
 
 
-def _without_cell(fn: Any, name: Any) -> Any:
+def _without_cell(fn: Any, name: Any, row: Optional[dict] = None) -> Any:
     """M35 (measured 2026-12-01, #105d): the transformed column is added as ``each fn(_[name])``, an expression the
     query normalizer folds and inlines (MN3, MN7, MN17); when that leaves a constant, the cell is never read.
     ``_READS`` otherwise."""
@@ -392,7 +392,7 @@ def _without_cell(fn: Any, name: Any) -> Any:
     from .normalize import Const, normalize
     each = ast.Function([ast.Parameter("_")], None,
                         ast.Invoke(Const(fn), [ast.FieldAccess(ast.Identifier("_"), name)]), True)
-    body = normalize(each, fn.closure[0]).body      # an error leaves the normalizer: the table fails (#105e, e_B_N4)
+    body = normalize(each, fn.closure[0], row=row).body   # an error leaves the normalizer: the table fails (#105e, e_B_N4)
     return body.value if isinstance(body, Const) else _READS
 
 
@@ -452,7 +452,8 @@ def _replaced(t: Table, plan: Callable[[str], Optional[tuple[Function, Any]]], a
     def load() -> Table:
         # M35: each transform's `each fn(_[c])` is normalized once, with the table's query, before any row is read
         # (the call site in Desktop's AddColumns not traced; e_B_N4 measured the error case)
-        consts = [_READS if p is None else _without_cell(p[0], n) for p, n in zip(plans, columns)]
+        row = dict(zip(t.columns, t.types))          # AddColumnsQuery's generators, over the input's row
+        consts = [_READS if p is None else _without_cell(p[0], n, row) for p, n in zip(plans, columns)]
         out = []
         for r in t.rows:                             # transformed columns stay in place (M33)
             if isinstance(r, ErrorRow):              # ReplaceColumns is row-wise (``TV`` 1094-1123): over a row

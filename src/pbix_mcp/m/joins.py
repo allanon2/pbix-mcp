@@ -404,6 +404,10 @@ class NestedJoinTable(LazyTable):
         t = self.right.get()
         return MType("table", False, None, tuple(zip(t.columns, t.types)))
 
+    def _row(self) -> dict:
+        """The joined row's type, as the query builder normalises a function over it with (QEB 44-58)."""
+        return dict(zip([*self.left.columns, self.name], self._types()))
+
     def _types(self) -> list[MType]:                # J5: table1's types unchanged, the new column table2's type
         return [*self.left.types, self._nested_type()]
 
@@ -420,7 +424,7 @@ class NestedJoinTable(LazyTable):
         on ``and``) that read only table1's columns filter table1 below the join; the rest filter above it."""
         if self.kind not in (INNER, LEFT_OUTER, LEFT_ANTI, LEFT_SEMI):
             return None
-        parts = _split(condition, self.left.columns)
+        parts = _split(condition, self.left.columns, row=self._row())
         if parts is None or not parts[0]:
             return None
         before, after = parts
@@ -434,7 +438,7 @@ class NestedJoinTable(LazyTable):
         the nested column is a second nested join of the same join under the new name."""
         from .tables import _add_column
         node = generator.node
-        if node is None or len(node.parameters) != 1 or translates(generator) is None:
+        if node is None or len(node.parameters) != 1 or translates(generator, self._row()) is None:
             return None
         param, body, w = node.parameters[0].name, node.body, len(self.left.columns)
         if _reads_only(body, param, self.left.columns):
@@ -452,7 +456,7 @@ class NestedJoinTable(LazyTable):
             if isinstance(key, int):
                 if key >= len(self.left.columns):
                     return None
-            elif isinstance(key, tuple) or _split(key, self.left.columns, whole=True) is None:
+            elif isinstance(key, tuple) or _split(key, self.left.columns, whole=True, row=self._row()) is None:
                 return None
         return self._again(SortedTable(self.left, criteria, order))
 
@@ -517,14 +521,15 @@ def _reorder(t: Table, order: list[int]) -> Table:
     return carry_keys(out, t, [order.index(i) for i in range(len(order))])
 
 
-def _split(fn: Any, columns: list[str], whole: bool = False) -> Optional[tuple[list[Any], list[Any]]]:
+def _split(fn: Any, columns: list[str], whole: bool = False,
+           row: Optional[dict] = None) -> Optional[tuple[list[Any], list[Any]]]:
     """J25/J29: a one-parameter M function whose body translates (else None), as its breadth-first ``and``
     conjuncts: the leading ones whose every row read is a field of ``columns`` (a whole-row use counts only as
     Table.RowCount's or List.Count's argument), then the rest. ``whole``: None unless every conjunct is before."""
     node = getattr(fn, "node", None)
     if not isinstance(fn, Function) or node is None or len(node.parameters) != 1 or not hasattr(fn, "rebody"):
         return None
-    norm = normalized(fn)                          # the builder splits the normalized body (MN1-MN19)
+    norm = normalized(fn, row)                     # the builder splits the normalized body (MN1-MN19)
     if norm is None or norm.parameters[0].name != node.parameters[0].name:
         return None
     param = norm.parameters[0].name

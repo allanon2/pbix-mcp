@@ -20,8 +20,9 @@ def test_mn1_names_and_literals_become_constants():
     assert show(expression_of(evaluate("each List.Sum([v]) + 1"))) == "(_) => (<List.Sum>(_[v]) + <1>)"
 
 
-def test_mn1_a_step_is_a_field_of_the_let_record_then_its_value():
-    assert show(expression_of(evaluate("let k = 5 in each [v] + k"))) == "(_) => (_[v] + <[k=5]>[k])"
+def test_mn1_a_step_is_its_value():
+    # a captured let member is a constant of its value (NZ13, measured nz22); a failing one stays a field read (below)
+    assert show(expression_of(evaluate("let k = 5 in each [v] + k"))) == "(_) => (_[v] + <5>)"
     assert n("let k = 5 in each [v] + k") == "(_) => (_[v] + <5>)"
 
 

@@ -110,7 +110,7 @@ class SortedTable(LazyTable):
         # Power Query reads the criteria as query expressions; when every one translates (no comparer) and one is
         # neither a column read nor a constant, it sorts by hidden added columns under a projection that no filter,
         # group or distinct is moved across. An untranslatable key keeps the plain sort, rewrites and all.
-        kinds = [_key_kind(k, source.columns) for k, _ in order]
+        kinds = [_key_kind(k, source.columns, source.types) for k, _ in order]
         self.projected = "untranslatable" not in kinds and "computed" in kinds
 
 
@@ -121,23 +121,23 @@ class SortedTable(LazyTable):
 _OPAQUE_BINARY = ("as", "is", "meta", "??")
 
 
-def normalized(fn: Any) -> Any:
+def normalized(fn: Any, row: Optional[dict] = None, kind: str = "record") -> Any:
     """A one-parameter M function's expression after the normalizer (MN1-MN19), as the query-expression builder
     converts it; None for a library function or one of another arity."""
-    from .normalize import expression_of, normalize
-    expr = expression_of(fn) if isinstance(fn, Function) else None
+    from .normalize import normalize, typed_expression
+    expr = typed_expression(fn, row, kind) if isinstance(fn, Function) else None
     if expr is None or len(expr.parameters) != 1:
         return None
     try:
-        return normalize(expr, fn.closure[0])
+        return normalize(expr, fn.closure[0], row=row, kind=kind)   # with the parameter's type (QEB 44-58)
     except MError:
         return None
 
 
-def translates(fn: Any) -> Any:
+def translates(fn: Any, row: Optional[dict] = None) -> Any:
     """A one-parameter M function as the query-expression builder sees it: None when its normalized body (MN1-MN19)
     doesn't translate, else whether that body reads the parameter."""
-    norm = normalized(fn)
+    norm = normalized(fn, row)
     return None if norm is None else _refs(norm.body, norm.parameters[0].name)
 
 
@@ -167,13 +167,14 @@ def _refs(node: Any, param: str) -> Any:
     return None if None in out else any(out)
 
 
-def _key_kind(key: Any, columns: list[str]) -> str:
+def _key_kind(key: Any, columns: list[str], types: Optional[list] = None) -> str:
     """"column", "constant", "computed" or "untranslatable", as the sort's query expression would be."""
     if isinstance(key, int):
         return "column"
     if isinstance(key, tuple) or key.node is None:  # a comparer; a library function (hyp: not translated)
         return "untranslatable"
-    norm = normalized(key)                         # the query expression is built from the normalized body
+    row = dict(zip(columns, types)) if types is not None else None
+    norm = normalized(key, row)                    # the query expression is built from the normalized body
     if norm is None:
         return "untranslatable"
     param, body = norm.parameters[0].name, norm.body
@@ -259,12 +260,12 @@ def sort_order(t: Table) -> Optional[tuple[Any, list[tuple[Any, bool]]]]:
             out.append((colmap[key], ascending))
         elif same_names:
             out.append((key, ascending))
-        elif _key_kind(key, src.columns) == "column":     # a field read moves with its column
+        elif _key_kind(key, src.columns, src.types) == "column":     # a field read moves with its column
             j = colmap[src.columns.index(key.node.body.name)]
             if j is None:
                 return None
             out.append((j, ascending))
-        elif _key_kind(key, src.columns) == "constant":
+        elif _key_kind(key, src.columns, src.types) == "constant":
             out.append((key, ascending))
         else:
             return None
@@ -861,7 +862,7 @@ def _grouped_rows(t: Table, cols: list[int], is_list: bool, aggregations: list[t
         return _key_equal(a, b)
 
     from .accumulate import finish, plan, push, start
-    plans = [plan(fn, list(t.columns)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
+    plans = [plan(fn, list(t.columns), list(t.types)) for _, fn, _ in aggregations]    # rewritten or plain, per aggregation (MR2)
     names_in = list(t.columns)
 
     def new_group(cells: list[Any], r: list[Any]) -> _Group:

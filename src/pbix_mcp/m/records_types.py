@@ -247,6 +247,15 @@ def _function_required_parameters(t: Any) -> int:
     return _min(t)
 
 
+def _function_return(t: Any) -> MType:
+    """Type.FunctionReturn: the function type's ReturnType (FunctionReturnFunctionValue); ``any`` for the abstract
+    ``type function``; a library function's declared return object (#389, nz19)."""
+    t = _as_kind(_need_type(t), "function")
+    if unknown_signature(t) and t.returns is None:
+        raise refused(_err("A library function's return type isn't known yet (#368)."))
+    return _returns(t)
+
+
 def _is_nullable(t: Any) -> bool:
     from .list_types import _nullable
     return _nullable(_need_type(t))                      # RT15
@@ -281,6 +290,7 @@ RECORDS_TYPES: dict[str, Any] = {
     "Type.IsOpenRecord": Function("Type.IsOpenRecord", _is_open_record, 1, 1),
     "Type.FunctionParameters": Function("Type.FunctionParameters", _function_parameters, 1, 1),
     "Type.FunctionRequiredParameters": Function("Type.FunctionRequiredParameters", _function_required_parameters, 1, 1),
+    "Type.FunctionReturn": Function("Type.FunctionReturn", _function_return, 1, 1),
     "Type.IsNullable": Function("Type.IsNullable", _is_nullable, 1, 1),
     "Value.Is": Function("Value.Is", _value_is, 2, 2),
     "Value.As": Function("Value.As", _value_as, 2, 2, keeps=True),
@@ -290,7 +300,7 @@ RECORDS_TYPES: dict[str, Any] = {
 DECLARED_RECORDS_TYPES: dict[str, MType] = {
     "Record.FieldValues": MType("list"), "Record.ToList": MType("list"), "Record.HasFields": MType("logical"),
     "Text.Split": MType("list"), "Type.RecordFields": MType("record"), "Type.IsOpenRecord": MType("logical"),
-    "Type.FunctionParameters": MType("record"), "Type.FunctionRequiredParameters": MType("number", facet="Int32.Type"),
+    "Type.FunctionParameters": MType("record"), "Type.FunctionReturn": MType("type"), "Type.FunctionRequiredParameters": MType("number", facet="Int32.Type"),
     "Type.IsNullable": MType("logical"), "Value.Is": MType("logical"),
     "Value.As": MType("any", True),
 }

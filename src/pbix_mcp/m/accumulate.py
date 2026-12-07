@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 from . import ast
 from .normalize import Const, Hole, _map, convertible, expression_of, normalize
+from .values import ANY
 from .values import CellError, EngineFailure, Function, MError, Record, Refusal, Thunk, bare, force, force_keep
 
 # name: the index of the enumerable parameter (MR4, MR5)
@@ -140,12 +141,15 @@ class _Builder:
         return None
 
 
-def plan(fn: Function, columns: list) -> Optional[Plan]:
+def plan(fn: Function, columns: list, types: Optional[list] = None) -> Optional[Plan]:
     """The aggregation's rewrite, or None for the plain path (MR2-MR6)."""
-    expr = expression_of(fn)
+    from .normalize import typed_expression
+    group = dict(zip(columns, types if types is not None else [ANY] * len(columns)))
+    expr = typed_expression(fn, group, "table")
     body, param = None, "_"
     if expr is not None and len(expr.parameters) == 1:
-        norm = normalize(expr, fn.closure[0])   # an error escaping the normalizer fails the group's rows: the
+        norm = normalize(expr, fn.closure[0], row=group, kind="table")   # the group's table type; an error
+        # escaping the normalizer fails the group's rows: the
         if convertible(norm):                    # rewriter catches only its own refusal (ARW 20-35, GQ 322)
             body, param = norm.body, norm.parameters[0].name
     if body is None:                             # no expression, or one that doesn't convert: f(_) (MR3)

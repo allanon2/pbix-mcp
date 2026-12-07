@@ -196,8 +196,15 @@ def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.No
         s = scope
         while s is not None and node.name not in s.names:
             s = s.parent
-        if s is not None and s.fields:                                  # MN1: the let's record, its field read
-            return ast.FieldAccess(Const(Record(dict(s.names))), node.name)
+        if s is not None and s.fields:
+            # a captured let or record member reaches the inliner as a constant of its value (NZ13; measured:
+            # untyped helper chains 4, 8 and 12 deep reach the column in the four rounds, nz22, which a field read
+            # costing a fold per level can't); one whose read raises stays the record's field read, the error
+            # raised where it's read (MN1, measured mn_let_error)
+            try:
+                return Const(ev.lookup(node.name, scope))
+            except MError:
+                return ast.FieldAccess(Const(Record(dict(s.names))), node.name)
     if isinstance(node, ast.Identifier) and (node.predefined or node.name not in bound):
         try:
             return Const(ev.lookup(node.name, scope))                   # MN1: the closure's value
@@ -219,12 +226,15 @@ def _row_field(node: ast.Node) -> Optional[MType]:
     target = node.target
     if not isinstance(target, ast.Identifier) or target.predefined or target.name != row[0]:
         return None
-    return row[1].get(node.name)
+    return row[1].get(node.name) if row[2] == "record" else None   # a table's [c] is a column list: any
 
 
 def flow_type(node: ast.Node) -> MType:
     """TypeflowVisitor.GetType where the folds read it (NZ21): a constant's value type, the row's field type, a kept
     Value.As's type (SetType); ``any`` otherwise."""
+    row = _ROW.get()
+    if row is not None and isinstance(node, ast.Identifier) and not node.predefined and node.name == row[0]:
+        return MType(row[2], fields=tuple(row[1].items()))   # the parameter: the row's record (the group's table) type
     if isinstance(node, Const):
         from .helpers import value_type
         try:
@@ -281,7 +291,8 @@ def fold(node: ast.Node, ev: Any) -> ast.Node:
     """One constant-folding pass, bottom up (MN4-MN15, NZ23-NZ26)."""
     row = _ROW.get()
     if row is not None and isinstance(node, ast.Function) and row[0] in _binds(node):
-        token = _ROW.set(None)                       # a nested parameter of the row's name hides the row (NZ21)
+        token = _ROW.set(("", {}, row[2]))           # a nested parameter of the row's name hides its type (NZ21);
+        # typed functions keep TypeRemovalVisitor's shape (NZ11, compile time)
         try:
             node = _map(node, lambda c: fold(c, ev))
         finally:
@@ -777,11 +788,21 @@ class _Collapser:
 
 # --- MN3: the rounds --------------------------------------------------------------------------------------------------
 
-def normalize(node: ast.Function, ev: Any, row: Optional[dict] = None) -> ast.Function:
+def typed_expression(fn: Function, row: Optional[dict], kind: str = "record") -> Optional[ast.Function]:
+    """``expression_of`` as a rewrite reads it to normalise with a parameter type: typed functions and ``as``/``is``
+    in TypeRemovalVisitor's shape (NZ11, which Desktop applies at compile time to every function)."""
+    token = _ROW.set(None if row is None else ("", row, kind))
+    try:
+        return expression_of(fn)
+    finally:
+        _ROW.reset(token)
+
+
+def normalize(node: ast.Function, ev: Any, row: Optional[dict] = None, kind: str = "record") -> ast.Function:
     """Up to four rounds of folding, inlining and collapsing, stopping when a round changes nothing or the
     expression has grown by more than 500 nodes (MN3). ``row``: the one parameter's row type, {column: type}, as
     QueryExpressionBuilder gives it (NZ6, NZ21)."""
-    token = _ROW.set(None if row is None else (node.parameters[0].name, row))
+    token = _ROW.set(None if row is None else (node.parameters[0].name, row, kind))
     try:
         return _normalize(node, ev)
     finally:

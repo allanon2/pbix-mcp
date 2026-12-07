@@ -65,15 +65,17 @@ def test_the_item_type(expr, expected):
 
 
 def test_the_four_rounds():
-    # NZ8: Desktop reaches the column for three and four levels of typed helpers (measured, nz20); the fork's rounds
-    # run out first (its let-captured helpers cost a fold each, MN1), so it refuses rather than answer `any`
+    # captured helpers are constants (NZ13): untyped chains 4, 8 and 12 deep reach the column (measured, nz22); typed
+    # ones 3 deep do (nz20); Desktop reaches 4-6 deep and not 8 (nz21), a mechanism not found yet: the fork refuses
     g = ("g1 = (x as number) => x, g2 = (x as number) => g1(x), g3 = (x as number) => g2(x), "
-         "g4 = (x as number) => g3(x), ")
-    assert ev(g + "x = I(LT(c, g1)) in x = Int64.Type") is True
-    assert ev(g + "x = I(LT(c, g2)) in x = Int64.Type") is True
-    for deep in ("g3", "g4"):
-        with pytest.raises(Refusal):
-            ev(g + f"x = I(LT(c, {deep})) in x")
+         "g4 = (x as number) => g3(x), g8 = (x as number) => g4(g4(x)), ")
+    u = "u1 = (x) => x, " + "".join(f"u{i} = (x) => u{i-1}(x), " for i in range(2, 13))
+    for name in ("g1", "g2", "g3"):
+        assert ev(g + f"x = I(LT(c, {name})) in x = Int64.Type") is True
+    for name in ("u4", "u8", "u12"):
+        assert ev(u + f"x = I(LT(c, {name})) in x = Int64.Type") is True
+    with pytest.raises(Refusal):
+        ev(g + "x = I(LT(c, g4)) in x")
 
 
 def test_a_kept_nested_function_is_answered_not_refused():
@@ -110,8 +112,17 @@ def test_complex_types_compatible_as_desktop():
 
 
 def test_a_rewrite_run_while_folding_has_no_row_type():
-    # a join's filter evaluated inside the normaliser normalises without the row type, as it does outside it
+    # a join's filter evaluated inside the normaliser normalises without the row type, as it does outside it: the
+    # error row is dropped below the join, so the count folds to 1 and the branch to the column
     m = ('t1 = #table({"k","f"},{{"A",1},{error "x",0}}), t2 = #table({"r","A"},{{"A",1}}), '
-         'n = () => try Table.RowCount(Table.SelectRows(Table.NestedJoin(t1, {"k"}, t2, {"r"}, "n", JoinKind.Inner), '
-         '(r as record) => r[f] = 1)) otherwise "e", ')
-    assert ev(m + "x = I(LT(c, each if n() = 1 then _ else 0)) in x = Int64.Type") is True
+         'j = Table.NestedJoin(t1, {"k"}, t2, {"r"}, "n", JoinKind.Inner), ')
+    assert ev(m + "x = I(LT(c, each if Table.RowCount(Table.SelectRows(j, (r as record) => r[f] = 1)) = 1 "
+                  "then _ else 0)) in x = Int64.Type") is True
+
+
+def test_a_library_function_keeps_its_declared_return_object():
+    # nz19 (measured): the item type is Type.FunctionReturn's object, not `type list`'s item
+    assert ev("x = I(LT(c, Number.From)) in x = Type.FunctionReturn(Value.Type(Number.From))") is True
+    assert ev("x = T(LT(c, Number.From)) in x") is False
+    assert evaluate("Type.FunctionReturn(type function (x as text) as number) = type number") is True
+    assert evaluate("Type.FunctionReturn(Value.Type((x) => x)) = type any") is True

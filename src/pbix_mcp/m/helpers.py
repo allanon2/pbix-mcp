@@ -112,8 +112,11 @@ def value_type(value: Any) -> MType:
             return value_type(inner)
         own = getattr(value, "_own_type", None)
         if own is None:
-            own = MType("table", fields=tuple(zip(value.columns, value.types))) if kind == "table" \
-                else MType("function", fields=())
+            if kind == "table":
+                own = MType("table", fields=tuple(zip(value.columns, value.types)))
+            else:                                       # a library function's ReturnType, the declared object (#389)
+                from .covid_lists import DECLARED_RETURNS
+                own = MType("function", fields=(), returns=DECLARED_RETURNS.get(getattr(value, "name", None)))
             if kind == "function":                      # a library function: its signature isn't kept (#368)
                 object.__setattr__(own, "_unknown_signature", True)
             object.__setattr__(value, "_own_type", own)

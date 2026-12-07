@@ -178,16 +178,16 @@ def _select_columns(table: Any, columns: Any, missing: Any = None) -> Table:
                     lambda u: _select_columns(u, columns, missing), colmap)
 
 
-def _generator_columns(fn: Function) -> Optional[set]:
+def _generator_columns(fn: Function, row: Optional[dict] = None) -> Optional[set]:
     """The input columns a column generator reads, from its normalized expression (MN3): its field accesses on the
     row; None when it reads the row whole or has no expression (then the query has no column expressions)."""
     from . import ast
-    from .normalize import _children, expression_of, normalize
-    expr = expression_of(fn)
+    from .normalize import _children, normalize, typed_expression
+    expr = typed_expression(fn, row)
     if expr is None or len(expr.parameters) != 1:
         return None
     try:
-        norm = normalize(expr, fn.closure[0])
+        norm = normalize(expr, fn.closure[0], row=row)
     except MError:
         return None
     row, read = norm.parameters[0].name, set()
@@ -222,7 +222,7 @@ def _select_below_added(t: Table, names: list, columns: Any, missing: Any) -> Op
     inner, name, generator, column_type = added
     read: set = set()
     if name in names:
-        cols = _generator_columns(generator)
+        cols = _generator_columns(generator, dict(zip(inner.columns, inner.types)))
         if cols is None:
             return None
         read = cols

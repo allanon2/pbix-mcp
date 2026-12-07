@@ -581,10 +581,9 @@ def test_filter_below_needs_field_reads_of_a_translatable_condition():
     m = f'Table.SelectRows(Table.NestedJoin({T1F}, {{"k"}}, {tab("r", ["A"])}, {{"r"}}, "n", JoinKind.Inner), %s)'
     # a bare row use isn't a table1 column read: nothing moves, the key error is read
     assert evaluate(f'try Table.RowCount({m % "each _ <> null and [f] = 1"}) otherwise "e"') == "e"
-    # an untranslatable condition (``as``) is one opaque conjunct: nothing moves. Desktop's builder sees Value.As
-    # (TypeRemovalVisitor, audit-m-normalize.md NZ11), which the rewrites don't model yet without the row type (#389
-    # leftover)
-    assert evaluate(f'try Table.RowCount({m % "each ([f] as number) = 1"}) otherwise "e"') == "e"
+    # ``as`` is Value.As before the builder sees it (TypeRemovalVisitor, audit-m-normalize.md NZ11): an invocation
+    # with a constant type, so the condition translates and moves; the error row is dropped first (#389, nz24)
+    assert evaluate(f'try Table.RowCount({m % "each ([f] as number) = 1"}) otherwise "e"') == 1
     # the row as Table.RowCount's argument counts as safe: the conjunct moves, the error row is dropped first
     assert len(evaluate(m % "each (if false then Table.RowCount(_) > 0 else true) and [f] = 1").rows) == 1
 
