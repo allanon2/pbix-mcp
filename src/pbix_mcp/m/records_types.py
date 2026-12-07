@@ -260,6 +260,18 @@ def _value_is(value: Any, t: Any) -> bool:
     return _conforms(value, _need_type(t))
 
 
+def _value_as(value: Any, t: Any) -> Any:
+    """Value.As (AsFunctionValue): value.As(type), the value itself or Value.As's CastTypeMismatch (#393)."""
+    from .evaluate import _conforms
+    from .helpers2 import cast_type_mismatch
+    from .values import force_keep
+    value = force_keep(value)                            # an error value raises its own error first
+    t = _need_type(t)
+    if not _conforms(value, t):
+        raise cast_type_mismatch(value, t)
+    return value
+
+
 RECORDS_TYPES: dict[str, Any] = {
     "Record.FieldValues": Function("Record.FieldValues", _field_values, 1, 1),
     "Record.ToList": Function("Record.ToList", _field_values, 1, 1),
@@ -271,6 +283,7 @@ RECORDS_TYPES: dict[str, Any] = {
     "Type.FunctionRequiredParameters": Function("Type.FunctionRequiredParameters", _function_required_parameters, 1, 1),
     "Type.IsNullable": Function("Type.IsNullable", _is_nullable, 1, 1),
     "Value.Is": Function("Value.Is", _value_is, 2, 2),
+    "Value.As": Function("Value.As", _value_as, 2, 2, keeps=True),
     "Guid.Type": GUID_TYPE,
 }
 
@@ -279,4 +292,5 @@ DECLARED_RECORDS_TYPES: dict[str, MType] = {
     "Text.Split": MType("list"), "Type.RecordFields": MType("record"), "Type.IsOpenRecord": MType("logical"),
     "Type.FunctionParameters": MType("record"), "Type.FunctionRequiredParameters": MType("number", facet="Int32.Type"),
     "Type.IsNullable": MType("logical"), "Value.Is": MType("logical"),
+    "Value.As": MType("any", True),
 }

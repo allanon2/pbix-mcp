@@ -82,3 +82,29 @@ def test_conforming_values_pass():
     assert evaluate("((x) as nullable text => null)(1)") is None
     assert evaluate('"a" as text') == "a"
     assert evaluate("null as nullable text") is None
+
+
+# the #393 review: what the cast mismatch writes (ValueException.CastTypeMismatch, the values' ToSource)
+@pytest.mark.parametrize("m, text", [
+    ("#datetime(2020, 1, 1, 0, 0, 1.5) as number", "We cannot convert the value #datetime(2020, 1, 1, 0, 0, 1.5) to type Number."),
+    ("#time(1, 2, 3.25) as number", "We cannot convert the value #time(1, 2, 3.25) to type Number."),
+    ("#datetimezone(2020, 1, 1, 0, 0, 1.5, 10, 30) as number",
+     "We cannot convert the value #datetimezone(2020, 1, 1, 0, 0, 1.5, 10, 30) to type Number."),
+    ("#datetime(2020, 1, 1, 0, 0, 3) as number", "We cannot convert the value #datetime(2020, 1, 1, 0, 0, 3) to type Number."),
+    # Length and Substring(0, 20) count UTF-16 units: 10 emoji are 20 units
+    ('"\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600x" as number',
+     'We cannot convert the value "' + "\U0001F600" * 10 + '..." to type Number.'),
+    ('"\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600" as number',
+     'We cannot convert the value "' + "\U0001F600" * 10 + '" to type Number.'),
+    # Value.As is the operator's function (AsFunctionValue): its type parameter is a type
+    ('Value.As("a", type number)', 'We cannot convert the value "a" to type Number.'),
+    ("Value.As(1, 2)", "We cannot convert the value 2 to type Type."),
+])
+def test_the_cast_mismatch_writes_desktops_source(m, text):
+    assert message(m) == text
+
+
+def test_value_as_returns_the_value_itself():
+    assert evaluate('Value.As("a", type text)') == "a"
+    assert evaluate("Value.As(null, type nullable number)") is None
+    assert evaluate("Value.Metadata(Value.As(1 meta [m = 2], type number))[m]") == 2

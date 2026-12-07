@@ -70,6 +70,12 @@ def _duration_source(td: dt.timedelta) -> str:
     return f"#duration({days}, {hours}, {minutes}, {number_source(rest / 10_000_000)})"
 
 
+def _second_source(v: Any) -> str:
+    """A date-time's or time's Second in its source: CalculateSeconds' double (the seconds and their fraction, rounded
+    to 7 places) as string.Format writes it, .NET's general format (#393 review)."""
+    return "%.15G" % round(v.second + v.microsecond / 1_000_000, 7)
+
+
 def value_source(v: Any) -> Optional[str]:
     """A scalar as a cast error writes it (its M source, invariant), or None for a value written by its kind."""
     if v is None:
@@ -83,7 +89,7 @@ def value_source(v: Any) -> Optional[str]:
             return "#infinity" if v > 0 else "-#infinity"
         return number_source(v)
     if isinstance(v, dt.datetime):
-        parts = [v.year, v.month, v.day, v.hour, v.minute, v.second]
+        parts = [v.year, v.month, v.day, v.hour, v.minute, _second_source(v)]
         if v.tzinfo is None:
             return "#datetime({}, {}, {}, {}, {}, {})".format(*parts)
         off = v.utcoffset() or dt.timedelta(0)
@@ -94,7 +100,7 @@ def value_source(v: Any) -> Optional[str]:
     if isinstance(v, dt.date):
         return f"#date({v.year}, {v.month}, {v.day})"
     if isinstance(v, dt.time):
-        return f"#time({v.hour}, {v.minute}, {v.second})"
+        return f"#time({v.hour}, {v.minute}, {_second_source(v)})"
     if isinstance(v, dt.timedelta):
         return _duration_source(v)
     return None
@@ -104,7 +110,8 @@ def cast_error(v: Any, type_name: str) -> MError:
     """A value of the wrong kind for a parameter: "We cannot convert the value … to type …." (text quoted and cut
     to 20 characters plus "..."), or "… a value of type … to type …." for a list, record, table, function."""
     if isinstance(v, str):
-        shown = v[:20] + "..." if len(v) > 20 else v
+        units = v.encode("utf-16-le", "surrogatepass")  # Length and Substring(0, 20) count UTF-16 units (#393 review)
+        shown = units[:40].decode("utf-16-le", "surrogatepass") + "..." if len(units) > 40 else v
         return _cast_mismatch(f'We cannot convert the value "{shown}" to type {type_name}.', v, type_name)
     shown = bare(v)                                      # a carrier is written as its plain value (#392)
     src = value_source(shown)
