@@ -319,7 +319,21 @@ def _other_kind(value: Any, t: MType) -> MError:
     return cast_error(value, name)
 
 
-_PRIMITIVE = frozenset({"logical", "number", "text", "date", "datetime", "datetimezone", "time", "duration", "binary"})
+def cast_type_mismatch(value: Any, t: MType) -> MError:
+    """ValueException.CastTypeMismatch(value, type), Value.As's failure (pivot-studio #393): the value's kind against
+    the type's (anynonnull's is Any), the texts by kind, and Detail ``[Value, Type]`` holding the type object itself
+    (an optional parameter's ``nullable T`` too)."""
+    name = _KIND_NAMES[t.kind]
+    kind = kind_of(bare(value))
+    if kind == ("any" if t.kind == "anynonnull" else t.kind):
+        return _same_kind(value, t)
+    if kind == "type":
+        return _other_kind(value, t)
+    e = cast_error(value, name)
+    return MError(e.reason, e.message, Record.of({"Value": value, "Type": t}))
+
+
+_PRIMITIVE =frozenset({"logical", "number", "text", "date", "datetime", "datetimezone", "time", "duration", "binary"})
 
 
 def _replace_type(value: Any, t: Any) -> Any:

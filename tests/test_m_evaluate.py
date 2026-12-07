@@ -398,9 +398,9 @@ class TestReviewFindings:
             evaluate("[A = 1][[C]]")
 
     def test_parameter_and_return_types_are_checked(self):
-        with pytest.raises(MError, match="parameter x"):
+        with pytest.raises(MError, match='the value "a" to type Number'):      # Value.As's text (#393)
             evaluate('((x as number) => x)("a")')
-        with pytest.raises(MError, match="returns number"):
+        with pytest.raises(MError, match='the value "a" to type Number'):
             evaluate('(() as number => "a")()')
         assert evaluate("((optional x as number) => x)()") is None
         assert evaluate("((x as nullable number) => x)(null)") is None

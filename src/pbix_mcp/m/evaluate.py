@@ -379,9 +379,10 @@ class _Evaluator:
             ok = _conforms(left, t)
             if op == "is":
                 return ok
-            if not ok:
-                raise MError("Expression.Error", f"A {kind_of(left)} value isn't of type {t.kind}.")
-            return left                         # x itself, its metadata kept (MD23)
+            if not ok:                           # `as` is Value.As: value.As(type) (TypeRemovalVisitor, #393)
+                from .helpers2 import cast_type_mismatch
+                raise cast_type_mismatch(left, t)
+            return left                        # x itself, its metadata kept (MD23)
         right = self.eval(n.right, scope)  # type: ignore[arg-type]
         return _binary(op, left, right)
 
@@ -403,18 +404,22 @@ class _Evaluator:
         types = [None if p.type is None else self.type_value(p.type, scope) for p in params]
         returns = None if n.return_type is None else self.type_value(n.return_type, scope)
 
+        # TypeRemovalVisitor.VisitFunction (#393, J13): a typed function runs untyped, invoked with Value.As(x, T) per
+        # typed parameter (`nullable T` past Min), evaluated first to last before the body, its result `as R`
+        checks = [None if t is None else (t.with_nullable() if p.optional else t) for p, t in zip(params, types)]
+
         def call(*args: Any) -> Any:
+            from .helpers2 import cast_type_mismatch
             names = {}
             for i, p in enumerate(params):
                 value = args[i] if i < len(args) else None
-                t = types[i]
-                if t is not None and not (bare(value) is None and p.optional) and not _conforms(value, t):
-                    raise MError("Expression.Error", f"The parameter {p.name} takes a {t.kind} value, "
-                                                     f"not {kind_of(value)}.")
+                t = checks[i]
+                if t is not None and not _conforms(value, t):
+                    raise cast_type_mismatch(value, t)
                 names[p.name] = Thunk.of(value)
             result = self.eval(n.body, _Scope(names, scope))
             if returns is not None and not _conforms(result, returns):
-                raise MError("Expression.Error", f"The function returns {returns.kind}, not {kind_of(result)}.")
+                raise cast_type_mismatch(result, returns)
             return result
         fn = Function("each" if n.each_ else "function", call, required, len(params), node=n, returns=returns,
                       closure=(self, scope))
