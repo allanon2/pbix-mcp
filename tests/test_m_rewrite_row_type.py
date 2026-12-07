@@ -90,3 +90,67 @@ def test_a_refused_member_never_read_stays_unread():
          'c = Table.Column(#table(type table [a = Int64.Type], {{1}}), "a") in '
          'Type.ListItem(Value.Type(List.Transform(c, h))) = Int64.Type')
     assert evaluate(m) is True
+
+
+# --- the outside review of 01c5d30..b041b7e: each scenario as the reviewer wrote it ---------------------------------
+
+T64 = '#table(type table [a = Int64.Type, z = Int64.Type], {{1, 9}, {2, 8}})'
+
+
+def test_a_sort_key_classified_by_its_normalized_form_names_its_column_from_it():
+    # Sol 1: `each [a] as number` normalises to `_[a]` over Int64.Type: a column read, remapped through a rename
+    m = f'Table.RenameColumns(Table.Sort({T64}, {{each [a] as number, Order.Descending}}), {{"a", "b"}}){{0}}[b]'
+    assert evaluate(m) == 2
+    # a join re-sorts by its left side's order, remapped through the rename (LeftQuery.SortOrder, joins J*)
+    j = (f'Table.ExpandTableColumn(Table.NestedJoin(Table.RenameColumns(Table.Sort({T64}, {{each [a] as number, '
+         'Order.Descending}), {"a", "b"}), {"b"}, #table({"r", "x"}, {{1, "p"}, {2, "q"}}), {"r"}, "n"), "n", {"x"})')
+    assert evaluate(f"Table.Column({j}, \"x\")") == ["q", "p"]       # J14: re-sorted by table1's order
+
+
+def test_a_projection_keeps_what_the_generator_reads_as_written():
+    # Sol 2: ((x as number) => 1)([a]) normalises to 1, but runs as written, reading [a]
+    m = f'Table.SelectColumns(Table.AddColumn({T64}, "b", each ((x as number) => 1)([a])), {{"b"}}){{0}}[b]'
+    assert evaluate(m) == 1
+
+
+def test_a_sort_below_a_join_runs_its_key_as_written():
+    # Sol 3: ((x as table) => 0)([n]) normalises to 0 over the joined row, but reads [n] as written: not moved below
+    m = ('Table.Sort(Table.NestedJoin(#table({"k"}, {{"A"}, {"B"}}), {"k"}, #table({"r"}, {{"A"}}), {"r"}, "n", '
+         'JoinKind.LeftOuter), {each ((x as table) => 0)([n])}){1}[k]')
+    assert evaluate(m) == "B"
+
+
+def test_a_constant_transform_reads_no_cell():
+    # Sol 4: over an ascribed Int64.Type column holding text, (x as number) => 1 is the constant 1 for every row
+    m = ('Table.TransformColumns(Table.TransformColumns(#table({"a"}, {{"x"}}), {"a", each _, Int64.Type}), '
+         '{"a", (x as number) => 1}){0}[a]')
+    assert evaluate(m) == 1
+
+
+def test_a_join_filter_never_calls_table2_for_its_type():
+    # Opus 2: J11, table2 is called only when the nested column is read
+    m = ('Table.RowCount(Table.Sort(Table.NestedJoin(#table({"k"}, {{"A"}}), {"k"}, () => error "boom", {"r"}, "n", '
+         'JoinKind.LeftOuter), {each [k]}))')
+    assert evaluate(m) == 1
+
+
+def test_a_sort_reads_no_type_that_refuses():
+    # Opus 1: a column whose type the fork refuses (Python.Execute's return) isn't read for a sort's row type
+    m = ('Table.RowCount(Table.Sort(Table.TransformColumns(#table({"a"}, {{1}}), {"a", Python.Execute}), '
+         '{each [a] + 1}))')
+    assert evaluate(m) == 1
+
+
+def test_a_lazy_table_without_a_types_hook_is_not_loaded_for_its_row_type():
+    # cheap_row never loads a lazy table to read its types (the outside review)
+    from pbix_mcp.m.table_ops import cheap_row
+    from pbix_mcp.m.values import ANY, LazyTable
+
+    from pbix_mcp.m.values import MType, Table
+    loads = []
+
+    def load():
+        loads.append(1)
+        return Table(["a"], [[1]], [MType("number")])
+    t = LazyTable(load, lambda: ["a"], None)
+    assert cheap_row(t) == {"a": ANY} and not loads

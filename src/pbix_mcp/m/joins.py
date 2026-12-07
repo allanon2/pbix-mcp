@@ -406,7 +406,8 @@ class NestedJoinTable(LazyTable):
 
     def _row(self) -> dict:
         """The joined row's type, as the query builder normalises a function over it with (QEB 44-58)."""
-        return dict(zip([*self.left.columns, self.name], self._types()))
+        from .table_ops import cheap_row
+        return cheap_row(self.left, {self.name: MType("table")})   # table2 isn't called for its type (J11, J27)
 
     def _types(self) -> list[MType]:                # J5: table1's types unchanged, the new column table2's type
         return [*self.left.types, self._nested_type()]
@@ -456,7 +457,8 @@ class NestedJoinTable(LazyTable):
             if isinstance(key, int):
                 if key >= len(self.left.columns):
                     return None
-            elif isinstance(key, tuple) or _split(key, self.left.columns, whole=True, row=self._row()) is None:
+            elif isinstance(key, tuple) or _split(key, self.left.columns, whole=True, row=self._row()) is None \
+                    or _split(key, self.left.columns, whole=True) is None:   # the key runs as written below
                 return None
         return self._again(SortedTable(self.left, criteria, order))
 

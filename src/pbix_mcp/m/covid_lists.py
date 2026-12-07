@@ -399,8 +399,10 @@ def _without_cell(fn: Any, name: Any, row: Optional[dict] = None) -> Any:
 def _transformed(fn: Function, cell: Any, value: Any = _READS) -> Any:
     """One cell: an error cell stays its error unless the normalized call never reads it (``value``, M35); a
     failing call fails this cell only (M34, M36)."""
+    if value is not _READS:                          # the normalized generator is a constant: no cell is read
+        return value
     if isinstance(cell, CellError):
-        return cell if value is _READS else value
+        return cell
     try:
         return fn.invoke([cell])
     except MError as e:
@@ -452,7 +454,8 @@ def _replaced(t: Table, plan: Callable[[str], Optional[tuple[Function, Any]]], a
     def load() -> Table:
         # M35: each transform's `each fn(_[c])` is normalized once, with the table's query, before any row is read
         # (the call site in Desktop's AddColumns not traced; e_B_N4 measured the error case)
-        row = dict(zip(t.columns, t.types))          # AddColumnsQuery's generators, over the input's row
+        from .table_ops import cheap_row
+        row = cheap_row(t)                           # AddColumnsQuery's generators, over the input's row
         consts = [_READS if p is None else _without_cell(p[0], n, row) for p, n in zip(plans, columns)]
         out = []
         for r in t.rows:                             # transformed columns stay in place (M33)

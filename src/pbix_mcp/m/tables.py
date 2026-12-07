@@ -222,9 +222,11 @@ def _select_below_added(t: Table, names: list, columns: Any, missing: Any) -> Op
     inner, name, generator, column_type = added
     read: set = set()
     if name in names:
-        cols = _generator_columns(generator, dict(zip(inner.columns, inner.types)))
-        if cols is None:
+        from .table_ops import cheap_row
+        typed, plain = _generator_columns(generator, cheap_row(inner)), _generator_columns(generator)
+        if typed is None or plain is None:           # the generator runs as written: its own reads are kept too
             return None
+        cols = typed | plain
         read = cols
     needed = [c for c in inner.columns if c in names or c in read]
     if len(needed) == len(inner.columns):
