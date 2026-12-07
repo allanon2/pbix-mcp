@@ -679,7 +679,16 @@ def test_a_name_locale_name_to_lcid_refuses_is_desktops_error(alias, culture):
     ('FORMAT(-1234.5, "Currency", "th-TH")', "-\u0e3f1,234.50"), ('FORMAT(1234.5, "#,##0.00", "th-TH")', "1,234.50"),
     ('FORMAT(1234.5, "0.00e-00", "th-TH")', "1.23e03"), ('FORMAT(1000, "0.##E+00", "en-US")', "1.E+03"),
     ('FORMAT(1234.5, "0.E+00", "en-US")', "1.E+03"), ('FORMAT(0.00012, "0.0e-0", "en-US")', "1.2e-4"),
-    ('FORMAT(-1234.5, "0.00E+00;(0.00E+00)", "en-US")', "(1.23E+03)")])
+    ('FORMAT(-1234.5, "0.00E+00;(0.00E+00)", "en-US")', "(1.23E+03)"),
+    # the outside review's (VarFormat, measured 2026-12-07): past Decimal's 28 digits, escaped and quoted separators
+    ('FORMAT(1E27, "Currency", "en-US")', "$1,000,000,000,000,000,000,000,000,000.00"),
+    ('FORMAT(-1E30, "Currency", "en-US")', "($1,000,000,000,000,000,000,000,000,000,000.00)"),
+    ('FORMAT(1E27, "Currency", "de-DE")', "1.000.000.000.000.000.000.000.000.000,00 \u20ac"),
+    ('FORMAT(-1E30, "Currency", "de-DE")', "-1.000.000.000.000.000.000.000.000.000.000,00 \u20ac"),
+    ('FORMAT(1.2, "0.0000000000000000000000000000E+00", "en-US")', "1.2000000000000000000000000000E+00"),
+    ('FORMAT(1.2, "0.0000000000000000000000000000E+00", "de-DE")', "1,2000000000000000000000000000E+00"),
+    ('FORMAT(DATE(2026,1,6), "\\.dd", "en-US")', ".06"), ('FORMAT(DATE(2026,1,6), """.""dd", "de-DE")', ".06"),
+    ('FORMAT(DATE(2026,1,6), "\\,dd", "de-DE")', ",06")])
 def test_thai_numbers_format_and_scientific_pictures(alias, dax, want):
     got = _ask(alias, f'EVALUATE ROW("v", {dax})')
     assert got.get("success"), got.get("message")

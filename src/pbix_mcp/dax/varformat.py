@@ -25,7 +25,7 @@ generated at random are the differential this port is checked by.
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Any, NamedTuple, Optional
 
 _EN_US = 0x409
@@ -124,6 +124,8 @@ def resolve(culture: Optional[str], data: Any = None) -> Optional[Locale]:
         if isinstance(got, LocaleNameError):
             raise LocaleNameError()
         return got
+    if data is None and len(_CACHE) > 4096:      # a culture per row from a column: bounded
+        _CACHE.clear()
     d = _data(data)
     if culture is None:
         lcid = _EN_US
@@ -147,8 +149,6 @@ def resolve(culture: Optional[str], data: Any = None) -> Optional[Locale]:
                      en[3] if english else months, en[4] if english else amonths,
                      d["MEDIUM"].get(lcid, MEDIUM_DEFAULT))
     if data is None:
-        if len(_CACHE) > 4096:      # a culture per row from a column: bounded
-            _CACHE.clear()
         _CACHE[culture] = loc
     return loc
 
@@ -309,6 +309,29 @@ def _tokens(pic: str) -> list:
     return out
 
 
+def _leading_separator(fmt: str) -> bool:
+    """An unquoted, unescaped "." or "," before the picture's first date token (quoted, escaped and bracketed text
+    skipped as the tokenizer skips it)."""
+    i = 0
+    while i < len(fmt):
+        c = fmt[i]
+        if c == '"':
+            j = fmt.find('"', i + 1)
+            i = len(fmt) if j < 0 else j + 1
+        elif c == "\\":
+            i += 2
+        elif c == "[":
+            j = fmt.find("]", i + 1)
+            i = len(fmt) if j < 0 else j + 1
+        elif c in ".,":
+            return True
+        elif c.lower() in "dmyhnswqcta" or c in "/:":
+            return False
+        else:
+            i += 1
+    return False
+
+
 def format_date(val, fmt: str, loc: Locale) -> Optional[str]:
     """FORMAT(date, fmt) in ``loc``: a named format or a picture; None where refused."""
     if loc.lcid in DATES_REFUSED_LCIDS:
@@ -317,14 +340,11 @@ def format_date(val, fmt: str, loc: Locale) -> Optional[str]:
     name = fmt.strip().lower()
     if name in NAMED:
         return named_date(v, name, loc)
+    if _leading_separator(fmt):
+        # a "." or "," before any date token makes VarFormat format the serial as a number (".ddddd" is
+        # 46029.ddddd; "dd.mm" is a date; "\\.dd" and '"."dd' are .06, measured): not ported
+        return None
     toks = _tokens(fmt)
-    for k, t in toks:
-        if k != _LIT:
-            break
-        if t in (".", ","):
-            # a "." or "," before any date token makes VarFormat format the serial as a number (".ddddd" is
-            # 46029.ddddd; "dd.mm" is a date): not ported
-            return None
     if not any(k != _LIT for k, _t in toks):
         return _general(v, loc) if not toks else "".join(t for _k, t in toks)
     # designators: each attaches to the hour token before it and to every one after it
@@ -427,8 +447,10 @@ def currency(val, loc: Locale) -> str:
     """The Currency named format: the locale's symbol, digits (half away from zero) and patterns; grouped by
     three with its number separators (measured: 914 of 914 cultures)."""
     q = Decimal(str(val)) if not isinstance(val, Decimal) else val
-    q = q.quantize(Decimal(1).scaleb(-loc.curr_digits), ROUND_HALF_UP)
-    ip, _, fp = f"{abs(q):f}".partition(".")
+    with localcontext() as wide:        # a value past 28 digits formats whole (VarFormat: 1E27, measured)
+        wide.prec = 1000
+        q = q.quantize(Decimal(1).scaleb(-loc.curr_digits), ROUND_HALF_UP)
+        ip, _, fp = f"{abs(q):f}".partition(".")     # abs() rounds to its context too
     groups = []
     while len(ip) > 3:
         groups.insert(0, ip[-3:])

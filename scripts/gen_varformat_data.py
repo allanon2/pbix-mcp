@@ -45,7 +45,8 @@ AFAR = 0x1000
 
 
 def load(locales: str, probes: str):
-    probes_l = [l.rstrip("\n").split("\t") for l in open(probes, encoding="utf-8") if l.strip()]
+    # numbered by physical line, as locales.ps1 numbers them (it fails on a blank line, and so does this)
+    probes_l = [l.rstrip("\n").split("\t") for l in open(probes, encoding="utf-8")]
     cult: dict = {}
     opener = gzip.open if locales.endswith(".gz") else open
     for line in opener(locales, "rt", encoding="utf-8"):
@@ -83,7 +84,10 @@ def main() -> None:
     bad = 0
     by_fmt: dict = {}
     for c, d in sorted(cult.items()):
-        loc = V.resolve(c, held)
+        try:
+            loc = V.resolve(c, held)
+        except V.LocaleNameError:
+            continue                    # LCID 0 (zh-CHS, zh-CHT): Desktop's error, no answers to check
         if loc is None:
             continue
         for i, (val, fmt) in enumerate(probes):

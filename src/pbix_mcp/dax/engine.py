@@ -2311,10 +2311,11 @@ def _format_scientific(val, fmt: str, dec_sep: str) -> Optional[str]:
         mant, exp = decimal.Decimal(0), 0
     else:
         exp = x.adjusted()
-        mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
+        # the wide context: 28 placeholders and more format whole (VarFormat, measured)
+        mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), context=_FMT_WIDE_CTX)
         if mant >= 10:
             exp += 1
-            mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
+            mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), context=_FMT_WIDE_CTX)
     mtxt = f"{mant:.{digits}f}"
     ip, _, fp = mtxt.partition('.')
     if frac and frac.count('#') and fp:
@@ -21252,7 +21253,7 @@ class DAXEngine:
             return out
         if fmt and isinstance(val, (int, float)) and not isinstance(val, bool):
             group_sep, dec_sep = loc.thousand, loc.decimal
-            if str(fmt).strip().lower() == 'currency':
+            if str(fmt).strip().lower() == 'currency' and not (isinstance(val, float) and not math.isfinite(val)):
                 return _varformat.currency(_cur_decimal(val) if type(val) is _Currency
                                            else decimal.Decimal(val) if type(val) is int
                                            else decimal.Decimal(repr(float(val))), loc)
