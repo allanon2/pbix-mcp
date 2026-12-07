@@ -288,16 +288,35 @@ def list_transform(items: Any, transform: Any) -> TransformedList:
         raise cast_error(transform, "Function")
     out = TransformedList(source, transform)
     if getattr(source, "_column_item", None) is not None:
-        # TY10: over a column list Desktop folds into a column of the transformed table, whose type isn't the
-        # transform's declared return: measured on the NUC (2026-12-05, ty_probe_03), `each _` over an Int64.Type
-        # column is neither `type list` nor `{any}`, and the code read so far doesn't explain it. Refused until the
-        # mechanism is found (pivot-studio #389); the items themselves are unaffected.
-        def unsettled() -> MType:
-            raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list isn't "
-                                             "supported yet.")
-        out._column_item = unsettled
-        out._list_type = unsettled
+        # TY10, #389: a column list folds into TransformColumns, a column added with the function's ReturnType and
+        # then renamed over the old one (TableValue.ReplaceColumns); AddColumnsQuery.SelectColumns (759) turns an
+        # added column whose inlined expression is an access of one inner column back into that column, its own type
+        from .list_types import column_item, new_list_type, once
+        item = once(lambda: _transformed_item(transform, column_item(source)))
+        out._column_item = item
+        out._list_type = once(lambda: new_list_type(item()))
     return out
+
+
+def _transformed_item(transform: Function, column: MType) -> MType:
+    """The item type of List.Transform over a column list (#389): an untyped one-parameter closure whose body is its
+    parameter keeps the column's type object (measured: ty_probe_03); another closure's is its ReturnType, ``any``
+    when none is written (Compiler.cs), ``R`` for ``as R`` (TypeRemovalVisitor). A library function's ReturnType
+    and the inlining of a re-typed one aren't held (#368): refused."""
+    from . import ast
+    n = transform.node
+    if not isinstance(n, ast.Function) or transform.__dict__.get("_compiled_type") is not \
+            transform.__dict__.get("_own_type"):
+        raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with a library "
+                                          "or re-typed function isn't supported yet.")
+    typed = n.return_type is not None or any(p.type is not None for p in n.parameters)
+    if not typed and isinstance(n.body, ast.Identifier) and not n.body.predefined \
+            and any(n.body.name == p.name for p in n.parameters):
+        if len(n.parameters) != 1:                       # inlined into a one-argument call: not settled by the code
+            raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with a "
+                                              "function of more than one parameter isn't supported yet.")
+        return column
+    return transform.returns if transform.returns is not None else ANY
 
 
 # --- Text.Length, Text.Upper (HL40-HL50) -------------------------------------------------------------------------

@@ -108,6 +108,13 @@ CASES = [
      "Int64.Type"),
     ("TY31-replace-value-plain-number", 'let t = #table(type table [a = Int64.Type], {{0}}), r = Table.ReplaceValue('
      't, 0, 5, Replacer.ReplaceValue, {"a"}) in Table.Schema(r){0}[TypeName]', "Number.Type"),
+    # TY10 over a column list (#389): `each _` is renamed back to the column (AddColumnsQuery.SelectColumns 759),
+    # measured false, false on the NUC (ty_probe_03 cells 5-6); another body is typed by its ReturnType
+    ("TY10-transform-type", lets('Value.Type(List.Transform(c, each _)) = type list'), False),
+    ("TY10-select-after-transform", lets('Value.Type(List.Select(List.Transform(c, each _), each true)) = type list'),
+     False),
+    ("TY10-transform-item", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v"))) = type text'),
+     True),
     ("TY10-values", lets('{List.Select(c, each _ > 1){0}, List.Count(List.Transform(c, each _ * 2))}'), [2, 2]),
     # TY11: & is typed by the union of the item types, at the first read
     ("TY11-plain", 'Value.Type({1} & {2}) = type list', True),
@@ -371,14 +378,10 @@ def test_ty19_ty20_a_stripped_nullable_form_is_its_own_type():
 
 # a refusal, never an M error: no try absorbs it (#399)
 REFUSALS = [
-    # TY10 over a column list: measured false, false on the NUC (ty_probe_03 cells 5-6), mechanism unknown (#389)
-    ("TY10-transform-type-refused", lets('Value.Type(List.Transform(c, each _)) = type list'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
-    ("TY10-select-after-transform-refused",
-     lets('Value.Type(List.Select(List.Transform(c, each _), each true)) = type list'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
-    ("TY10-transform-item-refused", lets('Type.ListItem(Value.Type(List.Transform(c, (x) as text => "v")))'),
-     "The type of a List.Transform over a table column's list isn't supported yet."),
+    # TY10 over a column list with a library function: its ReturnType isn't held (#389, #368)
+    ("TY10-transform-library-refused", lets('Value.Type(List.Transform(c, Number.From)) = type list'),
+     "The type of a List.Transform over a table column's list with a library or re-typed function isn't "
+     "supported yet."),
 ]
 
 
