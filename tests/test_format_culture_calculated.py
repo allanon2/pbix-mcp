@@ -155,7 +155,7 @@ class TestTheAuthoringPaths:
     def test_a_refused_format_refuses_the_column(self):
         vals, err = ct.evaluate_row_context_column(
             ["D"], [[datetime(2026, 1, 6)]], 'FORMAT(T[D], "Short Date")', "T", _table(), [],
-            culture="de-DE")
+            culture="th-TH")       # refused: the Buddhist era isn't ported (#360)
         assert vals is None and "FORMAT" in err
 
     @pytest.fixture()
@@ -211,12 +211,12 @@ class TestItemFormatStrings:
         assert self._run("en-AU") == {"S": "0 x 6/01/2026"}
 
     def test_a_refused_format_gives_no_item_format(self):
-        got = self._run("de-DE")
+        got = self._run("th-TH")      # refused: the Buddhist era isn't ported (#360)
         assert "S" not in got
         assert any("FORMAT" in f for f in de._engine.unsupported_by_measure.get("S", ()))
 
     def test_a_measure_referenced_by_the_format_string_is_its_own(self):
-        m = {"S": "SUM(T[v])", "Label": 'FORMAT(DATE(2026,1,6), "Short Date", "de-DE")'}
+        m = {"S": "SUM(T[v])", "Label": 'FORMAT(DATE(2026,1,6), "Short Date", "th-TH")'}
         group = {"table": "CG", "column": "Name", "precedence": 0,
                  "items": [{"name": "Dated", "expression": "SELECTEDMEASURE()", "ordinal": 0,
                             "format_string": '"0 x " & [Label]'}]}
@@ -227,7 +227,7 @@ class TestItemFormatStrings:
 
     @pytest.mark.parametrize("measure", [
         "COALESCE(NOSUCHFN(1), 7)",
-        'LEN(FORMAT(DATE(2026,1,6), "Short Date", "de-DE")) + 7',
+        'LEN(FORMAT(DATE(2026,1,6), "Short Date", "th-TH")) + 7',
     ])
     def test_what_the_measure_notes_keeps_the_format(self, measure):
         # SELECTEDMEASURE()'s own unsupported notes are the measure's, not the

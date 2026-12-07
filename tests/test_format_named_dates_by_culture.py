@@ -25,10 +25,9 @@ culture rather than the third argument (presumed the same: the model's culture
 decides on an en-US model); the third argument beating another model culture;
 culture names and named-format names in other cases; the spellings ``AmPm`` and
 ``aMpM``; the case rules of the older ``am/pm`` and ``a/p`` tokens; a date held
-as ISO text; day zero at midnight. The refusals in TestCulturesWithoutPatterns
-are decisions: Desktop formats an unknown culture name ("zz-ZZ", "xx") with an
-unidentified fallback culture (PM designator "carra") and de-DE as German
-(Short Date ``06.01.2026``, measured), which the fork does not port.
+as ISO text; day zero at midnight. Until #360 the fork refused every
+other culture; since, every culture formats as Desktop's (oleaut32's VarFormat; an unknown name is
+Afar, the "carra" fallback; TestCulturesFromWindows, tests/test_dax_format_cultures.py).
 """
 from __future__ import annotations
 
@@ -238,41 +237,28 @@ class TestGeneralDateZeroParts:
         assert _format("DATE(1899,12,30)", "General Date")[0] == "12:00:00 AM"
 
 
-class TestCulturesWithoutPatterns:
-    """Decisions, not measurements: in a culture whose data the fork does not
-    hold, a named date format, and a picture holding a designator (AMPM, AM/PM,
-    a/p) or a day or month name (ddd, dddd, mmm, mmmm), are reported
-    unsupported, never printed in en-US's; a numeric picture prints as before.
-    (Desktop prints de-DE as German, an unknown name in an unidentified fallback
-    culture and "" as the invariant culture; none is ported.)"""
+class TestCulturesFromWindows:
+    """Every culture Windows knows formats as Desktop formats it (oleaut32's VarFormat at the culture's LCID,
+    pbix_mcp.dax.varformat, #360; Desktop's own answers in tests/test_dax_format_cultures.py): until #360 the fork
+    held six cultures and refused the rest. Refused still: Thai's Buddhist era, and names whose LCID is 0."""
 
-    @pytest.mark.parametrize("culture", ["de-DE", "fr-FR", "pt-BR", "zz-ZZ", "xx", "ar-SA"])
+    @pytest.mark.parametrize("culture", ["th-TH", "th"])
     @pytest.mark.parametrize("fmt", C_FORMATS)
-    def test_a_culture_without_patterns_is_refused(self, culture, fmt):
-        # de-DE, fr-FR, pt-BR have separators in the fork; zz-ZZ, xx, ar-SA do not
+    def test_a_culture_not_ported_is_refused(self, culture, fmt):
         got, e = _format(AFTERNOON, fmt, locale=culture)
         assert got is None
         assert any("FORMAT" in f and culture in f for f in e.unsupported_functions)
 
-    @pytest.mark.parametrize("culture", ["zz-ZZ", "ar-SA"])
-    def test_a_model_culture_without_patterns_is_refused(self, culture):
-        got, e = _format(AFTERNOON, "Short Date", model=culture)
+    def test_a_model_culture_not_ported_is_refused(self):
+        got, e = _format(AFTERNOON, "Short Date", model="th-TH")
         assert got is None
         assert e.unsupported_functions
 
-    @pytest.mark.parametrize("culture", ["de-DE", "zz-ZZ", ""])
-    @pytest.mark.parametrize("picture", ["h:nn AMPM", "h:nn AM/PM", "h:nn am/pm", "h a/p", "ddd", "dddd",
-                                         "mmm", "MMMM yyyy", "d mmm yyyy"])
-    def test_a_picture_with_a_designator_or_a_name_is_refused(self, culture, picture):
-        got, e = _format(AFTERNOON, picture, locale=culture)
-        assert got is None
-        assert e.unsupported_functions
-
-    @pytest.mark.parametrize("culture", ["de-DE", "zz-ZZ", ""])
-    @pytest.mark.parametrize("picture,want", [("yyyy-mm-dd", "2026-01-06"), ("dd/mm/yy", "06/01/26"),
-                                              ("HH:mm:ss", "13:30:05"), ("HH:nn", "13:30")])
-    def test_a_numeric_picture_is_not(self, culture, picture, want):
-        # NOT measured outside en-US and en-AU: the fork's existing rendering
+    @pytest.mark.parametrize("culture,picture,want", [
+        # "/" and ":" print the culture's separators (Desktop: "d/m/yyyy" in de-DE is 6.1.2026, measured)
+        ("de-DE", "yyyy-mm-dd", "2026-01-06"), ("de-DE", "dd/mm/yy", "06.01.26"), ("de-DE", "HH:mm:ss", "13:30:05"),
+        ("fi-FI", "HH:nn", "13.30"), ("zz-ZZ", "dd/mm/yy", "06/01/26"), ("", "dd/mm/yy", "06/01/26")])
+    def test_a_numeric_picture_takes_the_separators(self, culture, picture, want):
         got, e = _format(AFTERNOON, picture, locale=culture)
         assert got == want
         assert not e.unsupported_functions
@@ -280,25 +266,17 @@ class TestCulturesWithoutPatterns:
     @pytest.mark.parametrize("picture,want", [("h:nn AM/PM", "1:30 PM"), ("dddd", "Tuesday"),
                                               ("mmm", "Jan"), ("h:mm a/p", "1:30 p")])
     def test_a_culture_with_data_prints_them(self, picture, want):
-        # en-NZ: names measured English (Long Date); AM/PM and a/p keep their
-        # literal case (the fork's existing rule, NOT measured)
+        # en-NZ: AM/PM and a/p print in their own first letter's case (VarFormat, measured)
         assert _format(AFTERNOON, picture, locale="en-NZ")[0] == want
 
-    @pytest.mark.parametrize("fmt", C_FORMATS)
-    def test_an_empty_third_argument_is_refused(self, fmt):
-        # Desktop prints "" as the invariant culture (Short Date 01/06/2026,
-        # General Date 01/06/2026 13:30:05, measured); not ported
-        got, e = _format(AFTERNOON, fmt, locale="", model="en-AU")
-        assert got is None
-        assert any("FORMAT" in f for f in e.unsupported_functions)
-
-    def test_an_empty_third_argument_keeps_number_separators(self):
+    def test_an_empty_third_argument_is_the_invariant_culture(self):
+        # Desktop: Short Date 01/06/2026, General Date 01/06/2026 13:30:05 (measured)
+        assert _format(AFTERNOON, "General Date", locale="", model="en-AU")[0] == "01/06/2026 13:30:05"
         got, e = _format("1234.5", "#,##0.00", locale="", model="en-AU")
-        assert got == "1,234.50"
-        assert not e.unsupported_functions
+        assert got == "1,234.50" and not e.unsupported_functions
 
-    def test_numbers_keep_the_separators_fallback(self):
-        # FORMAT's separators still fall back to en-US for an unknown culture
+    def test_an_unknown_culture_is_afar(self):
+        # Desktop: "xx-YY" prints Afar's (Long Date Talaata, Qunxa Garablu 06, 2026; measured), numbers too
+        assert _format(AFTERNOON, "Long Date", locale="zz-ZZ")[0] == "Talaata, Qunxa Garablu 06, 2026"
         got, e = _format("1234.5", "#,##0.00", locale="zz-ZZ")
-        assert got == "1,234.50"
-        assert not e.unsupported_functions
+        assert got == "1,234.50" and not e.unsupported_functions

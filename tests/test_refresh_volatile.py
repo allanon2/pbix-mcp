@@ -173,7 +173,7 @@ def test_a_column_recomputes_in_the_models_culture(model, clock):
 
 def test_a_culture_without_date_data_is_refused(model, clock):
     add_table(model, "Stamp", 'ROW("Day", FORMAT(TODAY(), "Short Date"))')
-    set_culture(model, "de-DE")
+    set_culture(model, "th-TH")         # refused: the Buddhist era isn't ported (#360)
     clock.now = OPENED
     with pytest.raises(RefreshError) as e:
         recompute_volatile(model)

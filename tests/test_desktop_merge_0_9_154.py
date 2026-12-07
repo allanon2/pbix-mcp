@@ -32,13 +32,8 @@ pytestmark = pytest.mark.unit
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "desktop_merge_0_9_154.json")
                    .read_text("utf-8"))["cases"]
-UNSUPPORTED = {
-    "fmt_ja_long": "FORMAT's Long Date in ja-JP",
-    "fmt_it_names": "FORMAT's day and month names in it-IT",
-    "fmt_invariant_long": "FORMAT's Long Date in the invariant culture",
-    "fmt_unknown_long": "FORMAT's Long Date in an unknown culture",
-    "groupby_same_as_group": "GROUPBY naming a column as its group column",
-}
+# none since #360 (FORMAT's cultures as VarFormat, GROUPBY's column named as a group column)
+UNSUPPORTED: dict[str, str] = {}
 # Desktop's column types as the query route names them
 TYPES = {"String": "Text", "Int64": "Integer", "Double": "Double", "Boolean": "Boolean",
          "DateTime": "DateTime", "Decimal": "Decimal"}

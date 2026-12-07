@@ -133,12 +133,11 @@ def test_groupby_heads_its_columns_by_name_alone(name, values):
     assert sorted(t["rows"]) == values
 
 
-def test_groupby_a_column_named_as_a_group_column_is_refused():
-    # Desktop: Opp[Name] and [Name] side by side; a row here holds a column by its name alone, so the engine
-    # says it can't, never overwriting the group column
-    from pbix_mcp.errors import DAXUnsupportedError
-    with pytest.raises(DAXUnsupportedError):
-        run("EVALUATE GROUPBY('Opp', 'Opp'[Name], \"Name\", SUMX(CURRENTGROUP(), 1))")
+def test_groupby_a_column_named_as_a_group_column_is_its_own():
+    # Desktop 2.157 (2026-12-07, pivot-studio #360, groupby-360.json; tests/test_dax_groupby_same_name.py):
+    # Opp[Name] and [Name] side by side, the group column never overwritten
+    t = one("EVALUATE GROUPBY('Opp', 'Opp'[Name], \"Name\", SUMX(CURRENTGROUP(), 1))")
+    assert [c["name"] for c in t["columns"]] == ["Opp[Name]", "[Name]"]
 
 
 def test_groupby_with_no_group_column():

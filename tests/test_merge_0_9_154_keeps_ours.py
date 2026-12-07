@@ -34,8 +34,10 @@ CASES = {
                            "of type Integer.")),
     "iserr_ref": ("ISERROR([clash_m])", (ERR, CLASH_TEXT_INT)),
     "fmt_ca_plain": (f'FORMAT({D}, "d/MM/yyyy", "en-CA")', "6-01-2026"),
-    "fmt_ca_escaped": (f'FORMAT({D}, "dd\\/MM/yyyy", "en-CA")', "06\\/01-2026"),
-    "fmt_ca_quoted": (f'FORMAT({D}, "dd""/""MM", "en-CA")', '06"/"01'),
+    # an escaped and a quoted "/" print as written, as oleaut32's VarFormat prints them (#360: DAX FORMAT is
+    # VarFormat, measured; .9 kept the escape characters, unmeasured)
+    "fmt_ca_escaped": (f'FORMAT({D}, "dd\\/MM/yyyy", "en-CA")', "06/01-2026"),
+    "fmt_ca_quoted": (f'FORMAT({D}, "dd""/""MM", "en-CA")', '06/01'),
     "fmt_au_plain": (f'FORMAT({D}, "d/MM/yyyy", "en-AU")', "6/01/2026"),
     # .9's answers, measured on Desktop 2.157 2026-12-06 (#360)
     "addcol_order": ('COUNTROWS(ADDCOLUMNS(Opp, "a", 1, "Name", 2, "a", 3))',

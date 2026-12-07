@@ -59,6 +59,7 @@ from typing import AbstractSet, Any, Optional
 
 from pbix_mcp.dax import collation as _collation
 from pbix_mcp.dax import se_scan as _se_scan
+from pbix_mcp.dax import varformat as _varformat
 from pbix_mcp.errors import DAXEvaluationError as _DAXEvaluationError
 from pbix_mcp.errors import DAXParseError
 
@@ -2274,6 +2275,43 @@ _FMT_WIDE_CTX = decimal.Context(prec=1000, rounding=decimal.ROUND_HALF_UP,
                                 Emax=decimal.MAX_EMAX, Emin=decimal.MIN_EMIN)
 
 
+_SCI_RE = re.compile(r'^([0#])(?:\.([0#]*))?[Ee]([+-])(0+)$')
+
+
+def _format_scientific(val, fmt: str, dec_sep: str) -> Optional[str]:
+    """A one-section scientific picture with one integer placeholder ("0.00E+00", the Scientific named format):
+    the mantissa rounded half away from zero, E+ signing the exponent always, E- only below zero, the exponent
+    padded to its zeros (oleaut32 VarFormat, which DAX FORMAT is, pivot-studio #360: 0.5 is 5.00E-01, -1234.5
+    -1.23E+03, 0 0.00E+00). Any other shape: None, for the caller's own rules."""
+    m = _SCI_RE.match(fmt.strip())
+    if not m or isinstance(val, bool):
+        return None
+    _ip, frac, sign, zeros = m.groups()
+    frac = frac or ''
+    digits = len(frac)
+    x = val if isinstance(val, decimal.Decimal) else decimal.Decimal(repr(float(val))) if not isinstance(val, int) \
+        else decimal.Decimal(val)
+    neg = x < 0
+    x = abs(x)
+    if x == 0:
+        mant, exp = decimal.Decimal(0), 0
+    else:
+        exp = x.adjusted()
+        mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
+        if mant >= 10:
+            exp += 1
+            mant = (x.scaleb(-exp)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
+    mtxt = f"{mant:.{digits}f}"
+    ip, _, fp = mtxt.partition('.')
+    if frac and frac.count('#') and fp:
+        # optional decimals drop their trailing zeros (beyond the required ones)
+        need = len(frac.rstrip('#'))
+        fp = fp[:need] + fp[need:].rstrip('0')
+    body = ip + (dec_sep + fp if fp else '')
+    esign = '-' if exp < 0 else ('+' if sign == '+' else '')
+    return ('-' if neg else '') + body + 'E' + esign + str(abs(exp)).zfill(len(zeros))
+
+
 def _format_number(val, fmt: str, group_sep: str = ",",
                    dec_sep: str = "."):
     """FORMAT() for a numeric custom format string. None = not understood.
@@ -2318,6 +2356,9 @@ def _format_number(val, fmt: str, group_sep: str = ",",
             # 1234,5678, it was 1234.5678; #306)
             return out.replace('.', dec_sep) if dec_sep != '.' else out
         fmt = named
+    sci = _format_scientific(val, fmt, dec_sep)
+    if sci is not None:
+        return sci
     # `;` inside a quoted literal is text, not a section break.
     sections = _fmt_split_sections(fmt)
     if val < 0 and len(sections) > 1 and sections[1]:
@@ -4711,6 +4752,9 @@ def _text_filter_value_keys(v) -> frozenset:
 
 # ---- Filters on column COMBINATIONS (TREATAS onto several columns) ----------
 _TUPLE_FILTER_PREFIX = '__tuples__#'
+# a row's key for a column named as another of the row's columns (GROUPBY's "Name" beside Opp[Name]): headed by the
+# rest, never read by a bare [Name] (an ambiguity, #360)
+_SAME_NAME = '\x00same\x00'
 # a roll-up call as SUMMARIZECOLUMNS' or SUMMARIZE's group argument (a name merely beginning so is a table)
 _ROLLUP_CALL = re.compile(r'(?i)ROLLUP(?:ADDISSUBTOTAL|GROUP)\s*\(')
 _ROLLUP_GROUP_CALL = re.compile(r'(?i)ROLLUPGROUP\s*\(')
@@ -13073,6 +13117,13 @@ class DAXEngine:
                         f"Column '{col_name}' in table '{table_name}' cannot be "
                         f"found or may not be used in this expression")
                 return (table_name, col_name)
+            if (kind in (_P_BRACKET1, _P_BRACKET2) and ctx._current_row
+                    and '__ambiguous__' in ctx._current_row
+                    and str(data).lower() in ctx._current_row['__ambiguous__']):
+                # GROUPBY's column named as a group column (Power BI Desktop
+                # 2.157, 2026-12-07, #360: SELECTCOLUMNS, ADDCOLUMNS, FILTER
+                # and SUMX over it alike)
+                raise _DAXEvaluationError(f"The ambiguous column reference [{data}] can't be resolved.")
             if kind == _P_BRACKET1:
                 # the current row's own column wins over a measure of its
                 # name, in any case (issue #358; Desktop 2.152, build_b358.py
@@ -21095,185 +21146,18 @@ class DAXEngine:
         self._note_unsupported(f"DATEDIFF interval {interval}")
         return None
 
-    # Named date and time formats, matched case-insensitively before the token
-    # scan, by culture (FORMAT's third argument, else the model's, else en-US),
-    # each written as a DAX picture: (Short Date, Long Date, Long Time, the AM
-    # and PM designators the AMPM token prints). Power BI Desktop 2.157,
-    # FORMAT(DATE(2026,1,6) + TIME(13,30,5), <name>, <culture>):
-    #   en-US  1/6/2026    Tuesday, January 6, 2026   1:30:05 PM
-    #   en-AU  6/01/2026   Tuesday, 6 January 2026    1:30:05 PM
-    #   en-GB  06/01/2026  06 January 2026            13:30:05
-    #   en-NZ  6/01/2026   Tuesday, 6 January 2026    1:30:05 pm
-    #   en-IE  06/01/2026  Tuesday 6 January 2026     13:30:05
-    #   en-CA  2026-01-06  January 6, 2026            1:30:05 PM
-    # Day and month names are English in all six. "General Date" is the short
-    # date and the long time, less a zero part (_named_date_picture). Medium
-    # Date, Medium Time and Short Time are the same in all six but for the
-    # designators: 06-Jan-26, 01:30 PM (the hour padded), 13:30.
-    _NAMED_DATE_FMTS_BY_CULTURE = {
-        'en-us': ('m/d/yyyy', 'dddd, mmmm d, yyyy', 'h:nn:ss AMPM', ('AM', 'PM')),
-        'en-au': ('d/mm/yyyy', 'dddd, d mmmm yyyy', 'h:nn:ss AMPM', ('AM', 'PM')),
-        'en-gb': ('dd/mm/yyyy', 'dd mmmm yyyy', 'HH:nn:ss', ('AM', 'PM')),
-        'en-nz': ('d/mm/yyyy', 'dddd, d mmmm yyyy', 'h:nn:ss AMPM', ('am', 'pm')),
-        'en-ie': ('dd/mm/yyyy', 'dddd d mmmm yyyy', 'HH:nn:ss', ('am', 'pm')),
-        'en-ca': ('yyyy-mm-dd', 'mmmm d, yyyy', 'h:nn:ss AMPM', ('AM', 'PM')),
-    }
-    _CULTURE_FREE_DATE_FMTS = {
-        'medium date': 'dd-mmm-yy',
-        'medium time': 'hh:nn AMPM',
-        'short time': 'HH:nn',
-    }
-    _NAMED_DATE_FMTS = frozenset(('long date', 'medium date', 'short date', 'general date',
-                                  'long time', 'medium time', 'short time'))
-    # The date separator a picture's "/" prints, where it is not "/": Power BI
-    # Desktop 2.157 prints FORMAT(DATE(2026,1,6) + TIME(13,30,5), "d/MM/yyyy
-    # h:mm:ss AMPM", "en-CA") as "6-01-2026 1:30:05 PM" (upstream 0.9.154's
-    # measurement, #373; the other five use "/").
-    _DATE_SEPARATOR_BY_CULTURE = {'en-ca': '-'}
-
-    @staticmethod
-    def _named_date_culture(culture):
-        """The key of ``culture``'s date data: en-US when no culture is given
-        (None), None for any culture the fork holds none for, "" included --
-        its named formats, designators and day and month names are refused
-        there rather than printed in en-US's (Desktop prints de-DE in German,
-        an unknown name in a fallback culture of its own, and "" in the
-        invariant culture)."""
-        if culture is None:
-            return 'en-us'
-        key = str(culture).strip().lower().replace('_', '-')
-        return key if key in DAXEngine._NAMED_DATE_FMTS_BY_CULTURE else None
-
-    def _named_date_picture(self, val, name: str, key: str):
-        """The picture a named format stands for on ``val`` in culture ``key``."""
-        if name in self._CULTURE_FREE_DATE_FMTS:
-            return self._CULTURE_FREE_DATE_FMTS[name]
-        short, long_date, long_time, _ampm = self._NAMED_DATE_FMTS_BY_CULTURE[key]
-        if name == 'short date':
-            return short
-        if name == 'long date':
-            return long_date
-        if name == 'long time':
-            return long_time
-        # Desktop 2.157 drops a zero part: FORMAT(DATE(2026,1,6), "General
-        # Date") is "1/6/2026", FORMAT(DATE(1899,12,30) + TIME(9,5,0), ...) is
-        # "9:05:00 AM" (day zero; en-GB "09:05:00"), in all six cultures. Both
-        # parts zero (day zero at midnight) is not measured; the time alone is
-        # printed.
-        if (val.year, val.month, val.day) == (1899, 12, 30):
-            return long_time
-        if not isinstance(val, datetime) or (val.hour, val.minute, val.second) == (0, 0, 0):
-            return short
-        return short + ' ' + long_time
+    # FORMAT's named date formats (pbix_mcp.dax.varformat.NAMED), for coercing a date held as text
+    _NAMED_DATE_FMTS = _varformat.NAMED
 
     def _format_datetime_pattern(self, val, fmt_str: str, culture=None):
-        """Render a DAX/VBA date picture.
-
-        The old table was .NET-cased -- `MM` month, `mm` MINUTES -- but DAX
-        pictures are VBA-style and case-INSENSITIVE, where lower-case `m` is a
-        MONTH. `mmmm` therefore matched `mm` twice and rendered "0000" instead
-        of "July", and every `mm/dd/yyyy` came out "00/19/2021". Desktop:
-
-            mmmm -> July     mmm -> Jul     mm -> 07     m -> 7
-            d -> 19          m/d/yyyy on 2021-03-05 -> 3/5/2021
-
-        `m` means minutes only when it FOLLOWS an hour token, which is what
-        Desktop's "mm hh:mm" -> "07 12:00" pins: the first is a month, the one
-        after `hh:` is minutes. `nn` is always minutes.
-
-        A named format ("Short Date", ...) renders in ``culture`` (None for
-        en-US), and the AMPM token prints its designators. Where the fork holds
-        no data for the culture, None is returned for a named format and for a
-        picture holding a designator (AMPM, AM/PM, a/p) or a day or month name
-        -- a decision; a numeric picture renders as elsewhere. A picture
-        ignores the culture's patterns but for its date separator: Power BI
-        Desktop 2.157 prints "d/MM/yyyy h:mm:ss AMPM" as "6/01/2026 1:30:05 PM"
-        in en-US and en-AU, and "6-01-2026 1:30:05 PM" in en-CA
-        (_DATE_SEPARATOR_BY_CULTURE); a culture without data keeps "/".
-        """
-        key = self._named_date_culture(culture)
-        date_sep = self._DATE_SEPARATOR_BY_CULTURE.get(key, '/')
-        name = fmt_str.strip().lower()
-        if name in self._NAMED_DATE_FMTS:
-            if key is None:
-                return None
-            fmt_str = self._named_date_picture(val, name, key)
-        if isinstance(val, datetime):
-            hh24, mi, ss = val.hour, val.minute, val.second
-        else:
-            hh24 = mi = ss = 0
-        h12 = hh24 % 12 or 12
-        out: list = []
-        prev = ''          # last TOKEN emitted, separators ignored
-        i, n = 0, len(fmt_str)
-        while i < n:
-            low = fmt_str[i:].lower()
-            if low.startswith('ampm'):
-                # Desktop 2.157: "AMPM" and "ampm" both print the culture's
-                # designators, case included: "PM" in en-US, "pm" in en-NZ
-                if key is None:
-                    return None
-                am, pm = self._NAMED_DATE_FMTS_BY_CULTURE[key][3]
-                out.append(am if hh24 < 12 else pm)
-                i += 4; prev = 'ampm'; continue
-            if low.startswith('am/pm') or low.startswith('a/p'):
-                if key is None:              # a designator: the culture's to give
-                    return None
-                tok = 'am/pm' if low.startswith('am/pm') else 'a/p'
-                src = fmt_str[i:i + len(tok)]
-                ampm = 'AM' if hh24 < 12 else 'PM'
-                if tok == 'a/p':
-                    ampm = ampm[0]
-                out.append(ampm if src[0].isupper() else ampm.lower())
-                i += len(tok); prev = 'ampm'; continue
-            ch = low[0]
-            run = 0
-            while i + run < n and fmt_str[i + run].lower() == ch:
-                run += 1
-            if ch == 'y':
-                out.append(f"{val.year % 100:02d}" if run <= 2
-                           else f"{val.year:04d}")
-            elif ch == 'd':
-                if run >= 3 and key is None:          # a day name
-                    return None
-                out.append({1: str(val.day), 2: f"{val.day:02d}"}.get(
-                    run, calendar.day_abbr[val.weekday()] if run == 3
-                    else calendar.day_name[val.weekday()]))
-            elif ch == 'n':
-                out.append(f"{mi:02d}" if run >= 2 else str(mi))
-            elif ch == 'h':
-                use24 = fmt_str[i].isupper()
-                v = hh24 if use24 else h12
-                out.append(f"{v:02d}" if run >= 2 else str(v))
-            elif ch == 's':
-                out.append(f"{ss:02d}" if run >= 2 else str(ss))
-            elif ch == 'm':
-                if prev == 'h':                      # minutes only after hours
-                    out.append(f"{mi:02d}" if run >= 2 else str(mi))
-                    ch = 'n'
-                elif run == 1:
-                    out.append(str(val.month))
-                elif run == 2:
-                    out.append(f"{val.month:02d}")
-                elif key is None:                     # a month name
-                    return None
-                elif run == 3:
-                    out.append(calendar.month_abbr[val.month])
-                else:
-                    out.append(calendar.month_name[val.month])
-            else:
-                lit = fmt_str[i:i + run]
-                if (date_sep != '/' and '/' in lit and fmt_str[i - 1:i] != '\\'
-                        and fmt_str.count('"', 0, i) % 2 == 0):
-                    # the culture's separator, but for a "/" escaped or quoted
-                    # (those print as the picture holds them, as before)
-                    lit = lit.replace('/', date_sep)
-                out.append(lit)
-                i += run
-                continue                              # separators keep `prev`
-            i += run
-            prev = ch
-        return ''.join(out)
+        """FORMAT(date, fmt_str) in ``culture`` (None: en-US) as Power BI Desktop 2.157 formats it, oleaut32's
+        VarFormat at the culture's LCID (pbix_mcp.dax.varformat, pivot-studio #360); None where the culture or
+        the picture is refused."""
+        try:
+            loc = _varformat.resolve(culture)
+        except _varformat.LocaleNameError:
+            return None
+        return None if loc is None else _varformat.format_date(val, fmt_str, loc)
 
     def _fn_format(self, args_str: str, ctx: DAXContext) -> Any:
         args = self._split_args(args_str)
@@ -21286,22 +21170,22 @@ class DAXEngine:
         # wins over the model's own culture; the model's culture is the
         # fallback; en-US when neither states one.
         culture = None
-        date_culture = None
+        given = False
         if len(args) > 2:
-            loc = self._eval_expr(args[2].strip(), ctx)
-            if isinstance(loc, str) and loc.strip():
-                culture = date_culture = loc.strip()
-            elif isinstance(loc, str):
-                # "" -- Desktop 2.157 prints the invariant culture's dates
-                # (01/06/2026 13:30:05), not ported: refused for dates; numbers
-                # keep the model's separators as before
-                date_culture = ''
-        if culture is None:
+            loc_arg = self._eval_expr(args[2].strip(), ctx)
+            if isinstance(loc_arg, str):
+                # Power BI Desktop 2.157: the name as given ("" the invariant culture, an unknown one Afar;
+                # pbix_mcp.dax.varformat)
+                culture, given = loc_arg, True
+        if not given:
             culture = getattr(ctx, 'culture', None)
-        if date_culture is None:
-            date_culture = culture
         if val is None:
             return ''
+        name_error = None
+        try:
+            loc = _varformat.resolve(culture)
+        except _varformat.LocaleNameError as e:
+            loc, name_error = None, e
         # A date can reach here as an ISO STRING rather than a datetime (row
         # context over a generated table, a CALENDAR result, a text column
         # holding dates). Without this, FORMAT([Date], "MMMM") returned the raw
@@ -21321,17 +21205,29 @@ class DAXEngine:
         if isinstance(val, (datetime, date)) and fmt and _is_number_format(str(fmt)):
             val = _as_number(val)
         # Datetime formatting (NOW()/TODAY()/date columns).
+        if fmt and loc is None and (isinstance(val, (datetime, date, int, float)) and not isinstance(val, bool)):
+            if name_error is not None:
+                # LocaleNameToLCID's 0 (zh-CHS, " en-US"): Desktop's error (format-360.json, pivot-studio #360)
+                raise _DAXEvaluationError(str(name_error))
+            # the Thai era, or a name of a shape not measured: refused
+            why = f'FORMAT in "{culture}"'
+            self._note_unsupported(why)
+            self._format_refusals.append((tuple(self._selected_measures), why))
+            return None
         if isinstance(val, (datetime, date)) and fmt:
-            out = self._format_datetime_pattern(val, str(fmt), date_culture)
+            out = _varformat.format_date(val, str(fmt), loc)
             if out is None:
-                # a named format, designator or name the culture's data would
-                # give, which the fork does not hold
-                why = f'FORMAT "{str(fmt).strip()}" in "{date_culture}"'
+                # a picture VarFormat answers in a way not ported (three designators on one hour, a leading ".")
+                why = f'FORMAT "{str(fmt).strip()}" in "{culture}"'
                 self._note_unsupported(why)
                 self._format_refusals.append((tuple(self._selected_measures), why))
             return out
         if fmt and isinstance(val, (int, float)) and not isinstance(val, bool):
-            group_sep, dec_sep = _culture_seps(culture)
+            group_sep, dec_sep = loc.thousand, loc.decimal
+            if str(fmt).strip().lower() == 'currency':
+                return _varformat.currency(_cur_decimal(val) if type(val) is _Currency
+                                           else decimal.Decimal(val) if type(val) is int
+                                           else decimal.Decimal(repr(float(val))), loc)
             # a Currency formats its exact decimal (issue #248,
             # #306, #315) and an Int64 its
             # exact digits, past 2**53 too: Power BI Desktop 2.152
@@ -23772,12 +23668,32 @@ class DAXEngine:
             return self._with_rolled_up(None, lambda: self._fn_summarizecolumns_rows(text, ctx))
         return self._rollup_by_levels(entries, calls, evaluate)
 
+    def _summarize_name_check(self, args_str: str) -> None:
+        """SUMMARIZE's new column named as one of its group columns is Desktop's error (Power BI Desktop 2.157,
+        2026-12-07, pivot-studio #360: SUMMARIZE(Opp, Opp[Name], "Name", SUM(Opp[Rank])) is "Function 'SUMMARIZE'
+        cannot add column [Name] since it already exists."); a name the table's other columns hold isn't measured."""
+        parts = self._split_args(args_str)
+        grouped: set = set()
+        k = 1
+        while k < len(parts) and not _FULL_STRING_LITERAL.match(parts[k].strip()):
+            ref = self._parse_column_ref(parts[k].strip())
+            if ref is not None:
+                grouped.add(str(ref[1]).lower())
+            k += 1
+        for n in parts[k::2]:
+            st = n.strip()
+            if _FULL_STRING_LITERAL.match(st):
+                nm = st[1:-1].replace('""', '"')
+                if nm.lower() in grouped:
+                    raise _DAXEvaluationError(f"Function 'SUMMARIZE' cannot add column [{nm}] since it already exists.")
+
     def _fn_summarize(self, args_str: str, ctx: DAXContext, rows_filter: bool = True) -> Any:
         """SUMMARIZE (_fn_summarize_rows), which marks its own extension
         columns __added__ (#375). Upstream 0.9.154's _mark_added_literals is
         not applied: it marked every string literal, an extension's value
         too, so SUMMARIZE(Opp, Opp[Name], "x", "Name") headed Opp[Name] as
         [Name]."""
+        self._summarize_name_check(args_str)
         return self._fn_summarize_rows(args_str, ctx, rows_filter)
 
     def _mark_added_literals(self, out, args_str: str):
@@ -27392,9 +27308,10 @@ class DAXEngine:
         # column Rank; two of one name (case-insensitively) are "Function
         # 'GROUPBY' cannot add column [X], as it has the same name with an
         # existing column."; one named exactly as a group column is a column
-        # beside it ("Name" gives Opp[Name] and [Name]), which a row here
-        # can't hold by its name alone: unsupported, never one overwriting
-        # the other.
+        # beside it ("Name" gives Opp[Name] and [Name]): held under a key of
+        # its own (_SAME_NAME), headed [Name]; Opp[Name] reads the group
+        # column, a bare [Name] is Desktop's ambiguity error (2026-12-07,
+        # pivot-studio #360, groupby-360.json).
         names = [str(self._eval_expr(ext[j].strip(), ctx)) for j in range(0, len(ext) - 1, 2)]
         seen: set = set()
         for nm in names:
@@ -27403,10 +27320,9 @@ class DAXEngine:
                     f"Function 'GROUPBY' cannot add column [{nm}], as it has the same name with an "
                     "existing column.")
             seen.add(nm.lower())
-        if set(names) & {str(c) for c in group_cols}:
-            # a row's keys are case-sensitive: "name" beside Name fits
-            self._note_unsupported('GROUPBY')
-            return []
+        # a row's keys are case-sensitive: "name" beside Name fits as it is
+        same = set(names) & {str(c) for c in group_cols}
+        keys = [_SAME_NAME + n if n in same else n for n in names]
         groups: dict = {}
         for r in rows:
             key = tuple(r.get(c) for c in group_cols)
@@ -27416,7 +27332,7 @@ class DAXEngine:
             new_row = _ColumnsRow({'__table__': rows[0]['__table__'], '__row__': True})
             for c, v in zip(group_cols, key):
                 new_row[c] = v
-            for k, cname in enumerate(names):
+            for k, cname in enumerate(keys):
                 prev_grp = getattr(ctx, '_current_group', None)
                 ctx._current_group = grp_rows
                 try:
@@ -27425,7 +27341,9 @@ class DAXEngine:
                     ctx._current_group = prev_grp
                 new_row[cname] = val
             if names:
-                new_row['__added__'] = frozenset(names)
+                new_row['__added__'] = frozenset(keys)
+            if same:
+                new_row['__ambiguous__'] = frozenset(n.lower() for n in same)
             out.append(new_row)
         return out
 
@@ -29016,6 +28934,9 @@ class DAXEngine:
             if lineage and name in lineage:
                 # a column SELECTCOLUMNS kept without a name of its own
                 return (lineage[name], name)
+            if name.startswith(_SAME_NAME):
+                # GROUPBY's column named as a group column: [Name] beside 'T'[Name]
+                return (None, name[len(_SAME_NAME):])
             return (t, name) if name in model_cols else (None, name)
 
         generate = '_inner___table__' in row     # every GENERATE level has it
