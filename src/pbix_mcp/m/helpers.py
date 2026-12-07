@@ -299,24 +299,36 @@ def list_transform(items: Any, transform: Any) -> TransformedList:
 
 
 def _transformed_item(transform: Function, column: MType) -> MType:
-    """The item type of List.Transform over a column list (#389): an untyped one-parameter closure whose body is its
-    parameter keeps the column's type object (measured: ty_probe_03); another closure's is its ReturnType, ``any``
-    when none is written (Compiler.cs), ``R`` for ``as R`` (TypeRemovalVisitor). A library function's ReturnType
-    and the inlining of a re-typed one aren't held (#368): refused."""
+    """The item type of List.Transform over a column list (#389, audit-m-normalize.md): the added column's generator
+    ``each f(_[a])`` normalised with the row type (NZ6, NZ8); a bare ``_[a]`` keeps the column's type object (NZ5),
+    anything else is f's ReturnType (NZ4, NZ7): ``any`` untyped, ``R`` for ``as R``, a re-typed function's declared
+    one; a library function's where the fork declares it, else refused (#368)."""
     from . import ast
-    n = transform.node
-    if not isinstance(n, ast.Function) or transform.__dict__.get("_compiled_type") is not \
-            transform.__dict__.get("_own_type"):
-        raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with a library "
-                                          "or re-typed function isn't supported yet.")
-    typed = n.return_type is not None or any(p.type is not None for p in n.parameters)
-    if not typed and isinstance(n.body, ast.Identifier) and not n.body.predefined \
-            and any(n.body.name == p.name for p in n.parameters):
-        if len(n.parameters) != 1:                       # inlined into a one-argument call: not settled by the code
+    from .normalize import Const, normalize
+    from .records_types import unknown_signature
+    returns = value_type(transform)
+    if transform.node is None and (unknown_signature(returns) or returns.returns is None):
+        from .covid_lists import DECLARED_RETURNS        # NZ15: a library function, never inlined: its ReturnType
+        declared = DECLARED_RETURNS.get(transform.name)
+        if declared is None:
+            raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with "
+                                              f"{transform.name} isn't supported yet (its return type isn't held).")
+        return declared
+    if transform.closure is not None:
+        row = ast.Identifier("_")
+        generator = ast.Function([ast.Parameter("_")], None, ast.Invoke(Const(transform), [ast.FieldAccess(row, "a")]))
+        ev = transform.closure[0]
+        result = normalize(generator, ev, row={"a": column})
+        if normalize(result, ev, row={"a": column}) != result:
+            # the four rounds ran out before a fixpoint: Desktop reaches the column in fewer rounds than the fork's
+            # model of them (nz20: a four-deep chain of typed helpers), so the answer isn't settled here
             raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with a "
-                                              "function of more than one parameter isn't supported yet.")
-        return column
-    return transform.returns if transform.returns is not None else ANY
+                                              "function this deeply nested isn't supported yet.")
+        body = result.body
+        if isinstance(body, ast.FieldAccess) and not body.optional and body.name == "a" \
+                and isinstance(body.target, ast.Identifier) and body.target.name == "_" and not body.target.predefined:
+            return column
+    return returns.returns if returns.returns is not None else ANY
 
 
 # --- Text.Length, Text.Upper (HL40-HL50) -------------------------------------------------------------------------

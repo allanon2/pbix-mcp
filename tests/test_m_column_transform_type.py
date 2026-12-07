@@ -1,56 +1,87 @@
-"""List.Transform over a table column's list: the transformed list's item type (pivot-studio #389, TY10).
+"""List.Transform over a table column's list: the transformed list's item type (pivot-studio #389, TY10,
+audit-m-normalize.md NZ1-NZ37).
 
-ColumnReferenceListValue.Transform is ``table.TransformColumns({}, transform)``: an added column typed by the
-function's ReturnType, then Reorder, Remove and Rename (TableValue.ReplaceColumns). AddColumnsQuery.SelectColumns
-(line 759) turns an added column whose expression, inlined, is an access of one inner column nothing else selects
-back into a selection of that column: so ``each _`` (and any untyped one-parameter function whose body is its
-parameter) keeps the column's own type object, measured on Desktop (ty_probe_03: neither ``type list`` nor
-``{any}``). Any other body keeps the added column: its type is the function's ReturnType, ``any`` for an untyped
-closure (Compiler.cs), the written ``R`` for ``as R`` (TypeRemovalVisitor).
+ColumnReferenceListValue.Transform is ``table.TransformColumns({}, f)``: an added column ``each f(_[a])`` typed by
+f's ReturnType, renamed over the old one. AddColumnsQuery normalises that generator (NormalizationVisitor: up to four
+rounds of constant folding, inlining and collapsing, with the row type) and, when it is a bare ``_[a]``, selects the
+inner column instead, keeping its own type object (AddColumnsQuery.SelectColumns 759). Typed functions reach the
+normaliser as TypeRemovalVisitor wrote them, ``Value.As`` calls that fold away when the column's type is compatible.
+Measured on Desktop: ty389_transform (2026-12-07); the nz* cases (audit probes 1-20).
 """
 import pytest
 
 from pbix_mcp.m import Refusal, evaluate
 
-T = 'let t = #table(type table [a = Int64.Type, n = nullable number], {{1, 2}, {2, null}}), c = Table.Column(t, "a"), '
+T = ('let t = #table(type table [a = Int64.Type, n = nullable number], {{1, 2}, {2, null}}), c = Table.Column(t, "a"), '
+     'cn = Table.Column(t, "n"), tl = #table(type table [l = logical], {{true}}), cl = Table.Column(tl, "l"), '
+     'k = true, I = (l) => Type.ListItem(Value.Type(l)), T = (l) => Value.Type(l) = type list, LT = List.Transform, ')
 
 
 def ev(body):
     return evaluate(T + body)
 
 
-def test_each_underscore_keeps_the_column_type_object():
-    assert ev("x = List.Transform(c, each _) in Value.Type(x) = type list") is False
-    assert ev("x = List.Transform(c, each _) in Type.ListItem(Value.Type(x)) = type any") is False
-    assert ev("x = List.Transform(c, each _) in Type.ListItem(Value.Type(x)) = Int64.Type") is True
-    assert ev("x = List.Transform(c, (y) => y) in Type.ListItem(Value.Type(x)) = Int64.Type") is True
-    assert ev('x = List.Transform(Table.Column(t, "n"), each _) in '
-              'Type.IsNullable(Type.ListItem(Value.Type(x)))') is True
-    # a new list type per list built (ListTypeValue.New)
-    assert ev("x = List.Transform(c, each _) in Value.Type(x) = Value.Type(c)") is False
-    # the transformed list is a column list again: List.Select keeps its type
-    assert ev("x = List.Select(List.Transform(c, each _), each _ > 1) in "
-              "Type.ListItem(Value.Type(x)) = Int64.Type") is True
+@pytest.mark.parametrize("expr, expected", [
+    # measured, ty389_transform
+    ("x = I(LT(c, each _)) in x = Int64.Type", True),
+    ("x = I(LT(c, each _)) in x = type anynonnull", False),
+    ("x = I(LT(c, each _)) in Type.IsNullable(x)", False),
+    ("x = I(LT(c, (y) => y)) in x = Int64.Type", True),
+    ("x = I(LT(c, (y) as number => y)) in x = type number", False),
+    ("x = I(LT(c, (y) as number => y)) in x = Int64.Type", True),
+    ("x = T(LT(c, each _ * 2)) in x", True),
+    ("x = T(LT(c, (y as number) => y)) in x", False),
+    ("x = I(LT(cn, each _)) in Type.IsNullable(x)", True),
+    ("x = I(List.Select(LT(c, each _), each _ > 0)) in x = Int64.Type", True),
+    ("x = LT(c, each _) in Value.Type(x) = Value.Type(c)", False),
+    ("x = T(LT(c, each 1)) in x", True),
+    # audit-m-normalize.md's rules (code-read; the nz* NUC cases)
+    ("x = I(LT(cn, (y as number) => y)) in x = type any", True),                  # NZ22: nullable vs number
+    ("x = I(LT(cn, (y as nullable number) => y)) in x = I(cn)", True),            # NZ22, NZ23
+    ("x = I(LT(cn, (y) as number => y)) in x = type number", True),               # NZ7
+    ("x = T(LT(c, (y as text) => y)) in x", True),                                 # NZ22
+    ("x = I(LT(c, each Value.As(_, Int64.Type))) in x = Int64.Type", True),       # NZ23
+    ("x = I(LT(c, each null ?? _)) in x = Int64.Type", True),                     # NZ24
+    ("x = T(LT(c, each _ ?? 0)) in x", True),
+    ("x = I(LT(c, each if 1 = 1 then _ else 0)) in x = Int64.Type", True),        # NZ27, NZ29
+    ("x = I(LT(c, (y) => if k then y else 0)) in x = Int64.Type", True),          # NZ13
+    ("x = I(LT(c, each +_)) in x = Int64.Type", True),                            # NZ26
+    ("x = T(LT(c, each _ + 0)) in x", True),                                       # NZ29: no identity fold
+    ("x = I(LT(cl, each _ and true)) in x = type logical", True),                 # NZ25
+    ("x = I(LT(cl, each true and _)) in x = type logical", True),                 # NZ25, the constant first
+    ("x = I(LT(c, (y, optional z as number) => y)) in x = Int64.Type", True),     # NZ11: z's check is nullable
+    ("x = T(LT(c, each ((y as text) => y)(_))) in x", True),                       # NZ11: a typed literal's check
+    ("x = I(LT(c, each ((y as number) => y)(_))) in x = Int64.Type", True),
+    ("x = I(LT(c, each (if _ then 1 else 0) = 1)) in x = Int64.Type", True),      # NZ28
+    ("x = T(LT(c, each let y = _ in y)) in x", True),                             # NZ20, NZ34
+    ("x = T(LT(c, each {_}{0})) in x", True),                                      # NZ34
+    ("x = I(LT(c, (y) => ((z) => z)(y))) in x = Int64.Type", True),               # NZ19
+    ("x = I(LT(c, (y, optional z) => y)) in x = Int64.Type", True),               # NZ17
+    ("x = T(LT(c, (y, z) => y)) in x", True),                                      # NZ17: Min 2, not inlined
+    ("x = I(LT(c, Value.ReplaceType((y) => y, type function (y as text) as text))) in x = Int64.Type", True),  # NZ14
+])
+def test_the_item_type(expr, expected):
+    assert ev(expr) is expected
 
 
-def test_another_body_is_typed_by_the_return_type():
-    assert ev("x = List.Transform(c, each _ * 2) in Value.Type(x) = type list") is True
-    assert ev("x = List.Transform(c, each _ * 2) in Type.ListItem(Value.Type(x)) = type any") is True
-    assert ev("x = List.Transform(c, (y) as number => y) in Type.ListItem(Value.Type(x)) = type number") is True
-    assert ev("x = List.Transform(c, (y) as number => y) in Type.ListItem(Value.Type(x)) = Int64.Type") is False
-    # a typed parameter makes the body a Value.As call, not a column access
-    assert ev("x = List.Transform(c, (y as number) => y) in Value.Type(x) = type list") is True
-    assert ev("x = List.Transform(c, each 1) in Value.Type(x) = type list") is True
+def test_the_four_rounds():
+    # NZ8: Desktop reaches the column for three and four levels of typed helpers (measured, nz20); the fork's rounds
+    # run out first (its let-captured helpers cost a fold each, MN1), so it refuses rather than answer `any`
+    g = ("g1 = (x as number) => x, g2 = (x as number) => g1(x), g3 = (x as number) => g2(x), "
+         "g4 = (x as number) => g3(x), ")
+    assert ev(g + "x = I(LT(c, g1)) in x = Int64.Type") is True
+    assert ev(g + "x = I(LT(c, g2)) in x = Int64.Type") is True
+    for deep in ("g3", "g4"):
+        with pytest.raises(Refusal):
+            ev(g + f"x = I(LT(c, {deep})) in x")
 
 
 def test_the_items_are_unchanged():
-    assert ev("x = List.Transform(c, each _ * 2) in x") == [2, 4]
-    assert ev("x = List.Transform(c, each _) in x") == [1, 2]
+    assert ev("x = LT(c, each _ * 2) in x") == [2, 4]
+    assert ev("x = LT(c, each _) in x") == [1, 2]
 
 
-@pytest.mark.parametrize("fn", ["Number.From", "Value.ReplaceType(each _, type function (x as any) as any)",
-                                "(y, optional z) => y"])
-def test_what_the_fork_cannot_type_is_refused(fn):
-    with pytest.raises(Refusal):
-        ev(f"x = List.Transform(c, {fn}) in Value.Type(x)")
-    assert ev(f"x = List.Transform(c, {fn}) in List.Count(x)") == 2
+def test_a_library_function_without_a_declared_return_is_refused():
+    with pytest.raises(Refusal):                       # the one library function DECLARED_RETURNS lacks
+        ev("x = LT(c, Python.Execute) in Value.Type(x)")
+    assert ev("x = I(LT(c, Text.Upper)) in x = type text") is False      # its declared type, a new object (NZ15)

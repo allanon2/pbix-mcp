@@ -7,19 +7,30 @@ literal) is a constant node holding its value (MN1, MN2). ``normalize`` then run
 folding, inlining and nested-function collapsing (MN3), stopping early when a round changes nothing or the
 expression has grown by more than 500 nodes. ``convertible`` is the shape test the rewriter runs after it (MR3).
 
-Known differences: the folding rules that rewrite a comparison or a logical against a constant keeping the other side
-(MN9's identity cases, MN13), and List.Product of a literal list (MN14), aren't ported: see the audit. An error the
+#389 (audit-m-normalize.md NZ1-NZ37) adds what List.Transform's column type needs: typed functions as
+TypeRemovalVisitor writes them (NZ11: Value.As checks inside an untyped function, ``as``/``is`` as Value.As/Value.Is),
+the row type's typeflow (NZ21, ``normalize(..., row=)``), Value.As dropped when IsCompatibleWith holds (NZ22, NZ23),
+``true and e``/``e or false`` kept as ``e`` (NZ25, MN9's identity cases) and ``+e`` as ``e`` (NZ26).
+
+Known differences: the folding rules that rewrite a comparison against a constant keeping the other side (MN13), and
+List.Product of a literal list (MN14), aren't ported: see the audit. Desktop reaches a fixpoint in fewer rounds than
+this model for chains of typed helpers (measured nz20); List.Transform refuses when the rounds run out. An error the
 normalizer meets reading a constant list's items (MN13's List.Contains, MN14's constant list) is not caught: it leaves
 ``normalize`` as an MError, as Desktop's escapes its normalizer.
 """
 from __future__ import annotations
 
+import contextvars
 import itertools
 from dataclasses import dataclass, fields, replace
 from typing import Any, Callable, Optional
 
 from . import ast
-from .values import Function, MError, Record
+from .values import ANY, Function, MError, MType, Record
+
+# NZ21: the normalised function's parameter types, as QueryExpressionBuilder passes them: (the row parameter's name,
+# {column: its type object}), or None (Table.Group's rewrite passes none: its parameter is typed any)
+_ROW: contextvars.ContextVar = contextvars.ContextVar("_ROW", default=None)
 
 MAX_ROUNDS = 4             # MN3
 COMPLEXITY_LIMIT = 500     # MN3, MN17
@@ -111,12 +122,59 @@ def expression_of(fn: Function) -> Optional[ast.Function]:
     if fn.node is None or fn.closure is None:
         return None
     ev, scope = fn.closure
+    if _typed(fn.node):              # NZ11, NZ14: a typed function is re-typed; its expression is the inner function's
+        return _untyped(fn.node, ev, scope, frozenset())[0]
     return _substitute(fn.node, ev, scope, frozenset())
+
+
+def _library(name: str) -> Function:
+    from .library import LIBRARY
+    return LIBRARY[name]
+
+
+def value_as(expr: ast.Node, t: MType) -> ast.Node:
+    """``Value.As(expr, T)``, the invocation TypeRemovalVisitor writes for ``as`` and a typed check (NZ11)."""
+    return ast.Invoke(Const(_library("Value.As")), [expr, Const(t)])
+
+
+def _is_value_as(node: ast.Node) -> bool:
+    return isinstance(node, ast.Invoke) and _is_const(node.function) and isinstance(node.function.value, Function) \
+        and node.function.value.node is None and node.function.value.name == "Value.As" and len(node.arguments) == 2
+
+
+def _typed(node: ast.Function) -> bool:
+    return node.return_type is not None or any(p.type is not None for p in node.parameters)
+
+
+def _untyped(node: ast.Function, ev: Any, scope: Any, bound: frozenset) -> tuple:
+    """TypeRemovalVisitor.VisitFunction (NZ11): ``(p as T) as R => body`` is ``(p) => Value.As(((p) => body)(
+    Value.As(p, T)), R)``, an optional parameter's check ``nullable T``; returns that untyped function and the
+    declared function type ReplaceType gives it."""
+    from .records_types import own_function_type
+    types = [None if p.type is None else ev.type_value(p.type, scope) for p in node.parameters]
+    returns = None if node.return_type is None else ev.type_value(node.return_type, scope)
+    params = [replace(p, type=None) for p in node.parameters]
+    inner = ast.Function(params, None, _substitute(node.body, ev, scope, bound | frozenset(p.name for p in params)),
+                         each_=node.each_)
+    args = [ast.Identifier(p.name) if t is None else value_as(ast.Identifier(p.name), t.with_nullable()
+                                                                 if p.optional else t)
+            for p, t in zip(node.parameters, types)]
+    body: ast.Node = ast.Invoke(inner, args)
+    if returns is not None:
+        body = value_as(body, returns)
+    return ast.Function(params, None, body), own_function_type(node.parameters, types, returns)
 
 
 def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.Node:
     if isinstance(node, ast.Literal):
         return Const(ev.eval(node, scope))
+    if isinstance(node, ast.Function) and _typed(node):         # NZ11: a typed literal is Value.ReplaceType's
+        untyped, declared = _untyped(node, ev, scope, bound)
+        return ast.Invoke(Const(_library("Value.ReplaceType")), [untyped, Const(declared)])
+    if isinstance(node, ast.Binary) and node.op in ("as", "is"):  # NZ11: Value.As, Value.Is
+        name = "Value.As" if node.op == "as" else "Value.Is"
+        return ast.Invoke(Const(_library(name)), [_substitute(node.left, ev, scope, bound),
+                                                  Const(ev.type_value(node.right, scope))])
     if isinstance(node, ast.FieldAccess) and node.target is None:       # [x] in an each reads _ (MN2)
         node = replace(node, target=ast.Identifier("_"))
     if isinstance(node, ast.FieldProjection) and node.target is None:
@@ -138,6 +196,53 @@ def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.No
     return _map(node, lambda c: _substitute(c, ev, scope, inner))
 
 
+# --- NZ21, NZ22: the typeflow the folds read -------------------------------------------------------------------------
+
+def _row_field(node: ast.Node) -> Optional[MType]:
+    """``_[a]`` on the row parameter: the row type's field type object (NZ21); None for anything else."""
+    row = _ROW.get()
+    if row is None or not isinstance(node, ast.FieldAccess) or node.optional:
+        return None
+    target = node.target
+    if not isinstance(target, ast.Identifier) or target.predefined or target.name != row[0]:
+        return None
+    return row[1].get(node.name)
+
+
+def flow_type(node: ast.Node) -> MType:
+    """TypeflowVisitor.GetType where the folds read it (NZ21): a constant's value type, the row's field type, a kept
+    Value.As's type (SetType); ``any`` otherwise."""
+    if isinstance(node, Const):
+        from .helpers import value_type
+        try:
+            return value_type(node.value)
+        except MError:
+            return ANY
+    field = _row_field(node)
+    if field is not None:
+        return field
+    if _is_value_as(node) and _is_const(node.arguments[1]) and isinstance(node.arguments[1].value, MType):
+        return node.arguments[1].value
+    return ANY
+
+
+def compatible(src: MType, t: MType) -> bool:
+    """TypeValue.IsCompatibleWith (NZ22): ``src`` the expression's type, ``t`` the target."""
+    from .helpers import non_nullable
+    kind = t.kind if t.kind != "anynonnull" else "any"
+    if src.kind == "any":                            # nullable any: only a nullable any
+        return kind == "any" and t.nullable
+    if src.kind == "anynonnull":                     # non-nullable any: any T of kind any
+        return kind == "any"
+    if src.kind == "null":
+        return t.nullable or t.kind == "any"
+    if src.kind == "none":
+        return True
+    if not src.nullable:                             # a primitive (a facet type, an enum delegate): T's nullability ignored
+        return kind == "any" or non_nullable(t).kind == src.kind
+    return (kind == "any" or t.kind == src.kind) and t.nullable
+
+
 # --- MN4-MN15: constant folding ---------------------------------------------------------------------------------------
 
 def _evaluate(ev: Any, node: ast.Node) -> Any:
@@ -154,12 +259,23 @@ def _opaque(value: Any) -> bool:
 
 
 def fold(node: ast.Node, ev: Any) -> ast.Node:
-    """One constant-folding pass, bottom up (MN4-MN15)."""
-    node = _map(node, lambda c: fold(c, ev))
+    """One constant-folding pass, bottom up (MN4-MN15, NZ23-NZ26)."""
+    row = _ROW.get()
+    if row is not None and isinstance(node, ast.Function) and row[0] in _binds(node):
+        token = _ROW.set(None)                       # a nested parameter of the row's name hides the row (NZ21)
+        try:
+            node = _map(node, lambda c: fold(c, ev))
+        finally:
+            _ROW.reset(token)
+    else:
+        node = _map(node, lambda c: fold(c, ev))
     if isinstance(node, ast.Binary):
         return _fold_binary(node, ev)
     if isinstance(node, ast.Unary) and _is_const(node.operand):               # MN6
         return _try_const(ev, node)
+    if isinstance(node, ast.Unary) and node.op == "+" \
+            and flow_type(node.operand).kind in ("null", "number", "duration"):   # NZ26: +e is e
+        return node.operand
     if isinstance(node, ast.Invoke):
         return _fold_invoke(node, ev)
     if isinstance(node, ast.ItemAccess) and _is_const(node.target) and _is_const(node.index):    # MN10
@@ -240,6 +356,9 @@ def _flow_kind(node: ast.Node) -> str:
     of the group, a parameter: typed as the group's table, never logical). "none" where the models give no type."""
     if isinstance(node, Const):
         return _kind(node.value) or "any"
+    if _row_field(node) is not None or _is_value_as(node):                     # NZ21
+        t = flow_type(node)
+        return "any" if t.kind == "anynonnull" else t.kind
     if isinstance(node, ast.Invoke) and _is_const(node.function) and isinstance(node.function.value, Function):
         fn = node.function.value
         declared = fn.returns
@@ -383,6 +502,8 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
             return Const(False)
         if op == "or" and right.value is True and _logical_or_null(left):
             return Const(True)
+        if (op, right.value) in (("and", True), ("or", False)) and _logical_or_null(left):   # NZ25: e and true
+            return left
     elif _is_const(left):
         if op == "??":                                                            # MN8
             return right if left.value is None else left
@@ -393,6 +514,8 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
             return Const(False)
         if op == "or" and left.value is True:
             return Const(True)
+        if (op, left.value) in (("and", True), ("or", False)) and _logical_or_null(right):   # NZ25: true and e
+            return right
     if isinstance(left, ast.If) and _is_const(left.then) and _is_const(left.otherwise) and _is_const(right):  # MN13
         a = _try_const(ev, ast.Binary(op, left.then, right))
         b = _try_const(ev, ast.Binary(op, left.otherwise, right))
@@ -416,6 +539,11 @@ def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
     if not _is_const(node.function) or not isinstance(node.function.value, Function) or _opaque(node.function.value):
         return node
     fn = node.function.value
+    if _is_value_as(node) and _is_const(node.arguments[1]) and isinstance(node.arguments[1].value, MType) \
+            and not _is_const(node.arguments[0]):
+        if compatible(flow_type(node.arguments[0]), node.arguments[1].value):   # NZ23: an `as` that holds is dropped
+            return node.arguments[0]
+        return node                                  # kept, typed T (flow_type)
     if fn.node is None and fn.name == "List.Contains" and len(node.arguments) == 2 \
             and _is_const(node.arguments[0]) and isinstance(node.arguments[0].value, list):   # MN13
         folded = _fold_contains(node, node.arguments[0].value, node.arguments[1])
@@ -628,15 +756,24 @@ class _Collapser:
 
 # --- MN3: the rounds --------------------------------------------------------------------------------------------------
 
-def normalize(node: ast.Function, ev: Any) -> ast.Function:
+def normalize(node: ast.Function, ev: Any, row: Optional[dict] = None) -> ast.Function:
     """Up to four rounds of folding, inlining and collapsing, stopping when a round changes nothing or the
-    expression has grown by more than 500 nodes (MN3)."""
+    expression has grown by more than 500 nodes (MN3). ``row``: the one parameter's row type, {column: type}, as
+    QueryExpressionBuilder gives it (NZ6, NZ21)."""
+    token = _ROW.set(None if row is None else (node.parameters[0].name, row))
+    try:
+        return _normalize(node, ev)
+    finally:
+        _ROW.reset(token)
+
+
+def _normalize(node: ast.Function, ev: Any) -> ast.Function:
     grown = 0
     for _ in range(MAX_ROUNDS):
         if grown > COMPLEXITY_LIMIT:
             break
         before = node
-        node = fold(node, ev)
+        node = replace(node, body=fold(node.body, ev))   # the function's own parameter is the row (NZ21)
         node = inline(node, min(COMPLEXITY_LIMIT - grown, COMPLEXITY_LIMIT))
         node = collapse(node, ev)
         if node == before:

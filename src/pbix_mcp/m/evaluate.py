@@ -434,7 +434,6 @@ class _Evaluator:
             fn._own_type = own
         else:                                            # Value.ReplaceType's rewrite: its type expression per call
             fn._own_type = own_function_type(params, types, returns)
-        fn._compiled_type = fn._own_type                 # #389: tells a closure from one re-typed by Value.ReplaceType
         # A query rewrite's part of the body as a function in the same scope (a filter split around a join, J25).
         fn.rebody = lambda body: self._Function(dataclasses.replace(n, body=body), scope)  # type: ignore[attr-defined]
         return fn

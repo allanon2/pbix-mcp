@@ -379,9 +379,9 @@ def test_ty19_ty20_a_stripped_nullable_form_is_its_own_type():
 # a refusal, never an M error: no try absorbs it (#399)
 REFUSALS = [
     # TY10 over a column list with a library function: its ReturnType isn't held (#389, #368)
-    ("TY10-transform-library-refused", lets('Value.Type(List.Transform(c, Number.From)) = type list'),
-     "The type of a List.Transform over a table column's list with a library or re-typed function isn't "
-     "supported yet."),
+    ("TY10-transform-library-refused", lets('Value.Type(List.Transform(c, Python.Execute)) = type list'),
+     "The type of a List.Transform over a table column's list with Python.Execute isn't supported yet (its return "
+     "type isn't held)."),
 ]
 
 
