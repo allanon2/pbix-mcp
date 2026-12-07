@@ -91,3 +91,27 @@ def test_a_library_function_without_a_declared_return_is_refused():
     with pytest.raises(Refusal):                       # the one library function DECLARED_RETURNS lacks
         ev("x = LT(c, Python.Execute) in Value.Type(x)")
     assert ev("x = I(LT(c, Text.Upper)) in x = type text") is False      # its declared type, a new object (NZ15)
+
+
+def test_a_number_is_not_true():
+    # NZ25 folds only the logical constants: `_ and 1` is an error, not `_` (the batch's outside review)
+    assert ev("x = T(LT(cl, each _ and 1)) in x") is True
+    assert ev("x = T(LT(cl, each 0 or _)) in x") is True
+
+
+def test_complex_types_compatible_as_desktop():
+    # ListTypeValue 159-166 and its siblings: any-kind, the kind's base type, or the type itself
+    from pbix_mcp.m.normalize import compatible
+    rec, rec_y, lst, lst_n = (evaluate(m) for m in ("type record", "type [y = text]", "type list", "type {number}"))
+    assert compatible(rec, rec) and compatible(rec_y, rec) and compatible(rec_y, rec_y)
+    assert not compatible(rec, rec_y)
+    assert compatible(lst_n, lst) and not compatible(lst, lst_n) and not compatible(lst, rec)
+    assert compatible(rec_y, evaluate("type any")) and not compatible(evaluate("type nullable record"), rec)
+
+
+def test_a_rewrite_run_while_folding_has_no_row_type():
+    # a join's filter evaluated inside the normaliser normalises without the row type, as it does outside it
+    m = ('t1 = #table({"k","f"},{{"A",1},{error "x",0}}), t2 = #table({"r","A"},{{"A",1}}), '
+         'n = () => try Table.RowCount(Table.SelectRows(Table.NestedJoin(t1, {"k"}, t2, {"r"}, "n", JoinKind.Inner), '
+         '(r as record) => r[f] = 1)) otherwise "e", ')
+    assert ev(m + "x = I(LT(c, each if n() = 1 then _ else 0)) in x = Int64.Type") is True

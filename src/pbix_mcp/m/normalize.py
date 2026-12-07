@@ -35,6 +35,16 @@ from .values import ANY, Function, MError, MType, Record
 # types)
 _ROW: contextvars.ContextVar = contextvars.ContextVar("_ROW", default=None)
 
+
+def _unrowed(f: Any, *args: Any) -> Any:
+    """Run an evaluation the normaliser starts (a constant folded, a function invoked, an item forced) without the row
+    type: it may reach another rewrite (a join's filter, Table.Group), which normalises without one."""
+    token = _ROW.set(None)
+    try:
+        return f(*args)
+    finally:
+        _ROW.reset(token)
+
 MAX_ROUNDS = 4             # MN3
 COMPLEXITY_LIMIT = 500     # MN3, MN17
 
@@ -241,6 +251,12 @@ def compatible(src: MType, t: MType) -> bool:
         return t.nullable
     if src.kind == "none":                           # TYV 80-83: any-kind or none targets
         return kind == "any" or t.kind == "none"
+    if src.kind in ("list", "record", "table", "function"):
+        # ListTypeValue 159-166 and its record, table and function siblings: an any-kind target, the kind's own base
+        # type (`type record`, not `type [y = text]`), or the type itself
+        from .helpers import type_equal
+        ok = kind == "any" or type_equal(non_nullable(t), MType(src.kind)) or type_equal(t, src)
+        return ok and (t.nullable or not src.nullable)
     if not src.nullable:                             # a primitive (a facet type, an enum delegate): T's nullability ignored
         return kind == "any" or non_nullable(t).kind == src.kind
     return (kind == "any" or t.kind == src.kind) and t.nullable
@@ -250,7 +266,7 @@ def compatible(src: MType, t: MType) -> bool:
 
 def _evaluate(ev: Any, node: ast.Node) -> Any:
     from .evaluate import _Scope
-    return ev.eval(node, _Scope({}, None))
+    return _unrowed(ev.eval, node, _Scope({}, None))
 
 
 def _is_const(node: ast.Node) -> bool:
@@ -477,7 +493,7 @@ def _fold_contains(node: ast.Invoke, items: list, left: ast.Node) -> Optional[as
     import datetime as dt
     same, kept = None, []
     for item in items:
-        value = force(item)
+        value = _unrowed(force, item)
         hit = _temporal(left, value)
         if hit is None or (_kind(value) == "date" and _kind(hit[1]) != "date") or (same is not None and hit[0] != same):
             return None
@@ -505,7 +521,8 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
             return Const(False)
         if op == "or" and right.value is True and _logical_or_null(left):
             return Const(True)
-        if (op, right.value) in (("and", True), ("or", False)) and _logical_or_null(left):   # NZ25: e and true
+        if ((op == "and" and right.value is True) or (op == "or" and right.value is False)) \
+                and _logical_or_null(left):                                       # NZ25: e and true (not 1)
             return left
     elif _is_const(left):
         if op == "??":                                                            # MN8
@@ -517,7 +534,8 @@ def _fold_binary(node: ast.Binary, ev: Any) -> ast.Node:
             return Const(False)
         if op == "or" and left.value is True:
             return Const(True)
-        if (op, left.value) in (("and", True), ("or", False)) and _logical_or_null(right):   # NZ25: true and e
+        if ((op == "and" and left.value is True) or (op == "or" and left.value is False)) \
+                and _logical_or_null(right):                                      # NZ25: true and e
             return right
     if isinstance(left, ast.If) and _is_const(left.then) and _is_const(left.otherwise) and _is_const(right):  # MN13
         a = _try_const(ev, ast.Binary(op, left.then, right))
@@ -554,7 +572,7 @@ def _fold_invoke(node: ast.Invoke, ev: Any) -> ast.Node:
             return folded
     if all(_is_const(a) for a in node.arguments):                                 # MN7
         try:
-            return Const(fn.invoke([a.value for a in node.arguments]))
+            return Const(_unrowed(fn.invoke, [a.value for a in node.arguments]))
         except MError:
             pass
     if fn.node is None and fn.name == "List.Sum" and len(node.arguments) == 1:   # MN14
@@ -572,7 +590,7 @@ def _as_list_expression(node: ast.Node, most: int) -> Optional[list]:
     if isinstance(node, Const) and type(node.value) is list and len(node.value) <= most:
         from .values import force
         for x in node.value:                         # a buffered constant list: every item read (an error item's
-            force(x)                                 # error is not caught), then not expanded (CFV 636-644: the
+            _unrowed(force, x)                       # error is not caught), then not expanded (CFV 636-644: the
     return None                                      # constant case never answers true)
 
 
