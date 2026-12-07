@@ -4711,6 +4711,10 @@ def _text_filter_value_keys(v) -> frozenset:
 
 # ---- Filters on column COMBINATIONS (TREATAS onto several columns) ----------
 _TUPLE_FILTER_PREFIX = '__tuples__#'
+# a roll-up call as SUMMARIZECOLUMNS' or SUMMARIZE's group argument (a name merely beginning so is a table)
+_ROLLUP_CALL = re.compile(r'(?i)ROLLUP(?:ADDISSUBTOTAL|GROUP)\s*\(')
+_ROLLUP_GROUP_CALL = re.compile(r'(?i)ROLLUPGROUP\s*\(')
+_ROLLUP_ONLY_CALL = re.compile(r'(?i)ROLLUP\s*\(')
 
 
 def key_partition(key: str, tables) -> tuple:
@@ -18552,8 +18556,23 @@ class DAXEngine:
                 # (19,260,876.5611 and friends) where Desktop shows nothing,
                 # because their FILTER matched no rows. Same principle the
                 # multi-hop propagation already documents -- an empty result is a
-                # real result and must be applied. CALCULATETABLE's is an empty table (#405).
-                return [] if as_table else None
+                # real result and must be applied: as a filter on the table's columns that
+                # nothing passes. Power BI Desktop 2.157 (2026-12-07, #405): CALCULATE(1,
+                # FILTER(VALUES(Opp[Rank]), FALSE())) is 1, CALCULATE(COUNTROWS(Opp), ...) BLANK,
+                # CALCULATETABLE(ROW("n", 1), ...) one row. Where its columns can't be read, as
+                # before: BLANK, or CALCULATETABLE's empty table.
+                _ekf, _einner = self._peel_call(filter_arg, ('KEEPFILTERS',))
+                ecols = self._filter_table_columns(self._strip_parens(_einner), new_ctx)
+                if ecols is None:
+                    return [] if as_table else None
+                ekeys = {f"{t}.{c}": [] for t, c in ecols}
+                if not _ekf:
+                    eset = {(str(t).lower(), str(c).lower()) for t, c in ecols}
+                    new_ctx = new_ctx.without_columns(
+                        lambda t, c: (str(t).lower(), str(c).lower()) in eset, keep_keys=applied_here)
+                applied_here.update(ekeys)
+                new_ctx = new_ctx.with_filters(ekeys)
+                continue
             if isinstance(result, list) and result:
                 first = result[0]
                 if isinstance(first, dict) and first.get('__parts__'):
@@ -23544,80 +23563,76 @@ class DAXEngine:
         idx = ctx._find_col_idx(tbl.get('columns') or [], ref[1])
         return None if idx < 0 else (tname, tbl['columns'][idx])
 
-    def _rollup_by_levels(self, plain: list, items: list, flags: list, evaluate) -> Any:
-        """Roll-up rows by levels, as Power BI Desktop 2.157 answers them (2026-12-07, #405,
-        leftovers-405.json): the detail level groups by every column; each level above drops the last item still
-        grouped (an item a column, or a ROLLUPGROUP's columns together), its rows holding BLANK there, down to the
-        plain columns alone (the grand total). ``evaluate(columns, rolled)`` gives one level's rows, ``rolled`` the
-        (table, column) pairs rolled up there (ISSUBTOTAL reads them). ``flags`` names each item's
-        ROLLUPADDISSUBTOTAL column, TRUE on the rows that roll it up (None for SUMMARIZE's ROLLUP, which has none):
-        SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Name], "s1", Opp[Flag], "s2"), "t", SUM(Opp[Rank])) is Opp[Name],
-        Opp[Flag], [s1], [s2], [t]: a, TRUE, FALSE, FALSE, 4; a, BLANK, FALSE, TRUE, 4; ...; BLANK, BLANK, TRUE,
-        TRUE, 6."""
-        levels = []
-        for j in range(len(items), -1, -1):
-            cols = plain + [c for it in items[:j] for c in it]
-            rolled = frozenset((t.lower(), c.lower()) for it in items[j:] for t, c in it)
+    def _rollup_by_levels(self, entries: list, calls: list, evaluate) -> Any:
+        """Roll-up rows by levels, as Power BI Desktop 2.157 answers them (2026-12-07, #405: leftovers-405.json and
+        leftovers-405-review.json). ``entries`` are the group arguments in order, each ('col', (table, column)) or
+        ('call', k); ``calls[k]`` a roll-up call's items (each a column, or a ROLLUPGROUP's columns together) and
+        their flag names (None for SUMMARIZE's ROLLUP). Within a call the levels drop its last item still grouped,
+        down to none; separate calls are independent, so every combination of their levels is a level; a plain
+        column, wherever it is written, is never rolled up. A rolled-up column holds BLANK; a flag is TRUE where its
+        item is rolled up. ``evaluate(columns, rolled)`` gives one level's rows (``rolled``: the (table, column)
+        pairs rolled up there, which ISSUBTOTAL reads). Measured: SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Name],
+        "sn"), ROLLUPADDISSUBTOTAL(Opp[Flag], "sf"), "t", SUM(Opp[Rank])) has (BLANK, FALSE, TRUE, FALSE, 2) and
+        (BLANK, TRUE, TRUE, FALSE, 4) besides each call's own subtotals; SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(
+        Opp[Name], "s"), Opp[Flag], ...) keeps Flag on its total rows; SUMMARIZE(Opp, Opp[Name], ROLLUP(Opp[Flag]),
+        Opp[Rank], ...) keeps Rank."""
+        import itertools
+        low = lambda tc: (str(tc[0]).lower(), str(tc[1]).lower())   # noqa: E731
+        every = []
+        for kind, x in entries:
+            every += [x] if kind == 'col' else [tc for it in calls[x][0] for tc in it]
+        flags = [(k, i, f) for k, (items, names) in enumerate(calls) for i, f in enumerate(names) if f is not None]
+        out = []
+        for js in itertools.product(*[range(len(items), -1, -1) for items, _n in calls]):
+            cols = []
+            for kind, x in entries:
+                cols += [x] if kind == 'col' else [tc for it in calls[x][0][:js[x]] for tc in it]
+            rolled = frozenset(low(tc) for k, (items, _n) in enumerate(calls) for it in items[js[k]:] for tc in it)
             rows = evaluate(cols, rolled)
             if not isinstance(rows, list):
                 return rows
-            levels.append((j, rows))
-        detail = levels[0][1]
-        if not detail:
-            if any(rows for _j, rows in levels[1:]):
-                self.unsupported_functions.add('a roll-up whose detail level has no row')
-                return None
-            return []
-        template = detail[0]
-        every = plain + [c for it in items for c in it]
-        flag_names = [f for f in flags if f is not None]
-
-        def value(r, t, c):
-            for part in (r, *(r.get('__parts__') or ())):
-                if isinstance(part, dict) and str(part.get('__table__', '')).lower() == t.lower():
-                    for k in part:
-                        if isinstance(k, str) and k.lower() == c.lower():
-                            return part[k]
-            return None
-
-        def put(d, t, c, v):
-            if str(d.get('__table__', '')).lower() == t.lower():
-                for k in list(d):
-                    if isinstance(k, str) and k.lower() == c.lower():
-                        d[k] = v
-
-        out = []
-        for j, rows in levels:
+            kept = {low(tc) for tc in cols}
             for r in rows:
                 if not isinstance(r, dict):
                     self.unsupported_functions.add('a roll-up level that is not rows')
                     return None
-                marked = template.get('__added__') or ()
-                added = [k for k in template if k in marked]      # the row's own order, never the set's
-                new = _ColumnsRow()
-                for k, v in template.items():
-                    if k in added or k == '__added__' or k in flag_names:
-                        continue
-                    new[k] = v
-                if template.get('__parts__'):
-                    new['__parts__'] = tuple(dict(p) for p in template['__parts__'])
-                at = {(t.lower(), c.lower()) for it in items[:j] for t, c in it} | {(t.lower(), c.lower()) for t, c in plain}
-                for t, c in every:
-                    v = value(r, t, c) if (t.lower(), c.lower()) in at else None
-                    put(new, t, c, v)
-                    for p in new.get('__parts__') or ():
-                        put(p, t, c, v)
-                if '__column__' in new:
-                    new['__value__'] = new.get(new['__column__'])
-                for i, f in enumerate(flags):
-                    if f is not None:
-                        new[f] = i >= j
-                for k in added:
-                    if k not in flag_names:
-                        new[k] = r.get(k)
-                new['__added__'] = frozenset(added) | frozenset(flag_names)
-                out.append(new)
+                out.append(self._rollup_row(every, kept, r, [(f, i >= js[k]) for k, i, f in flags]))
         return out
+
+    @staticmethod
+    def _rollup_row(every: list, kept: set, r: dict, flags: list) -> '_ColumnsRow':
+        """One roll-up row: the group columns in argument order (each table's in a part of its own, as a row of
+        several tables' columns holds them), BLANK where rolled up, then the flags, then the level's own columns."""
+        def value(t, c):
+            for part in (r, *(r.get('__parts__') or ())):
+                if isinstance(part, dict) and str(part.get('__table__', '')).lower() == str(t).lower():
+                    for k in part:
+                        if isinstance(k, str) and k.lower() == str(c).lower():
+                            return part[k]
+            return None
+
+        vals = [(t, c, value(t, c) if (str(t).lower(), str(c).lower()) in kept else None) for t, c in every]
+        parts: dict = {}
+        for t, c, v in vals:
+            parts.setdefault(t, {'__table__': t})[c] = v
+        row = _ColumnsRow({'__table__': every[0][0]})
+        for _t, c, v in vals:
+            row[c] = v
+        row['__column__'], row['__value__'] = every[0][1], vals[0][2]
+        if len(parts) > 1:
+            row['__parts__'] = tuple(parts.values())
+        for f, v in flags:
+            row[f] = v
+        marked = r.get('__added__')
+        if marked is None:
+            # a level with no group column (the grand total's row) holds only its own columns
+            group = {str(c).lower() for _t, c in every}
+            marked = {k for k in r if isinstance(k, str) and not k.startswith('__') and k.lower() not in group}
+        own = [k for k in r if k in marked]                 # the row's own order, never the set's
+        for k in own:
+            row[k] = r[k]
+        row['__added__'] = frozenset(own) | frozenset(f for f, _v in flags)
+        return row
 
     def _fn_issubtotal(self, args_str: str, ctx: DAXContext) -> Any:
         """ISSUBTOTAL(column): TRUE on a roll-up row that rolls the column up (_rollup_by_levels); FALSE elsewhere.
@@ -23626,10 +23641,17 @@ class DAXEngine:
         args = self._split_args(args_str)
         c = self._rollup_column(args[0], ctx) if len(args) == 1 else None
         rolled = getattr(self, '_rolled_up', None)
-        if c is None or rolled is None:
-            # outside a SUMMARIZE (Desktop's answer there isn't measured)
+        if c is None:
             self.unsupported_functions.add('ISSUBTOTAL')
             return None
+        if rolled is None:
+            # outside SUMMARIZE its column is read as a value: Power BI Desktop 2.157 (2026-12-07, #405) answers
+            # ROW("x", ISSUBTOTAL(Opp[Name])) and SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Name], "s"), "q",
+            # ISSUBTOTAL(Opp[Name])) with the single-value error
+            raise _DAXEvaluationError(
+                f"A single value for column '{c[1]}' in table '{c[0]}' cannot be determined. This can happen when a "
+                "measure or function formula refers to a column that contains many values without specifying an "
+                "aggregation such as min, max, count, or sum to get a single result.")
         return (c[0].lower(), c[1].lower()) in rolled
 
     def _with_rolled_up(self, rolled: frozenset, fn):
@@ -23641,37 +23663,37 @@ class DAXEngine:
             self._rolled_up = saved
 
     def _fn_summarize_rollup(self, args_str: str, ctx: DAXContext):
-        """SUMMARIZE(table, columns..., ROLLUP(item, ...), name, expression, ...): its levels (_rollup_by_levels), an
-        item a column or ROLLUPGROUP(columns). ROLLUPGROUP outside ROLLUP raises the message Desktop gives in
-        SUMMARIZECOLUMNS (measured there, not in SUMMARIZE)."""
+        """SUMMARIZE(table, columns..., ROLLUP(item, ...), columns..., name, expression, ...): its levels
+        (_rollup_by_levels), an item a column or ROLLUPGROUP(columns). ROLLUPGROUP outside ROLLUP raises the message
+        Desktop gives in SUMMARIZECOLUMNS (measured there, not in SUMMARIZE)."""
         parts = self._split_args(args_str)
         if not parts:
             return None
-        plain, items, rest, seen_rollup = [], [], [], False
+        entries, calls, rest = [], [], []
         for a in parts[1:]:
             st = a.strip()
-            up = st.upper()
-            if up.startswith('ROLLUPGROUP') and st.endswith(')'):
-                raise _DAXEvaluationError(self._ROLLUPGROUP_ALONE)
-            if up.startswith('ROLLUP') and st.endswith(')') and up[6:].lstrip().startswith('('):
-                if seen_rollup or rest:
-                    self.unsupported_functions.add('SUMMARIZE with ROLLUP in this place')
-                    return None
-                seen_rollup = True
-                for x in self._split_args(st[st.index('(') + 1:-1]):
-                    cols = self._rollup_item_columns(x, ctx)
-                    if cols is None:
-                        self.unsupported_functions.add('ROLLUP of this item')
-                        return None
-                    items.append(cols)
+            if rest:
+                rest.append(st)
                 continue
-            if not rest and not seen_rollup and not _FULL_STRING_LITERAL.match(st):
-                c = self._rollup_column(st, ctx)
-                if c is not None:
-                    plain.append(c)
-                    continue
-            rest.append(st)
-        if not seen_rollup:
+            if _ROLLUP_GROUP_CALL.match(st):
+                raise _DAXEvaluationError(self._ROLLUPGROUP_ALONE)
+            if _ROLLUP_ONLY_CALL.match(st) and st.endswith(')'):
+                if calls:
+                    self.unsupported_functions.add('SUMMARIZE with two ROLLUPs')
+                    return None
+                items = [self._rollup_item_columns(x, ctx) for x in self._split_args(st[st.index('(') + 1:-1])]
+                if not items or any(it is None for it in items):
+                    self.unsupported_functions.add('ROLLUP of this item')
+                    return None
+                calls.append((items, [None] * len(items)))
+                entries.append(('call', 0))
+                continue
+            c = None if _FULL_STRING_LITERAL.match(st) else self._rollup_column(st, ctx)
+            if c is not None:
+                entries.append(('col', c))
+            else:
+                rest.append(st)
+        if not calls:
             return self._with_rolled_up(frozenset(), lambda: self._fn_summarize(args_str, ctx))
 
         def evaluate(cols, rolled):
@@ -23679,67 +23701,76 @@ class DAXEngine:
                 return self._with_rolled_up(rolled, lambda: self._summarize_grand_row(parts[0], rest, ctx))
             text = ", ".join([parts[0].strip(), *(f"'{t}'[{c}]" for t, c in cols), *rest])
             return self._with_rolled_up(rolled, lambda: self._fn_summarize(text, ctx))
-        return self._rollup_by_levels(plain, items, [None] * len(items), evaluate)
+        return self._rollup_by_levels(entries, calls, evaluate)
 
     def _summarize_grand_row(self, table: str, rest: list, ctx: DAXContext) -> Any:
-        """A roll-up's grand-total row of SUMMARIZE over a model table: its name, expression pairs evaluated in the
-        table's filter context, one row (Power BI Desktop 2.157: (BLANK, 6, TRUE) above). Over a table expression
-        the expressions would see its rows only: not supported here."""
-        ref = table.strip()
-        name = ref[1:-1].replace("''", "'") if ref.startswith("'") and ref.endswith("'") else ref
-        tname = ctx.model_table(name)        # the name itself when no table has it
-        if tname not in ctx.tables or len(rest) % 2 or not all(_FULL_STRING_LITERAL.match(n.strip()) for n in rest[::2]):
-            self.unsupported_functions.add('a ROLLUP grand total over a table expression')
+        """A ROLLUP's grand-total row of SUMMARIZE: each expression over the table's rows, as one group of all of
+        them (CALCULATE(expression, table)). Power BI Desktop 2.157 (2026-12-07): SUMMARIZE(FILTER(Opp, Opp[Rank] >
+        1), ROLLUP(Opp[Name]), "t", SUM(Opp[Rank])) totals 5. Over a table with no row it isn't measured."""
+        if len(rest) % 2 or not all(_FULL_STRING_LITERAL.match(n.strip()) for n in rest[::2]):
+            self.unsupported_functions.add('a ROLLUP grand total of these arguments')
             return None
-        row = {n.strip()[1:-1].replace('""', '"'): _scalarize(self._eval_expr(e, ctx)) for n, e in zip(rest[::2], rest[1::2])}
+        rows = self._table_rows(table.strip(), ctx)
+        if not rows:
+            self.unsupported_functions.add('a ROLLUP grand total over no row')
+            return None
+        row = {n.strip()[1:-1].replace('""', '"'): _scalarize(self._eval_expr(f"CALCULATE({e.strip()}, {table.strip()})", ctx))
+               for n, e in zip(rest[::2], rest[1::2])}
         row['__added__'] = frozenset(row)
         return [row]
 
     def _sumcols_rollup(self, args: list, ctx: DAXContext) -> Any:
         """SUMMARIZECOLUMNS with ROLLUPADDISSUBTOTAL(item, "name", ...) among its group columns, an item a column or
         ROLLUPGROUP(columns): its levels (_rollup_by_levels) with each item's flag column; ROLLUPGROUP outside it is
-        Desktop's error ("ROLLUPGROUP function can only be used in the ROLLUP function.", measured)."""
-        plain, items, flags, rest = [], [], [], []
+        Desktop's error ("ROLLUPGROUP function can only be used in the ROLLUP function.", measured). ISSUBTOTAL
+        isn't SUMMARIZECOLUMNS': no roll-up state is set (Desktop: "A single value for column ... cannot be
+        determined" at the total row)."""
+        entries, calls, rest = [], [], []
         for a in args:
             st = a.strip()
-            up = st.upper()
             if rest:
                 rest.append(st)
-            elif up.startswith('ROLLUPGROUP') and st.endswith(')'):
+            elif _ROLLUP_GROUP_CALL.match(st):
                 raise _DAXEvaluationError(self._ROLLUPGROUP_ALONE)
-            elif up.startswith('ROLLUPADDISSUBTOTAL') and st.endswith(')'):
+            elif _ROLLUP_CALL.match(st) and st.endswith(')'):
                 inner = self._split_args(st[st.index('(') + 1:-1])
                 if len(inner) % 2:
                     self.unsupported_functions.add('ROLLUPADDISSUBTOTAL with a filter argument')
                     return None
+                items, names = [], []
                 for x, nm in zip(inner[::2], inner[1::2]):
                     cols = self._rollup_item_columns(x, ctx)
                     if cols is None or not _FULL_STRING_LITERAL.match(nm.strip()):
                         self.unsupported_functions.add('ROLLUPADDISSUBTOTAL of this item')
                         return None
                     items.append(cols)
-                    flags.append(nm.strip()[1:-1].replace('""', '"'))
+                    names.append(nm.strip()[1:-1].replace('""', '"'))
+                calls.append((items, names))
+                entries.append(('call', len(calls) - 1))
             else:
                 c = self._rollup_column(st, ctx)
-                if c is not None and items:
-                    # a group column after ROLLUPADDISSUBTOTAL: its place among the levels isn't measured
-                    self.unsupported_functions.add('a group column after ROLLUPADDISSUBTOTAL')
-                    return None
                 if c is not None:
-                    plain.append(c)
+                    entries.append(('col', c))
                 else:
                     rest.append(st)
+        if not calls:
+            # a ROLLUPGROUP or ROLLUPADDISSUBTOTAL call among the expressions, not the group columns (outside review:
+            # evaluating the rest again recursed without end)
+            self.unsupported_functions.add('ROLLUPADDISSUBTOTAL or ROLLUPGROUP outside the group columns')
+            return None
+        no_expr = not any(_FULL_STRING_LITERAL.match(a) for a in rest)
 
-        def evaluate(cols, rolled):
-            if not cols and not any(_FULL_STRING_LITERAL.match(a) for a in rest):
-                # no expression: the grand total is one row (Desktop: COUNTROWS(SUMMARIZECOLUMNS(
-                # ROLLUPADDISSUBTOTAL(K[grp], "T"))) is 4 over 3 groups; tests/test_dax_conformance.py)
+        def evaluate(cols, _rolled):
+            if not cols and no_expr:
+                # no expression: the grand total is a row even under an empty filter (Desktop:
+                # SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Name], "s"), FILTER(VALUES(Opp[Rank]), Opp[Rank] > 5)) is
+                # (BLANK, TRUE); COUNTROWS(SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(K[grp], "T"))) is 4 over 3 groups)
                 return [{'__added__': frozenset()}]
             if not cols:
-                return self._with_rolled_up(rolled, lambda: self._summarizecolumns_no_group(list(rest), ctx))
+                return self._with_rolled_up(None, lambda: self._summarizecolumns_no_group(list(rest), ctx))
             text = ", ".join([*(f"'{t}'[{c}]" for t, c in cols), *rest])
-            return self._with_rolled_up(rolled, lambda: self._fn_summarizecolumns_rows(text, ctx))
-        return self._rollup_by_levels(plain, items, flags, evaluate)
+            return self._with_rolled_up(None, lambda: self._fn_summarizecolumns_rows(text, ctx))
+        return self._rollup_by_levels(entries, calls, evaluate)
 
     def _fn_summarize(self, args_str: str, ctx: DAXContext, rows_filter: bool = True) -> Any:
         """SUMMARIZE (_fn_summarize_rows), which marks its own extension
@@ -24236,8 +24267,7 @@ class DAXEngine:
 
     def _sumcols_grouped_columns(self, args: list, ctx: DAXContext) -> set:
         """SUMMARIZECOLUMNS' group-by columns, (table, column) lower-cased:
-        its leading column references, and the columns ROLLUPADDISSUBTOTAL
-        and ROLLUPGROUP name among them."""
+        its column references; not the columns a roll-up groups by."""
         out: set = set()
 
         def column(text: str):
@@ -24249,16 +24279,11 @@ class DAXEngine:
             return ref if isinstance(ref, tuple) and len(ref) == 2 else None
 
         def rollup(text: str) -> bool:
+            # a column grouped only inside a roll-up isn't a group-by column for NONVISUAL: Power BI Desktop 2.157
+            # (2026-12-07, #405): SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Rank], "s"), NONVISUAL(TREATAS({1},
+            # Opp[Rank])), "t", SUM(Opp[Rank])) is "NONVISUAL function cannot be applied on non group-by columns."
             st = text.strip()
-            if not (st.upper().startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) and st.endswith(')')):
-                return False
-            for inner in self._split_args(st[st.index('(') + 1:-1]):
-                ref = column(inner)
-                if ref is not None:
-                    out.add((str(ref[0]).lower(), str(ref[1]).lower()))
-                else:
-                    rollup(inner)       # ROLLUPGROUP inside ROLLUPADDISSUBTOTAL
-            return True
+            return bool(_ROLLUP_CALL.match(st)) and st.endswith(')')
 
         for a in args:
             if rollup(a):
@@ -24295,6 +24320,10 @@ class DAXEngine:
     def _fn_summarizecolumns_rows(self, args_str: str, ctx: DAXContext) -> Any:
         """SUMMARIZECOLUMNS(groupBy1, ..., name, expression) — summarize with measures.
         Simplified: treats it like SUMMARIZE for the group-by columns."""
+        if getattr(self, '_rolled_up', None) is not None:
+            # within a SUMMARIZE's ROLLUP: ISSUBTOTAL isn't SUMMARIZECOLUMNS', which rolls nothing up of the outer
+            # call's (outside review of #405)
+            return self._with_rolled_up(None, lambda: self._fn_summarizecolumns_rows(args_str, ctx))
         args = self._split_args(args_str)
         if not args:
             return []
@@ -24367,9 +24396,8 @@ class DAXEngine:
                 continue
             kept.append(a)
         args = kept
-        # ROLLUPADDISSUBTOTAL(col, "name"): group by col, then append one
-        # subtotal row (Desktop golden: 3 groups + 1 subtotal = 4).
-        if any(a.strip().upper().startswith(('ROLLUPADDISSUBTOTAL', 'ROLLUPGROUP')) for a in args):
+        # ROLLUPADDISSUBTOTAL, ROLLUPGROUP: by levels (_sumcols_rollup)
+        if any(_ROLLUP_CALL.match(a.strip()) for a in args):
             return self._sumcols_rollup(args, ctx)
         # Find group-by columns (column refs) vs name/expression pairs (string, expression)
         group_refs = []

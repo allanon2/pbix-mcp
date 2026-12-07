@@ -110,6 +110,15 @@ def test_medianx_over_a_table_and_a_number_still_answers():
     assert _value('EVALUATE ROW("v", MEDIANX(FILTER(Opp, Opp[Rank] > 1), Opp[Rank]))') == [[2.5]]
 
 
+def test_nonvisual_on_a_rolled_up_column_is_desktops_error():
+    # a column grouped only inside ROLLUPADDISSUBTOTAL isn't a group-by column for NONVISUAL: Power BI Desktop 2.157
+    # (2026-12-07, pivot-studio #405, leftovers-405-review.json rv_nv_total)
+    with pytest.raises(DAXEvaluationError) as e:
+        _run('EVALUATE SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Rank], "s"), NONVISUAL(TREATAS({1}, Opp[Rank])), '
+             '"t", SUM(Opp[Rank]))')
+    assert "NONVISUAL function cannot be applied on non group-by columns." in str(e.value)
+
+
 def test_nonvisual_on_a_grouped_column_still_filters_and_a_filter_table_is_checked_too():
     assert _value('EVALUATE SUMMARIZECOLUMNS(Opp[Rank], NONVISUAL(TREATAS({1}, Opp[Rank])), '
                   '"t", SUM(Opp[Rank]))') == [[1, 1]]
@@ -127,10 +136,6 @@ def test_nonvisual_on_a_grouped_column_still_filters_and_a_filter_table_is_check
     ('EVALUATE ROW("v", SUMX(ADDCOLUMNS(VALUES(Opp[Rank]), "Name", 5), VAR v = [Name] RETURN IF(v = 5, 1, 0)))',
      [[3]]),
     ('EVALUATE ROW("v", MEDIANX(SELECTCOLUMNS(Opp, "Name", Opp[Rank]), [Name]))', [[2]]),
-    # a grouped column inside ROLLUPADDISSUBTOTAL (ROLLUPGROUP is refused as unsupported before this rule;
-    # counted: a rolled-up table as the query's result is another gap, "rows of different columns")
-    ('EVALUATE ROW("v", COUNTROWS(SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(Opp[Rank], "s"), '
-     'NONVISUAL(TREATAS({1}, Opp[Rank])), "t", SUM(Opp[Rank]))))', [[2]]),
     # a table name with a dot in it is not refused, and its filter applies (pivot-studio #405; Desktop's answer on its
     # own model is in tests/test_dax_dotted_names.py)
     ("EVALUATE SUMMARIZECOLUMNS('dbo.T'[K], NONVISUAL(FILTER(VALUES('dbo.T'[K]), 'dbo.T'[K] = \"a\")), "

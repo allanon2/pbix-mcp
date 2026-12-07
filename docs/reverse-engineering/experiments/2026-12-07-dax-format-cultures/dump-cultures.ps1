@@ -8,7 +8,7 @@ using System; using System.Globalization; using System.IO; using System.Runtime.
 public static class CultureDump {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int LocaleNameToLCID(string name, int flags);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int ResolveLocaleName(string name, StringBuilder buf, int n);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetLocaleInfoEx(string name, uint type, StringBuilder buf, int n);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetLocaleInfoEx(string name, uint type, StringBuilder buf, int n);
     static string Hex(string s) { var b = new StringBuilder(); foreach (char c in s) b.Append(((int)c).ToString("x4")); return b.Length == 0 ? "-" : b.ToString(); }
     static void Put(StringBuilder o, string c, string p, string v) { o.Append(c).Append('\t').Append(p).Append('\t').Append(v == null ? "null" : Hex(v)).Append('\n'); }
     public static void Run(string[] names, string outPath) {
