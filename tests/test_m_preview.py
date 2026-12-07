@@ -209,3 +209,52 @@ def test_a_function_query_calling_itself_is_no_cycle(model):
     assert json.loads(server.pbix_set_partition_m(model, "Other", "let f = (n) => Table.RowCount(Other) in f(1)"))["success"]
     p = preview_step(model, "let S = Other in S", "S")
     assert (p.kind, p.message) == ("error", CYCLIC)
+
+
+def test_the_cyclic_reference_has_no_detail(model):
+    from pbix_mcp import server
+    from pbix_mcp.refresh import _evaluating
+    from pbix_mcp.m import MError
+    with pytest.raises(MError) as e:
+        with _evaluating({"Q"}, "Q"):
+            pass
+    assert (e.value.reason, e.value.message, e.value.detail) == ("Expression.Error", CYCLIC, None)
+
+
+def test_a_failing_query_read_twice_keeps_its_own_error(model):
+    # the in-progress mark is cleared when a query fails: a second read is its error again, never a cycle
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'error "x"'))["success"]
+    p = preview_step(model, "let a = try Other otherwise 0, b = Other in b", "b")
+    assert (p.kind, p.message) == ("error", "x")
+
+
+def test_a_query_that_failed_on_a_cycle_keeps_that_failure(model):
+    # Desktop keeps a member's failure in its slot (RecordInstruction.Force): Sales failed reading Other while Other
+    # was in progress, and a later read of Sales is that failure, not a fresh evaluation
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let r = try Sales otherwise 0 in r + 1"))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "Other"))["success"]
+    p = preview_step(model, "let a = Other, b = Sales in {a, b}", None)
+    assert p.kind == "value" and p.value[0] == 1
+    assert isinstance(p.value[1], CellError) and p.value[1].error.message == CYCLIC
+
+
+def test_a_refreshed_table_failing_on_a_cycle_through_another_query(model):
+    from pbix_mcp import server
+    from pbix_mcp.refresh import RefreshError, refresh_tables
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "Sales"))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "Other"))["success"]
+    with pytest.raises(RefreshError) as e:
+        refresh_tables(model, ["Other"])
+    assert e.value.message.endswith(CYCLIC)
+
+
+def test_a_lazy_self_read_past_evaluation_is_an_error_never_a_crash(model):
+    # #398's review: the query's value returns before its cells are read; a cell reading the query's own rows recurses.
+    # Desktop's lazy cells answer 1 (RowCount forces none); the fork's eager cells can't, and say so as evaluate does
+    from pbix_mcp import server
+    m = 'Table.AddColumn(#table({"a"}, {{1}}), "n", each Table.RowCount(Other))'
+    assert json.loads(server.pbix_set_partition_m(model, "Other", m))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert (p.kind, p.message) == ("error", "Evaluation nested too deeply.")

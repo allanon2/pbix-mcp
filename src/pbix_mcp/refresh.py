@@ -179,18 +179,16 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
     info = server._ensure_open(alias)
     meta = _Metadata(info)
     cache: dict[str, Any] = {}
+    failed: dict[str, MError] = {}
     running: set[str] = set()
 
     def resolve(name: str) -> Any:
-        if name not in cache:
-            texts = meta.m.get(name)
-            if not texts:
-                raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-            with _evaluating(running, name):
-                cache[name] = _append([evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture,
-                                                files=files, web=web, python=python, count_runes=meta.count_runes)
-                                       for t in texts], name)
-        return cache[name]
+        texts = meta.m.get(name)
+        if not texts:
+            raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
+        return _member(cache, failed, running, name, name, lambda: _append(
+            [evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture, files=files, web=web,
+                      python=python, count_runes=meta.count_runes) for t in texts], name))
 
     try:
         tree = compile_document(text, known=meta.m.__contains__,   # its source errors before it runs (#369)
@@ -217,6 +215,8 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         return StepPreview("notRun", message=str(e))
     except EngineFailure as e:                    # the editor's own words for it are unmeasured: the .NET message
         return StepPreview("error", reason=None, message=e.message)
+    except RecursionError:                        # a lazy value reading itself past evaluation, as evaluate says it
+        return StepPreview("error", reason="Expression.Error", message=NESTED_TOO_DEEPLY)
     except Refusal as e:                          # what the evaluator hasn't ported, never an M error (#399)
         return StepPreview("refused", message=e.message)
     except MError as e:
@@ -277,24 +277,22 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
 
     # 1. Every named table's data, before anything calculated reads it.
     cache: dict[tuple[str, bool], Any] = {}
+    failed: dict[tuple[str, bool], MError] = {}
     running: set[str] = set()              # by name: the refreshed table's own read of itself is a cycle too
 
     def resolve(name: str, own: bool = False) -> Any:
         # own: the table being refreshed, whose source errors (#354: a duplicate name) fail it before it runs
-        if (name, own) not in cache:
-            texts = meta.m.get(name)
-            if not texts:
-                raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-            if own:
-                elsewhere = _imported_elsewhere(meta, name)
-                read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
-            else:
-                read = referenced_document
-            with _evaluating(running, name):
-                cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
-                                                     web=web, python=python, count_runes=meta.count_runes)
-                                            for t in texts], name)
-        return cache[name, own]
+        texts = meta.m.get(name)
+        if not texts:
+            raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
+        if own:
+            elsewhere = _imported_elsewhere(meta, name)
+            read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
+        else:
+            read = referenced_document
+        return _member(cache, failed, running, (name, own), name, lambda: _append(
+            [evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
+                      count_runes=meta.count_runes) for t in texts], name))
 
     for name in names:
         if name not in meta.partition_m:
@@ -321,6 +319,8 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             raise RefreshError(name, str(e)) from None
         except EngineFailure as e:                # Desktop's whole refresh fails with .NET's message (#396)
             raise RefreshError(name, e.message) from None
+        except RecursionError:                    # a lazy value reading itself past evaluation (#398's review)
+            raise RefreshError(name, f"[Expression.Error] {NESTED_TOO_DEEPLY}") from None
         rows = [[_stored(v) for v in r] for r in rows]
         work[name] = {"columns": [n for n, _, _ in data], "rows": rows}
         result.tables[name] = len(rows)
@@ -386,6 +386,28 @@ def _recalculate(server: Any, alias: str, info: dict, ctx: dict, meta: "_Metadat
     new_ctx = dict(ctx)
     new_ctx["tables"] = dict(work)
     server._dax_cache[alias] = new_ctx      # one assignment: readers see the old context or the new one
+
+
+NESTED_TOO_DEEPLY = "Evaluation nested too deeply."
+
+
+def _member(cache: dict, failed: dict, running: set[str], key: Any, name: str, compute: Callable[[], Any]) -> Any:
+    """A section member's value, evaluated once (#398). Its M error is kept as Desktop's RecordInstruction.Force keeps
+    a member's failure: a later read raises it again, never a fresh evaluation (a query that failed reading another
+    while that one was in progress stays failed). The cyclic reference raised on entering a member in progress
+    belongs to the reader, so it is never kept as that member's. Signals (a source, a script, a refusal) are not M
+    errors and aren't kept."""
+    if key in cache:
+        return cache[key]
+    if key in failed:
+        raise failed[key]
+    with _evaluating(running, name):
+        try:
+            cache[key] = compute()
+        except MError as e:
+            failed[key] = e
+            raise
+    return cache[key]
 
 
 @contextmanager
