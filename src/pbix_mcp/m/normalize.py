@@ -202,8 +202,9 @@ def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.No
             # costing a fold per level can't); one whose read raises stays the record's field read, the error
             # raised where it's read (MN1, measured mn_let_error)
             try:
-                return Const(ev.lookup(node.name, scope))
-            except MError:
+                return Const(_unrowed(ev.lookup, node.name, scope))   # the member's own M, without the row type
+            except Exception:                            # any failure (an M error, a refusal, a script not run):
+                # Desktop reads the member lazily, so it stays the record's field read, failing only where it's read
                 return ast.FieldAccess(Const(Record(dict(s.names))), node.name)
     if isinstance(node, ast.Identifier) and (node.predefined or node.name not in bound):
         try:
@@ -323,8 +324,8 @@ def fold(node: ast.Node, ev: Any) -> ast.Node:
         if node.name in rec.fields:
             try:
                 return Const(rec[node.name])
-            except MError:
-                return node
+            except Exception:                            # left unfolded (CFV 362-376): it fails only where it's
+                return node                              # read, a refusal or a script not run included (deferred)
         return Const(None) if node.optional else node
     if isinstance(node, ast.If) and _is_const(node.condition) and isinstance(node.condition.value, bool):  # MN13
         return node.then if node.condition.value else node.otherwise

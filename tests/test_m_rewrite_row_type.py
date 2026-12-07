@@ -81,3 +81,12 @@ def test_a_nested_parameter_named_like_the_row_keeps_typed_functions_rewritten()
     t = 'let c = Table.Column(#table(type table [a = Int64.Type], {{1}}), "a") in '
     assert evaluate(t + 'Type.ListItem(Value.Type(List.Transform(c, each ((_) => ((y as number) => y)(_))(_)))) '
                         '= Int64.Type') is True
+
+
+def test_a_refused_member_never_read_stays_unread():
+    # a captured let member the fork refuses (Python.Execute) stays the record's field read: a helper that never
+    # reads it still inlines, and the query answers (db64e8a's leftovers review)
+    m = ('let p = Python.Execute("x"), h = (x) => if false then p else x, '
+         'c = Table.Column(#table(type table [a = Int64.Type], {{1}}), "a") in '
+         'Type.ListItem(Value.Type(List.Transform(c, h))) = Int64.Type')
+    assert evaluate(m) is True
