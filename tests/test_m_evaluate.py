@@ -51,8 +51,9 @@ class TestLanguage:
         assert evaluate('let a = error "never", b = 2 in b') == 2
 
     def test_a_step_that_refers_to_itself_is_an_error(self):
-        with pytest.raises(MError, match="cyclic"):
+        with pytest.raises(MError) as e:        # #398: RecordInstruction.Force's text
             evaluate("let a = a + 1 in a")
+        assert (e.value.reason, e.value.message) == ("Expression.Error", "A cyclic reference was encountered during evaluation.")
 
     def test_record_fields_see_each_other(self):
         assert evaluate("[a = 1, b = a + 1][b]") == 2

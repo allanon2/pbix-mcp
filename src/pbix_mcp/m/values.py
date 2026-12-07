@@ -39,6 +39,11 @@ def refused(error: MError) -> Refusal:
     return Refusal(error.reason, error.message, error.detail)
 
 
+# A value read while it is computed: RecordInstruction.Force and RecordValue's recursion guard, the linker's
+# exports and the firewall's cyclic partition all say this (ValueException_CyclicReference; #398)
+CYCLIC_REFERENCE = "A cyclic reference was encountered during evaluation."
+
+
 class EngineFailure(Exception):
     """A .NET exception escaping Power Query's engine (not an M error): Desktop's whole refresh fails with its message
     (pivot-studio #396: FirstN's accumulator with a negative count). Deliberately not an MError: no ``try`` absorbs it."""
@@ -153,7 +158,7 @@ class Thunk:
 
     def get(self) -> Any:
         if self._state == 1:
-            raise MError("Expression.Error", "A value refers to itself (a cyclic reference).")
+            raise MError("Expression.Error", CYCLIC_REFERENCE)
         if self._state == 0:
             self._state = 1
             try:

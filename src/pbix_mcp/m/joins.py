@@ -14,7 +14,7 @@ from .table_ops import (SortedTable, _as_table, _bucket, _cast, _error, _expand_
                         _is_number, _kind_name, _refs, carry_keys, lax_compare, normalized, sort_order, table_keys,
                         translates, unordered)
 from .tables import row_record
-from .values import (ANY, CellError, ErrorRow, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, force,
+from .values import (ANY, CYCLIC_REFERENCE, CellError, ErrorRow, Function, LazyTable, MError, MType, ReadErrorRow, Record, Table, force,
                      keep_row)
 
 # J2: JoinKind's M numbers (LeftSemi and RightSemi exported too).
@@ -359,7 +359,7 @@ class _Right:
     def get(self) -> Table:
         if self.table is None:
             if self.busy and self.guard:
-                raise _error("A cyclic reference was encountered during evaluation.")
+                raise _error(CYCLIC_REFERENCE)
             self.busy = True
             try:
                 t = _as_table(self.value.invoke([]))

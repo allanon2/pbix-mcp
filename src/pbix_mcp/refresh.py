@@ -35,8 +35,9 @@ import json
 import os
 import sqlite3
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional, Sequence, Union
+from typing import Any, Callable, Iterator, Optional, Sequence, Union
 
 from pbix_mcp.m import (
     EngineFailure,
@@ -51,7 +52,7 @@ from pbix_mcp.m import (
     evaluate,
     referenced_document,
 )
-from pbix_mcp.m.values import Record
+from pbix_mcp.m.values import CYCLIC_REFERENCE, Record
 from pbix_mcp.m.load import load_rows
 
 # AMO Column data type -> pbix_mcp.m.load's names, and the calc-column materializer's.
@@ -178,15 +179,17 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
     info = server._ensure_open(alias)
     meta = _Metadata(info)
     cache: dict[str, Any] = {}
+    running: set[str] = set()
 
     def resolve(name: str) -> Any:
         if name not in cache:
             texts = meta.m.get(name)
             if not texts:
                 raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-            cache[name] = _append([evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture,
-                                            files=files, web=web, python=python, count_runes=meta.count_runes)
-                                   for t in texts], name)
+            with _evaluating(running, name):
+                cache[name] = _append([evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture,
+                                                files=files, web=web, python=python, count_runes=meta.count_runes)
+                                       for t in texts], name)
         return cache[name]
 
     try:
@@ -274,6 +277,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
 
     # 1. Every named table's data, before anything calculated reads it.
     cache: dict[tuple[str, bool], Any] = {}
+    running: set[str] = set()              # by name: the refreshed table's own read of itself is a cycle too
 
     def resolve(name: str, own: bool = False) -> Any:
         # own: the table being refreshed, whose source errors (#354: a duplicate name) fail it before it runs
@@ -286,8 +290,10 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
                 read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
             else:
                 read = referenced_document
-            cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
-                                                 web=web, python=python, count_runes=meta.count_runes) for t in texts], name)
+            with _evaluating(running, name):
+                cache[name, own] = _append([evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files,
+                                                     web=web, python=python, count_runes=meta.count_runes)
+                                            for t in texts], name)
         return cache[name, own]
 
     for name in names:
@@ -380,6 +386,20 @@ def _recalculate(server: Any, alias: str, info: dict, ctx: dict, meta: "_Metadat
     new_ctx = dict(ctx)
     new_ctx["tables"] = dict(work)
     server._dax_cache[alias] = new_ctx      # one assignment: readers see the old context or the new one
+
+
+@contextmanager
+def _evaluating(running: set[str], name: str) -> Iterator[None]:
+    """A section member under evaluation (#398): Desktop's RecordValue marks its slot while the member computes, so a
+    read of the query's own name meanwhile, directly or through other queries, is its cyclic reference, never a
+    re-evaluation until Python's recursion limit. A finished member (a function value calling itself) is no cycle."""
+    if name in running:
+        raise MError("Expression.Error", CYCLIC_REFERENCE)
+    running.add(name)
+    try:
+        yield
+    finally:
+        running.discard(name)
 
 
 def _append(tables: list[Any], name: str) -> Any:

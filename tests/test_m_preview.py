@@ -166,3 +166,46 @@ def test_an_edited_querys_own_stored_copy_isnt_another_query(model):
     assert (p.kind, p.message) == ("error", UNKNOWN)
     p = preview_step(model, edited, None)                         # Other's stored copy uses it too: refused
     assert p.kind == "refused" and "not supported yet" in p.message     # never an M error (#399)
+
+
+# #398: a query reading its own name, while it's evaluated, is Desktop's cyclic reference (RecordValue's recursion
+# guard, RecordInstruction.Force, the firewall's cyclic partition: one text), not Python's recursion limit
+CYCLIC = "A cyclic reference was encountered during evaluation."
+
+
+def test_a_query_reading_itself_is_a_cyclic_reference(model):
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let a = Other in a"))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)
+    p = preview_step(model, "let a = Other in a", None, query="Other")      # the query's own edited copy
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)
+
+
+def test_two_queries_reading_each_other_are_a_cyclic_reference(model):
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "Sales"))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "Other"))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)
+
+
+def test_a_refreshed_query_reading_itself_fails_its_refresh_with_the_cyclic_reference(model):
+    from pbix_mcp import server
+    from pbix_mcp.refresh import RefreshError, refresh_tables
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let a = Other in a"))["success"]
+    with pytest.raises(RefreshError) as e:
+        refresh_tables(model, ["Other"])
+    assert e.value.message.endswith(CYCLIC)
+
+
+def test_a_function_query_calling_itself_is_no_cycle(model):
+    # its value is the function: a call after the query is evaluated reads a value that exists
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "(n) => if n = 0 then 0 else 1 + Sales(n - 1)"))["success"]
+    p = preview_step(model, "let S = Sales(3) in S", "S")
+    assert (p.kind, p.value) == ("value", 3)
+    # a call made while the query itself is still evaluating reads it unfinished: the cyclic reference
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let f = (n) => Table.RowCount(Other) in f(1)"))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert (p.kind, p.message) == ("error", CYCLIC)
