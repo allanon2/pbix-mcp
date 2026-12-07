@@ -35,9 +35,8 @@ import json
 import os
 import sqlite3
 import tempfile
-from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator, Optional, Sequence, Union
+from typing import Any, Callable, Optional, Sequence, Union
 
 from pbix_mcp.m import (
     EngineFailure,
@@ -178,15 +177,15 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
 
     info = server._ensure_open(alias)
     meta = _Metadata(info)
-    cache: dict[str, Any] = {}
-    failed: dict[str, MError] = {}
-    running: set[str] = set()
+    section = _Section()
+    if query is not None:                  # the text IS that member: reading its name meanwhile is a cycle (#398)
+        section.running.add(query)
 
     def resolve(name: str) -> Any:
         texts = meta.m.get(name)
         if not texts:
             raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
-        return _member(cache, failed, running, name, name, lambda: _append(
+        return section.member(name, name, lambda: _append(
             [evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture, files=files, web=web,
                       python=python, count_runes=meta.count_runes) for t in texts], name))
 
@@ -276,9 +275,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
     work: dict[str, dict] = dict(ctx["tables"])
 
     # 1. Every named table's data, before anything calculated reads it.
-    cache: dict[tuple[str, bool], Any] = {}
-    failed: dict[tuple[str, bool], MError] = {}
-    running: set[str] = set()              # by name: the refreshed table's own read of itself is a cycle too
+    section = _Section()                   # by name: the refreshed table's own read of itself is a cycle too
 
     def resolve(name: str, own: bool = False) -> Any:
         # own: the table being refreshed, whose source errors (#354: a duplicate name) fail it before it runs
@@ -290,11 +287,12 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
         else:
             read = referenced_document
-        return _member(cache, failed, running, (name, own), name, lambda: _append(
+        return section.member((name, own), name, lambda: _append(
             [evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
                       count_runes=meta.count_runes) for t in texts], name))
 
     for name in names:
+        section.begin()                    # each table's partition is its own evaluation, as Desktop's
         if name not in meta.partition_m:
             raise RefreshError(name, "it has no M partition to refresh")
         if name in meta.other_partitions:
@@ -391,37 +389,52 @@ def _recalculate(server: Any, alias: str, info: dict, ctx: dict, meta: "_Metadat
 NESTED_TOO_DEEPLY = "Evaluation nested too deeply."
 
 
-def _member(cache: dict, failed: dict, running: set[str], key: Any, name: str, compute: Callable[[], Any]) -> Any:
-    """A section member's value, evaluated once (#398). Its M error is kept as Desktop's RecordInstruction.Force keeps
-    a member's failure: a later read raises it again, never a fresh evaluation (a query that failed reading another
-    while that one was in progress stays failed). The cyclic reference raised on entering a member in progress
-    belongs to the reader, so it is never kept as that member's. Signals (a source, a script, a refusal) are not M
-    errors and aren't kept."""
-    if key in cache:
-        return cache[key]
-    if key in failed:
-        raise failed[key]
-    with _evaluating(running, name):
+class _Section:
+    """The model's queries as one evaluation's section members (#398).
+
+    A member read while it is being evaluated (by its own name, directly or through other queries) is Desktop's
+    cyclic reference: RecordValue marks the slot while the member computes. The mark is checked before any cached
+    value, so a member never reads a copy of itself. A finished member, such as a function value calling itself, is
+    not a cycle.
+
+    A member's M error is kept for the rest of the evaluation, as RecordInstruction.Force keeps a failure: a later
+    read raises it again. The cyclic reference raised on entering a member in progress belongs to the reader, so it
+    is never kept as that member's. Signals (a source, a script, a refusal) are not M errors and aren't kept.
+
+    A refresh evaluates each table's partition on its own (``begin``), and a cycle depends on the path that met it.
+    Failures, and values computed through a caught cycle, therefore last one evaluation. Other values are kept
+    across the refresh's tables, as before."""
+
+    def __init__(self) -> None:
+        self.shared: dict[Any, Any] = {}
+        self.begin()
+
+    def begin(self) -> None:
+        self.local: dict[Any, Any] = {}
+        self.failed: dict[Any, MError] = {}
+        self.running: set[str] = set()
+        self.cycles = 0
+
+    def member(self, key: Any, name: str, compute: Callable[[], Any]) -> Any:
+        if name in self.running:
+            self.cycles += 1
+            raise MError("Expression.Error", CYCLIC_REFERENCE)
+        for kept in (self.shared, self.local):
+            if key in kept:
+                return kept[key]
+        if key in self.failed:
+            raise self.failed[key]
+        before = self.cycles
+        self.running.add(name)
         try:
-            cache[key] = compute()
+            value = compute()
         except MError as e:
-            failed[key] = e
+            self.failed[key] = e
             raise
-    return cache[key]
-
-
-@contextmanager
-def _evaluating(running: set[str], name: str) -> Iterator[None]:
-    """A section member under evaluation (#398): Desktop's RecordValue marks its slot while the member computes, so a
-    read of the query's own name meanwhile, directly or through other queries, is its cyclic reference, never a
-    re-evaluation until Python's recursion limit. A finished member (a function value calling itself) is no cycle."""
-    if name in running:
-        raise MError("Expression.Error", CYCLIC_REFERENCE)
-    running.add(name)
-    try:
-        yield
-    finally:
-        running.discard(name)
+        finally:
+            self.running.discard(name)
+        (self.shared if self.cycles == before else self.local)[key] = value
+        return value
 
 
 def _append(tables: list[Any], name: str) -> Any:

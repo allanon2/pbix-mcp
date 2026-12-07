@@ -213,11 +213,12 @@ def test_a_function_query_calling_itself_is_no_cycle(model):
 
 def test_the_cyclic_reference_has_no_detail(model):
     from pbix_mcp import server
-    from pbix_mcp.refresh import _evaluating
+    from pbix_mcp.refresh import _Section
     from pbix_mcp.m import MError
+    section = _Section()
+    section.running.add("Q")
     with pytest.raises(MError) as e:
-        with _evaluating({"Q"}, "Q"):
-            pass
+        section.member("Q", "Q", lambda: 1)
     assert (e.value.reason, e.value.message, e.value.detail) == ("Expression.Error", CYCLIC, None)
 
 
@@ -258,3 +259,60 @@ def test_a_lazy_self_read_past_evaluation_is_an_error_never_a_crash(model):
     assert json.loads(server.pbix_set_partition_m(model, "Other", m))["success"]
     p = preview_step(model, "let S = Other in S", "S")
     assert (p.kind, p.message) == ("error", "Evaluation nested too deeply.")
+
+
+def test_the_edited_query_is_the_member_in_progress(model):
+    # outside review (Sol, Neon, Opus): with `query`, the previewed text IS that member, so reading its name, directly
+    # or through another query, is the cyclic reference, never the stored copy's value
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Other", '#table({"n"}, {{5}})'))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "Other"))["success"]
+    for text in ("let a = Other in a", "let a = Sales in a"):
+        p = preview_step(model, text, None, query="Other")
+        assert (p.kind, p.message) == ("error", CYCLIC), text
+        assert preview_step(model, text, None).kind == "table", text      # no query named: the stored copy, as before
+
+
+def test_a_refreshed_tables_self_read_is_a_cycle_even_after_another_table_read_it(model):
+    # Sol: Sales' refresh evaluated Other (catching Other's own cycle); Other's own refresh must not read that copy
+    from pbix_mcp import server
+    from pbix_mcp.refresh import refresh_tables
+    m = ('if (try Table.RowCount(Other) otherwise -1) = -1 then #table({"n"}, {{0}}) '
+         'else #table({"n"}, {{1}, {2}})')
+    assert json.loads(server.pbix_set_partition_m(model, "Other", m))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", 'Table.RenameColumns(Other, {{"n", "a"}})'))["success"]
+    assert refresh_tables(model, ["Sales", "Other"]).tables == {"Sales": 1, "Other": 1}
+
+
+def test_each_refreshed_table_is_its_own_evaluation(model):
+    # Sol, Neon: a cycle is path-dependent; a failure met while refreshing one table never answers for another
+    from pbix_mcp import server
+    from pbix_mcp.refresh import refresh_tables
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", 'try Other otherwise #table({"a"}, {{1}})'))["success"]
+    assert json.loads(server.pbix_set_partition_m(
+        model, "Other", 'if Table.RowCount(Sales) = 1 then #table({"n"}, {{2}}) else #table({"n"}, {})'))["success"]
+    assert refresh_tables(model, ["Sales", "Other"]).tables == {"Sales": 1, "Other": 1}
+    assert refresh_tables(model, ["Other"]).tables == {"Other": 1}
+
+
+def test_a_failure_met_in_one_tables_refresh_never_answers_for_another():
+    # Neon: refreshing Other met a cycle in Sales (caught there); Summary, refreshed after, reads Sales afresh
+    from pbix_mcp import server
+    from pbix_mcp.builder import PBIXBuilder
+    from pbix_mcp.refresh import refresh_tables
+    b = PBIXBuilder("Three")
+    for t, c in (("Sales", "a"), ("Other", "n"), ("Summary", "s")):
+        b.add_table(t, [{"name": c, "data_type": "Int64"}], rows=[{c: 1}])
+    path = os.path.join(tempfile.mkdtemp(), "three.pbix")
+    with open(path, "wb") as f:
+        f.write(b.build())
+    alias = f"three-{uuid.uuid4().hex[:12]}"
+    assert json.loads(server.pbix_open(path, alias))["success"]
+    try:
+        for t, m in (("Other", 'let r = try Table.RowCount(Sales) otherwise 0 in #table({"n"}, {{r}})'),
+                     ("Sales", 'Table.RenameColumns(Other, {{"n", "a"}})'),
+                     ("Summary", 'Table.RenameColumns(Sales, {{"a", "s"}})')):
+            assert json.loads(server.pbix_set_partition_m(alias, t, m))["success"]
+        assert refresh_tables(alias, ["Other", "Sales", "Summary"]).tables == {"Other": 1, "Sales": 1, "Summary": 1}
+    finally:
+        server.pbix_close(alias, force=True)
