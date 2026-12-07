@@ -29,7 +29,10 @@ from . import ast
 from .values import ANY, Function, MError, MType, Record
 
 # NZ21: the normalised function's parameter types, as QueryExpressionBuilder passes them: (the row parameter's name,
-# {column: its type object}), or None (Table.Group's rewrite passes none: its parameter is typed any)
+# {column: its type object}), or None. Only List.Transform's column type passes one today; with it, typed functions
+# and `as`/`is` take TypeRemovalVisitor's shape (NZ11). The query rewrites (Table.Group's accumulators, a join's
+# filter, a transformed column's cells) pass none, so they keep the typed nodes as before (#389 leftover: their row
+# types)
 _ROW: contextvars.ContextVar = contextvars.ContextVar("_ROW", default=None)
 
 MAX_ROUNDS = 4             # MN3
@@ -122,7 +125,7 @@ def expression_of(fn: Function) -> Optional[ast.Function]:
     if fn.node is None or fn.closure is None:
         return None
     ev, scope = fn.closure
-    if _typed(fn.node):              # NZ11, NZ14: a typed function is re-typed; its expression is the inner function's
+    if _ROW.get() is not None and _typed(fn.node):   # NZ11, NZ14: re-typed; its expression is the inner function's
         return _untyped(fn.node, ev, scope, frozenset())[0]
     return _substitute(fn.node, ev, scope, frozenset())
 
@@ -168,10 +171,10 @@ def _untyped(node: ast.Function, ev: Any, scope: Any, bound: frozenset) -> tuple
 def _substitute(node: ast.Node, ev: Any, scope: Any, bound: frozenset) -> ast.Node:
     if isinstance(node, ast.Literal):
         return Const(ev.eval(node, scope))
-    if isinstance(node, ast.Function) and _typed(node):         # NZ11: a typed literal is Value.ReplaceType's
+    if _ROW.get() is not None and isinstance(node, ast.Function) and _typed(node):   # NZ11 (with a row type only)
         untyped, declared = _untyped(node, ev, scope, bound)
         return ast.Invoke(Const(_library("Value.ReplaceType")), [untyped, Const(declared)])
-    if isinstance(node, ast.Binary) and node.op in ("as", "is"):  # NZ11: Value.As, Value.Is
+    if _ROW.get() is not None and isinstance(node, ast.Binary) and node.op in ("as", "is"):   # NZ11
         name = "Value.As" if node.op == "as" else "Value.Is"
         return ast.Invoke(Const(_library(name)), [_substitute(node.left, ev, scope, bound),
                                                   Const(ev.type_value(node.right, scope))])
@@ -234,10 +237,10 @@ def compatible(src: MType, t: MType) -> bool:
         return kind == "any" and t.nullable
     if src.kind == "anynonnull":                     # non-nullable any: any T of kind any
         return kind == "any"
-    if src.kind == "null":
-        return t.nullable or t.kind == "any"
-    if src.kind == "none":
-        return True
+    if src.kind == "null":                           # TYV 52-66: only a nullable T (anynonnull isn't)
+        return t.nullable
+    if src.kind == "none":                           # TYV 80-83: any-kind or none targets
+        return kind == "any" or t.kind == "none"
     if not src.nullable:                             # a primitive (a facet type, an enum delegate): T's nullability ignored
         return kind == "any" or non_nullable(t).kind == src.kind
     return (kind == "any" or t.kind == src.kind) and t.nullable

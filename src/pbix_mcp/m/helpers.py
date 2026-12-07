@@ -318,15 +318,17 @@ def _transformed_item(transform: Function, column: MType) -> MType:
         row = ast.Identifier("_")
         generator = ast.Function([ast.Parameter("_")], None, ast.Invoke(Const(transform), [ast.FieldAccess(row, "a")]))
         ev = transform.closure[0]
+        def reads_column(fn: ast.Function) -> bool:
+            b = fn.body
+            return isinstance(b, ast.FieldAccess) and not b.optional and b.name == "a" \
+                and isinstance(b.target, ast.Identifier) and b.target.name == "_" and not b.target.predefined
         result = normalize(generator, ev, row={"a": column})
-        if normalize(result, ev, row={"a": column}) != result:
-            # the four rounds ran out before a fixpoint: Desktop reaches the column in fewer rounds than the fork's
-            # model of them (nz20: a four-deep chain of typed helpers), so the answer isn't settled here
+        if reads_column(normalize(result, ev, row={"a": column})) != reads_column(result):
+            # more rounds would reach the column: Desktop reaches it within its four for chains of typed helpers
+            # the fork's rounds don't finish (nz20, measured), so the answer isn't settled here
             raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with a "
                                               "function this deeply nested isn't supported yet.")
-        body = result.body
-        if isinstance(body, ast.FieldAccess) and not body.optional and body.name == "a" \
-                and isinstance(body.target, ast.Identifier) and body.target.name == "_" and not body.target.predefined:
+        if reads_column(result):
             return column
     return returns.returns if returns.returns is not None else ANY
 

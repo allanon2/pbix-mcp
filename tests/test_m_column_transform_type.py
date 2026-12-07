@@ -76,6 +76,12 @@ def test_the_four_rounds():
             ev(g + f"x = I(LT(c, {deep})) in x")
 
 
+def test_a_kept_nested_function_is_answered_not_refused():
+    # collapse makes a new constant each round, so the rounds never reach an equal node: the answer is f's ReturnType
+    # (NZ7, NZ33), not a refusal (db64e8a's review)
+    assert ev("x = T(LT(c, (y) => List.Count(List.Select({1, 2}, each _ > y)))) in x") is True
+
+
 def test_the_items_are_unchanged():
     assert ev("x = LT(c, each _ * 2) in x") == [2, 4]
     assert ev("x = LT(c, each _) in x") == [1, 2]
