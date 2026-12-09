@@ -88,3 +88,28 @@ def test_total_hours_is_the_ticks_times_the_reciprocal():
 ])
 def test_review_2026_12_10(expr, want):
     assert evaluate(expr) == want
+
+
+def test_outside_review_2026_12_10():
+    import datetime as dt
+
+    from pbix_mcp.m import dtparse
+    from pbix_mcp.m import ticks as T
+    from pbix_mcp.m.shorthand import display_text
+    # a host's Python datetime is read as M's ticks at the resolver
+    assert evaluate("Number.From(External)", resolve=lambda n: dt.datetime(2024, 1, 1)) == 45292
+    # the preview's rounding keeps the second of a datetimezone whose UTC instant would pass 9999
+    assert display_text(T.make_datetimezone(9999, 12, 31, 22, 59, 59.5, -1, 0), "en-US") == "12/31/9999 10:59:59 PM -01:00"
+    # the day of the week is checked after the fraction carries into the next day (.NET's TryParse order)
+    assert dtparse.try_parse("Monday, 01 Jan 2024 23:59:59.99999999", "en-US") is None
+    assert dtparse.try_parse("Tuesday, 01 Jan 2024 23:59:59.99999999", "en-US") == T.MDateTime.from_py(dt.datetime(2024, 1, 2))
+    # a fraction that rounds past DateTime's range fails the parse (unmeasured)
+    e = pytest.raises(Exception, evaluate, 'DateTime.FromText("12/31/9999 23:59:59.99999995", "en-US")').value
+    assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't parse the input provided as a DateTime value.")
+    # Duration.ToText converts its format parameter before a null duration returns
+    assert pytest.raises(Exception, evaluate, "Duration.ToText(null, 42)").value.message == \
+        "We cannot convert the value 42 to type Text."
+    # IsoFormats' aliases for DateTime.ToText and Time.ToText
+    assert evaluate('DateTime.ToText(#datetime(2020, 1, 2, 15, 4, 5.1234567), "YYYY-MM-DDThh:mm:ss.nnnnnnn")') == \
+        "2020-01-02T15:04:05.1234567"
+    assert evaluate('Time.ToText(#time(15, 4, 5), "hh:mm")') == "15:04"

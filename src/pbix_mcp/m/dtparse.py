@@ -913,7 +913,17 @@ def _iso8601(s: _Str, raw: _Raw, r: _Result) -> MDateTime:
     n = raw.nums
     if not (_valid_day(raw.year, n[0], n[1]) and hour < 24 and minute < 60 and second < 60):
         raise _Fail
-    return MDateTime(MDateTime.from_py(dt.datetime(raw.year, n[0], n[1], hour, minute, second)).ticks + _ticks(part))
+    return _with_fraction(dt.datetime(raw.year, n[0], n[1], hour, minute, second), _ticks(part))
+
+
+def _with_fraction(whole: dt.datetime, fraction_ticks: int) -> MDateTime:
+    """The parsed date-time plus its fraction's ticks; past DateTime's range the parse fails (unmeasured: the
+    fraction rounding 9999-12-31 23:59:59 up to year 10000)."""
+    from .values import MError
+    try:
+        return MDateTime(MDateTime.from_py(whole).ticks + fraction_ticks)
+    except MError:
+        raise _Fail from None
 
 
 def _ticks(fraction: float) -> int:
@@ -1018,7 +1028,9 @@ def _parse(text: str, c: DateCulture, r: Optional[_Result] = None) -> MDateTime:
             r.day = 1 if r.day == -1 else r.day
     if not (_valid_day(r.year, r.month, r.day) and 0 <= r.hour < 24 and 0 <= r.minute < 60 and 0 <= r.second < 60):
         raise _Fail
-    value = dt.datetime(r.year, r.month, r.day, r.hour, r.minute, r.second)
-    if raw.day_of_week != -1 and raw.day_of_week != (value.weekday() + 1) % 7:
+    value = _with_fraction(dt.datetime(r.year, r.month, r.day, r.hour, r.minute, r.second),
+                           _ticks(raw.fraction) if raw.fraction > 0 else 0)
+    # the day of the week is checked after the fraction is added, which can carry into the next day
+    if raw.day_of_week != -1 and raw.day_of_week != (value.date().weekday() + 1) % 7:
         raise _Fail
-    return MDateTime(MDateTime.from_py(value).ticks + (_ticks(raw.fraction) if raw.fraction > 0 else 0))
+    return value

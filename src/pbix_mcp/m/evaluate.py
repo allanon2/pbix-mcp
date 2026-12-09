@@ -225,7 +225,7 @@ class _Evaluator:
                 return bound[name]
             return value
         if self.resolve is not None:
-            return self.resolve(name)
+            return ticks.of_py(self.resolve(name))     # a host's Python datetime is M's ticks (#407)
         raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
 
     def eval(self, node: ast.Node, scope: _Scope) -> Any:
@@ -249,7 +249,7 @@ class _Evaluator:
     def _SectionAccess(self, n: ast.SectionAccess, scope: _Scope) -> Any:
         if self.resolve is None:
             raise MError("Expression.Error", f"The name '{n.section}!{n.member}' wasn't recognized.")
-        return self.resolve(n.member)
+        return ticks.of_py(self.resolve(n.member))
 
     def _ListExpr(self, n: ast.ListExpr, scope: _Scope) -> list:
         out: list = []

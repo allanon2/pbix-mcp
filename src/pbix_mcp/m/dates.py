@@ -508,6 +508,17 @@ def _time_hour(v: Any) -> Optional[int]:
     return int(v.hour)
 
 
+_DATETIME_ISO = {   # IsoFormats.DateTimeIsoToClrFormatMap
+    "YYYY-MM-DDThh:mm:ss": "yyyy-MM-dd\\THH:mm:ss", "YYYYMMDDThh:mm:ss": "yyyyMMdd\\THH:mm:ss",
+    "YYYY-MM-DDThh:mm:ss.nnn": "yyyy-MM-dd\\THH:mm:ss.fff", "YYYYMMDDThh:mm:ss.nnn": "yyyyMMdd\\THH:mm:ss.fff",
+    "YYYY-MM-DDThh:mm:ss.nnnnnnn": "yyyy-MM-dd\\THH:mm:ss.fffffff",
+    "YYYYMMDDThh:mm:ss.nnnnnnn": "yyyyMMdd\\THH:mm:ss.fffffff",
+    "yyyy'-'MM'-'dd'T'HH':'mm':'ss": "yyyy'-'MM'-'dd'T'HH':'mm':'ss",
+    "YYYY-MM-DDThh:mm": "yyyy-MM-dd\\THH:mm", "YYYYMMDDThh:mm": "yyyyMMdd\\THH:mm"}
+_TIME_ISO = {"hh:mm:ss": "HH:mm:ss", "hh:mm:ss.nnn": "HH:mm:ss.fff", "hh:mm:ss.nnnnnnn": "HH:mm:ss.fffffff",
+             "h:mm tt": "h:mm tt", "hh:mm": "HH:mm"}   # IsoFormats.TimeIsoToClrFormatMap
+
+
 def _clock_to_text(name: str, kind: str, type_name: str) -> Any:
     """DateTime.ToText and Time.ToText with a custom format: DateTime.ToString(format, culture) of the value's ticks,
     a time's as the DateTime of its ticks, so 24:00 writes as 00:00 (#407, measured tk_p1). A standard format, no
@@ -524,6 +535,8 @@ def _clock_to_text(name: str, kind: str, type_name: str) -> Any:
                 raise refused(_error(f"{name}: an options record isn't supported yet."))
             if options is not None and not isinstance(options, str):
                 raise cast_error(options, "Text")
+            if options is not None:            # IsoFormats' aliases (DateTimeValue, TimeValue .ToString)
+                options = (_DATETIME_ISO if kind == "datetime" else _TIME_ISO).get(options, options)
             if options is None or len(options) <= 1:
                 raise refused(_error(f"{name}: only a custom format is supported yet."))
             c = _culture_data(culture, evaluator.culture)
@@ -541,12 +554,12 @@ def _clock_to_text(name: str, kind: str, type_name: str) -> Any:
 def _duration_to_text(v: Any, fmt: Any = None) -> Optional[str]:
     """Duration.ToText (Library.cs Duration.ToTextFunctionValue): TimeSpan's constant format (measured tk_p3, tk_p4);
     any format is an error."""
-    if v is None:
-        return None
-    if kind_of(v) != "duration":
+    if v is not None and kind_of(v) != "duration":
         raise cast_error(v, "Duration")
     if fmt is not None and not isinstance(fmt, str):
         raise cast_error(fmt, "Text")                 # the parameters are converted before the body runs
+    if v is None:
+        return None
     if fmt is not None:
         raise MError("Expression.Error", 'The "format" parameter of Duration.ToText has no effect and is no longer '
                      "supported.")

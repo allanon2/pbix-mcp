@@ -327,8 +327,9 @@ def _round_second(v: Any) -> Any:
         t += T.TICKS_PER_SECOND
     if isinstance(v, T.MTime):
         return T.MTime(t % T.TICKS_PER_DAY)
-    if t > T.MAX_DATETIME_TICKS:
-        t -= T.TICKS_PER_SECOND
+    zoned = isinstance(v, T.MDateTimeZone)
+    if t > T.MAX_DATETIME_TICKS or (zoned and t - v.offset_minutes * T.TICKS_PER_MINUTE > T.MAX_DATETIME_TICKS):
+        t -= T.TICKS_PER_SECOND                 # past 9999 (a datetimezone's UTC instant too): keeps its second
     return T.MDateTimeZone(t, v.offset_minutes) if isinstance(v, T.MDateTimeZone) else T.MDateTime(t)
 
 
