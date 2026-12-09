@@ -218,3 +218,33 @@ def test_py_round_trips_at_microseconds():
 def test_pickle():
     for v in (T.MTime(5), T.MDateTime(5), T.MDuration(-5), T.MDateTimeZone(10 ** 15, 60)):
         assert pickle.loads(pickle.dumps(v)) == v
+
+
+# --- measured on Desktop 2.157 (NUC, 2026-12-10, pivot-studio m_probes tk_p1-tk_p7, case and row in each comment) ---
+
+def test_measured_totals():
+    d, e = T.make_duration(0, 3, 0, 0.000043), T.make_duration(0, 0, 0, 3.1234567)
+    assert repr(d.total_days()) == "0.12500000049768517"           # tk_p7 0 (and Number.From, row 4)
+    assert repr(e.total_seconds()) == "3.1234566999999998"         # tk_p7 1
+    assert repr(e.total_hours()) == "0.000867626861111111"         # tk_p7 2
+    assert repr(e.total_minutes()) == "0.05205761166666667"        # tk_p7 3
+
+
+def test_measured_constructors():
+    assert T.make_time(0, 0, 0.00000015).fraction == 2              # tk_p2 0: 00:00:00.0000002
+    assert T.make_time(0, 0, 0.00000005).fraction == 0              # tk_p2 1
+    assert T.make_time(0, 0, 59.00000015).fraction == 2             # tk_p2 2: 59.0000002
+    assert T.make_datetime(2020, 1, 1, 0, 0, 59.00000015).fraction == 1   # tk_p2 3: 59.0000001
+    assert T.make_time(0, 0, 0.00000025).fraction == 2              # tk_p2 8
+    assert T.make_datetime(2020, 1, 1, 0, 0, 0.00000025).fraction == 2    # tk_p2 9
+    assert T.make_duration(0, 0, 0, 0.00000015).ticks == 2          # tk_p3 3
+
+
+def test_measured_operators():
+    one = T.MDuration(S)
+    assert T.time_sub(T.make_time(1, 2, 3), T.make_time(1, 2, 4)).ticks == -S          # tk_p4 0: -00:00:01
+    assert T.duration_mul(one, 1 / 3).ticks == 3_333_333                                # tk_p4 1
+    assert T.duration_mul(T.MDuration(-S), 1 / 3).ticks == -3_333_333                   # tk_p4 11
+    assert T.duration_ratio(one, T.MDuration(0)) == math.inf                            # tk_p4 5: ∞
+    assert T.date_add(dt.date(2024, 1, 1), T.make_duration(0, 0, 0, -0.0000001)) == dt.date(2023, 12, 31)  # tk_p4 10
+    assert T.date_and_time(dt.date(2020, 1, 1), T.make_time(24, 0, 0)).date() == dt.date(2020, 1, 2)       # tk_p1 4
