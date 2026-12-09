@@ -484,3 +484,21 @@ def test_a_split_querys_partition_is_its_variables_text(model):
         assert (p.kind, p.message) == ("error", message)
     compile_evaluated('let x = 1, r = if false then Section1!x else 1 in r', lambda n: n == "x", firewall=True)  # a member x
     compile_evaluated('let r = if false then r else 1 in r', lambda n: n == "r", firewall=True)    # a member r
+
+
+def test_a_previewed_step_reading_its_own_query_at_run_time_is_the_cyclic_reference(model):
+    # #412 (code, unmeasured): Desktop previews step S of Q as Q itself: MemberLetPartitionedDocument.ReferencePartition
+    # rewrites Q's `in` to S and evaluates `Section1!Q`, so a read of Q while S runs meets Q in progress (RecordValue's
+    # recursion guard), never Q's whole value. Here the read is a function query called by a non-final step.
+    from pbix_mcp import server
+    assert json.loads(server.pbix_set_partition_m(model, "Sales", "() => Table.RowCount(Other)"))["success"]
+    p = preview_step(model, "let a = 1, b = Sales(), c = a in c", "b", query="Other")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)
+    # no query named: the text stands for no member, so Sales reads Other's stored copy
+    assert (lambda p: (p.kind, p.value))(preview_step(model, "let a = 1, b = Sales(), c = a in c", "b")) == ("value", 2)
+
+
+def test_shared_is_refused_not_a_way_around_the_cycle(model):
+    # #412: #shared (Desktop's route to Q at run time) isn't ported; it refuses rather than read a stored copy
+    p = preview_step(model, "let a = 1, b = #shared[Other], c = a in c", "b", query="Other")
+    assert (p.kind, p.message) == ("refused", "#shared isn't supported yet.")
