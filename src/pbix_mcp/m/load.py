@@ -48,6 +48,8 @@ import re
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Optional, Sequence
 
+from pbix_mcp.m import ticks as T
+
 from .library import number_from_text, ole_to_datetime
 from .values import CellError, DoubleDecimal, ErrorRow, ExtraValuesRow, MError, MType, Table, bare, kind_of
 
@@ -158,11 +160,11 @@ def _ticks(day: dt.datetime, ticks: int) -> dt.datetime:
     return day + dt.timedelta(microseconds=round(Decimal(ticks) * 1_000_000 / 300))
 
 
-def _stored_datetime(v: dt.datetime) -> dt.datetime:
+def _stored_datetime(v: Any) -> dt.datetime:
     """A datetime as a dateTime column stores it, as Desktop's refresh shows (#104, 21 points): truncated to the
     millisecond, then rounded half up to 1/300 s (.0017 s is 0, .005 s is 2/300, 59.9999 s is the next minute)."""
-    ms = (v.hour * 3600 + v.minute * 60 + v.second) * 1000 + v.microsecond // 1000
-    midnight = dt.datetime(v.year, v.month, v.day)
+    ms = v.time_of_day // T.TICKS_PER_MILLISECOND        # an MDateTime's ticks, truncated (#407)
+    midnight = dt.datetime.combine(v.date(), dt.time(0))
     return _ticks(midnight, (3 * ms + 5) // 10)
 
 
@@ -223,11 +225,11 @@ def model_value(value: Any, data_type: str, m_type: Optional[MType] = None) -> A
         if kind == "logical":
             return _ole(-1 if value else 0)
         if kind == "datetimezone":
-            return _stored_datetime(value.replace(tzinfo=None))
-        if kind == "time":
-            return _stored_datetime(dt.datetime.combine(_OLE_EPOCH.date(), value))
-        if kind == "duration" and value >= dt.timedelta(0):
-            return _stored_datetime(_OLE_EPOCH + value)
+            return _stored_datetime(T.MDateTime(value.ticks))
+        if kind == "time":                    # its clock on 1899-12-30: 24:00 loads as 00:00 (measured tk_p1_load)
+            return _stored_datetime(T.MDateTime.of(_OLE_EPOCH.date(), value.ticks % T.TICKS_PER_DAY))
+        if kind == "duration" and value.ticks >= 0:
+            return _stored_datetime(T.MDateTime.of(_OLE_EPOCH.date(), value.ticks))
     raise _fail(f"A {kind} value can't be loaded into a {data_type} column yet.")
 
 

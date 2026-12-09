@@ -7,8 +7,10 @@ import math
 import pytest
 
 from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import ticks as T
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import ANY, MType, Table
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 # By hand: the median of rows 0, 8, 16 (all k 0) is row 8, swapped to 15; the scan swaps 1-14, 2-12, 3-10, 4-6 and
 # stops at 5, which takes the pivot; rows 6-16 and 0-4 are then insertion-sorted (stable).
@@ -98,9 +100,9 @@ class TestSortOrder:
         # null < time < date < datetime < datetimezone < duration < number < logical < text
         t = ('#table({"k"}, {{"a"}, {true}, {5}, {#duration(1, 0, 0, 0)}, {#datetimezone(2020, 1, 1, 0, 0, 0, 0, 0)}, '
              '{#datetime(2020, 1, 1, 0, 0, 0)}, {#date(2020, 1, 1)}, {#time(1, 0, 0)}, {null}})')
-        assert col(f'Table.Sort({t}, "k")') == [None, dt.time(1), dt.date(2020, 1, 1), dt.datetime(2020, 1, 1),
+        assert col(f'Table.Sort({t}, "k")') == ticked([None, dt.time(1), dt.date(2020, 1, 1), dt.datetime(2020, 1, 1),
                                                 dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc), dt.timedelta(days=1),
-                                                5, True, "a"]
+                                                5, True, "a"])
 
     def test_nulls_last_descending(self):
         t = '#table({"k"}, {{1}, {null}, {2}})'
@@ -214,9 +216,9 @@ class TestDistinct:
         t = ('#table({"k"}, {{1}, {1.0}, {"a"}, {"A"}, {"1"}, {null}, {null}, {#nan}, {#nan}, '
              '{#datetimezone(2020, 1, 1, 10, 0, 0, 10, 0)}, {#datetimezone(2020, 1, 1, 0, 0, 0, 0, 0)}})')
         out = col(f'Table.Distinct({t})')
-        assert out[:5] == [1, "a", "A", "1", None]
+        assert out[:5] == ticked([1, "a", "A", "1", None])
         assert sum(isinstance(v, float) and math.isnan(v) for v in out) == 2
-        assert [v.utcoffset() for v in out if isinstance(v, dt.datetime)] == [dt.timedelta(hours=10)]
+        assert [v.utcoffset() for v in out if isinstance(v, T.MDateTimeZone)] == ([dt.timedelta(hours=10)])
         assert len(out) == 8
 
     def test_records_and_lists_by_value(self):

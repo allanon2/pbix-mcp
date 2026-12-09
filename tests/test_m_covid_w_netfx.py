@@ -12,6 +12,7 @@ import pytest
 
 from pbix_mcp.m import dtparse
 from pbix_mcp.m.library import _try_parse_exact
+from pbix_mcp.m.ticks import MDateTime
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "m_dateparse_netfx4.jsonl"
 
@@ -28,10 +29,11 @@ def _net(v):
     if v is None:
         return None
     whole, _, frac = v.partition(".")
-    return dt.datetime.strptime(whole, "%Y-%m-%dT%H:%M:%S") + dt.timedelta(microseconds=int(frac[:6].ljust(6, "0")))
+    wall = MDateTime.from_py(dt.datetime.strptime(whole, "%Y-%m-%dT%H:%M:%S"))
+    return MDateTime(wall.ticks + int(frac[:7].ljust(7, "0")))       # every one of .NET's 7 digits (#407, TK32)
 
 
-NOW = _net(META["now"])     # the Windows machine's clock when it parsed: a missing year or date comes from it (W14)
+NOW = _net(META["now"]).to_py()     # the Windows machine's clock when it parsed: a missing year or date comes from it (W14)
 
 
 def test_the_cultures_data_is_windows():
@@ -45,7 +47,7 @@ def test_w13_the_exact_step():
     wrong = []
     for r in ROWS:
         ours = _try_parse_exact(r["text"], r["culture"])
-        ours = dt.datetime.combine(ours, dt.time()) if ours else None
+        ours = MDateTime.of(ours) if ours else None
         if ours != _net(r["exact"]):
             wrong.append((r["culture"], r["text"], ours, r["exact"]))
     assert sum(1 for r in ROWS if r["exact"]) > 300      # the sample holds every exact success
@@ -73,4 +75,4 @@ def test_w14_the_lenient_parse(monkeypatch):
 def test_w14_a_missing_year_or_date_is_the_clocks(monkeypatch, culture, text, expected):
     # .NET's measured answers with the Windows clock at 2026-12-01 (see the fixture's "now")
     monkeypatch.setattr(dtparse, "_now", lambda: NOW)
-    assert dtparse.try_parse(text, culture) == expected
+    assert dtparse.try_parse(text, culture) == MDateTime.from_py(expected)

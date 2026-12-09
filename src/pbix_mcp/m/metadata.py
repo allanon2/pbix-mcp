@@ -18,10 +18,35 @@ import datetime as dt
 from dataclasses import replace
 from typing import Any, Optional
 
-from .values import (AscribedDecimal, AscribedFloat, AscribedInt, AscribedText, CellError, Delayed, DoubleDecimal, Function,
-                     LazyBinary, LazyTable, MError, MetaBytes, MetaDate, MetaDateTime, MetaDuration, MetaLogical,
-                     MetaNull, MetaTime, MType, Record, Table, Thunk, bare, force, force_keep,
-                     unascribed)
+from .ticks import MDateTime, MDateTimeZone, MDuration, MTime, _Ticks
+from .values import (
+    AscribedDecimal,
+    AscribedFloat,
+    AscribedInt,
+    AscribedText,
+    CellError,
+    Delayed,
+    DoubleDecimal,
+    Function,
+    LazyBinary,
+    LazyTable,
+    MetaBytes,
+    MetaDate,
+    MetaDateTime,
+    MetaDateTimeZone,
+    MetaDuration,
+    MetaLogical,
+    MetaNull,
+    MetaTime,
+    MType,
+    Record,
+    Table,
+    Thunk,
+    bare,
+    force,
+    force_keep,
+    unascribed,
+)
 
 EMPTY = Record({})                         # RecordValue.Empty
 
@@ -101,30 +126,22 @@ MISSING_TYPE = object()
 
 def _instant(value: Any, meta: Optional[Record], m_type: Any = MISSING_TYPE) -> Any:
     """MetaType{Date,DateTime,Time,Duration}Value (MD6, MD7): a copy of the instant; the plain one without metadata."""
-    if isinstance(value, dt.datetime):
-        base: Any = dt.datetime(value.year, value.month, value.day, value.hour, value.minute, value.second,
-                                value.microsecond, value.tzinfo, fold=value.fold)
-        cls: Any = MetaDateTime
-    elif isinstance(value, dt.date):
-        base, cls = dt.date(value.year, value.month, value.day), MetaDate
-    elif isinstance(value, dt.time):
-        base = dt.time(value.hour, value.minute, value.second, value.microsecond, value.tzinfo, fold=value.fold)
-        cls = MetaTime
+    plain_cls: Any
+    cls: Any
+    args: tuple
+    if isinstance(value, MDateTimeZone):
+        plain_cls, cls, args = MDateTimeZone, MetaDateTimeZone, (value.ticks, value.offset_minutes)
+    elif isinstance(value, _Ticks):
+        plain_cls = {"datetime": MDateTime, "time": MTime, "duration": MDuration}[value.kind]
+        cls = {"datetime": MetaDateTime, "time": MetaTime, "duration": MetaDuration}[value.kind]
+        args = (value.ticks,)
     else:
-        base, cls = dt.timedelta(value.days, value.seconds, value.microseconds), MetaDuration
+        plain_cls, cls, args = dt.date, MetaDate, (value.year, value.month, value.day)
     if m_type is MISSING_TYPE:
         m_type = getattr(value, "_m_type", None)
     if meta is None and m_type is None:
-        return base
-    if cls is MetaDateTime:
-        out = cls(base.year, base.month, base.day, base.hour, base.minute, base.second, base.microsecond,
-                  base.tzinfo, fold=base.fold)
-    elif cls is MetaDate:
-        out = cls(base.year, base.month, base.day)
-    elif cls is MetaTime:
-        out = cls(base.hour, base.minute, base.second, base.microsecond, base.tzinfo, fold=base.fold)
-    else:
-        out = cls(base.days, base.seconds, base.microseconds)
+        return plain_cls(*args)
+    out = cls(*args)
     out._meta = meta
     out._m_type = m_type
     return out
@@ -181,7 +198,7 @@ def new_meta(value: Any, meta: Record) -> Any:
         return _number(value, m)
     if isinstance(value, str):
         return _text(value, m)
-    if isinstance(value, (dt.date, dt.time, dt.timedelta)):
+    if isinstance(value, (dt.date, _Ticks)):
         return _instant(value, m)
     if isinstance(value, (LazyBinary, bytes)):
         return binary_with(value, m, getattr(value, "_m_type", None))
@@ -240,8 +257,8 @@ def value_metadata(value: Any) -> Record:
 
 
 def remove_metadata(value: Any, meta_value: Any = None) -> Any:
-    from .records_types import fields_selector
     from .dates import cast_error
+    from .records_types import fields_selector
     value = force_keep(value)
     meta_value = force(meta_value)
     if bare(meta_value) is None:                          # absent or null (an annotated null too: IsNull)

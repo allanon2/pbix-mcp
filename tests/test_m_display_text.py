@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 
 from pbix_mcp.m.shorthand import ShorthandUnsupported, display_text, value_text
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 AEST = dt.timezone(dt.timedelta(hours=10))
 IST_ISH = dt.timezone(-dt.timedelta(hours=5, minutes=30))
@@ -28,7 +29,7 @@ MEASURED_EN_AU = [
 
 @pytest.mark.parametrize("value,text", MEASURED_EN_AU)
 def test_measured_en_au(value, text):
-    assert display_text(value, "en-AU") == text
+    assert display_text(ticked(value), "en-AU") == text
 
 
 def test_measured_count():
@@ -76,7 +77,7 @@ def test_column_facets(value, facet, culture, text):
     ("abc", "abc"), ("5", "5"),
 ])
 def test_time_rule_and_round_trip_kinds(value, text):
-    assert display_text(value, "en-US") == text
+    assert display_text(ticked(value), "en-US") == text
 
 
 def test_an_unknown_culture_is_refused():

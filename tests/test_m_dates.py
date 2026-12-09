@@ -7,8 +7,10 @@ import datetime as dt
 import pytest
 
 from pbix_mcp.m import CellError, MError, Refusal, evaluate
+from pbix_mcp.m import ticks as T
 from pbix_mcp.m.load import conforms
 from pbix_mcp.m.values import MType
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 D = dt.date
 
@@ -89,12 +91,12 @@ class TestWeeks:
         assert evaluate("Date.EndOfWeek(#date(2024, 1, 7), Day.Monday)") == D(2024, 1, 7)
 
     def test_a_datetime_keeps_its_kind(self):
-        assert evaluate("Date.StartOfWeek(#datetime(2024, 1, 3, 13, 5, 0), Day.Monday)") == dt.datetime(2024, 1, 1)
+        assert evaluate("Date.StartOfWeek(#datetime(2024, 1, 3, 13, 5, 0), Day.Monday)") == ticked(dt.datetime(2024, 1, 1))
         assert evaluate("Date.EndOfWeek(#datetime(2024, 1, 3, 13, 5, 0), Day.Monday)") == \
-            dt.datetime(2024, 1, 7, 23, 59, 59, 999999)
+            T.MDateTime(ticked(dt.datetime(2024, 1, 7, 23, 59, 59, 999999)).ticks + 9)     # .9999999 (#407)
         tz = dt.timezone(dt.timedelta(hours=10))
         assert evaluate("Date.StartOfWeek(#datetimezone(2024, 1, 3, 13, 5, 0, 10, 0), Day.Monday)") == \
-            dt.datetime(2024, 1, 1, tzinfo=tz)
+            ticked(dt.datetime(2024, 1, 1, tzinfo=tz))
 
     def test_out_of_range(self):
         assert err("Date.StartOfWeek(#date(1, 1, 1), Day.Tuesday)").message == (

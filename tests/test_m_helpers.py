@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from pbix_mcp.m import MError, Refusal, evaluate
+from pbix_mcp.m import ticks as T
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import CellError, Table
 
@@ -228,8 +229,9 @@ def test_character_from_number():
 
 # --- DateTimeZone (HL51-HL84) ----------------------------------------------------------------------------------------
 
-def dtz(*parts, h=0, m=0, us=0):
-    return dt.datetime(*parts, us, tzinfo=dt.timezone(dt.timedelta(hours=h, minutes=m)))
+def dtz(*parts, h=0, m=0, us=0, t=0):
+    """A datetimezone as M holds it (100 ns ticks, #407): ``us`` microseconds, ``t`` more ticks."""
+    return T.MDateTimeZone(T.MDateTime.from_py(dt.datetime(*parts, us)).ticks + t, h * 60 + m)
 
 
 def test_parts():                                                         # h_dtz_parts
@@ -257,7 +259,7 @@ Z = "#datetimezone(2010,12,31,11,56,2,7,30)"
     (f"DateTimeZone.SwitchZone({Z}, 1, 90)", dtz(2010, 12, 31, 6, 56, 2, h=2, m=30)),
     ("DateTimeZone.SwitchZone(null, 1)", None),
     (f"DateTimeZone.ToUtc({Z})", dtz(2010, 12, 31, 4, 26, 2)),
-    (f"DateTimeZone.RemoveZone({Z})", dt.datetime(2010, 12, 31, 11, 56, 2)),
+    (f"DateTimeZone.RemoveZone({Z})", T.of_py(dt.datetime(2010, 12, 31, 11, 56, 2))),
     (f"DateTimeZone.ToLocal({Z})", dtz(2010, 12, 31, 15, 26, 2, h=11)),
     ("DateTimeZone.ToLocal(#datetimezone(2024,4,6,15,30,0,0,0))", dtz(2024, 4, 7, 2, 30, 0, h=11)),
     ("DateTimeZone.ToLocal(#datetimezone(2024,4,6,16,30,0,0,0))", dtz(2024, 4, 7, 2, 30, 0, h=10)),
@@ -265,7 +267,7 @@ Z = "#datetimezone(2010,12,31,11,56,2,7,30)"
 ])
 def test_switch_and_convert(expr, expected):
     got = ev(expr)
-    assert got == expected and (got is None or got.utcoffset() == expected.utcoffset())
+    assert got == expected and getattr(got, "offset_minutes", None) == getattr(expected, "offset_minutes", None)
 
 
 def test_switch_errors():
@@ -286,7 +288,7 @@ def test_switch_errors():
 ])
 def test_from(expr, expected):
     got = ev(expr)
-    assert got == expected and (got is None or got.utcoffset() == expected.utcoffset())
+    assert got == expected and getattr(got, "offset_minutes", None) == getattr(expected, "offset_minutes", None)
 
 
 def test_from_errors():
@@ -327,12 +329,12 @@ def test_now():                                                           # h_dt
     ("2024-01-01 10:00:00Z", dtz(2024, 1, 1, 10, 0, 0, h=11)),          # HL73: the 'Z' is a literal
     ("Fri, 31 Dec 2010 01:30:00 GMT", dtz(2010, 12, 31, 1, 30, 0, h=11)),
     ("  ", None),
-    ("2010-12-31T01:30:00.1234567+05:45", dtz(2010, 12, 31, 1, 30, 0, h=5, m=45, us=123456)),
+    ("2010-12-31T01:30:00.1234567+05:45", dtz(2010, 12, 31, 1, 30, 0, h=5, m=45, t=1234567)),   # all 7 (#407)
     ("2010-12-31T01:30-0330", dtz(2010, 12, 31, 1, 30, 0, h=-3, m=-30)),
 ])
 def test_from_text(text, expected):
     got = ev(f'DateTimeZone.FromText("{text}")')
-    assert got == expected and (got is None or got.utcoffset() == expected.utcoffset())
+    assert got == expected and getattr(got, "offset_minutes", None) == getattr(expected, "offset_minutes", None)
 
 
 def test_from_text_errors():
@@ -427,6 +429,7 @@ def test_capital_u_is_no_datetimezone_format():                          # .NET:
 
 def test_the_machines_zone_from_a_copied_localtime(monkeypatch, tmp_path):
     import os
+
     from pbix_mcp.m import helpers
     copy = tmp_path / "localtime"
     copy.write_bytes(open("/usr/share/zoneinfo/Australia/Sydney", "rb").read())

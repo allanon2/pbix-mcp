@@ -19,6 +19,8 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from .ticks import MDateTime
+
 _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
            "November", "December")
 _DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -860,7 +862,7 @@ def _valid_punctuation(s: _Str) -> bool:
     return False
 
 
-def _iso8601(s: _Str, raw: _Raw, r: _Result) -> dt.datetime:
+def _iso8601(s: _Str, raw: _Raw, r: _Result) -> MDateTime:
     """ParseISO8601: a date read as year, number, number, then "T" and the time."""
     s.index -= 1
     second, part = 0, 0.0
@@ -911,16 +913,16 @@ def _iso8601(s: _Str, raw: _Raw, r: _Result) -> dt.datetime:
     n = raw.nums
     if not (_valid_day(raw.year, n[0], n[1]) and hour < 24 and minute < 60 and second < 60):
         raise _Fail
-    return dt.datetime(raw.year, n[0], n[1], hour, minute, second) + _ticks(part)
+    return MDateTime(MDateTime.from_py(dt.datetime(raw.year, n[0], n[1], hour, minute, second)).ticks + _ticks(part))
 
 
-def _ticks(fraction: float) -> dt.timedelta:
-    """A fraction of a second as 100 ns ticks (rounded half to even, as Math.Round), kept to the microsecond."""
-    return dt.timedelta(microseconds=round(fraction * 10_000_000) // 10)
+def _ticks(fraction: float) -> int:
+    """A fraction of a second as 100 ns ticks, rounded half to even as Math.Round, every tick kept (#407, TK32)."""
+    return round(fraction * 10_000_000)
 
 
 def try_parse(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
-              zone: Optional[dt.tzinfo] = None) -> Optional[dt.datetime]:
+              zone: Optional[dt.tzinfo] = None) -> Optional[MDateTime]:
     """DateTime.TryParse(text, culture, DateTimeStyles.None) for a culture in CULTURE_DATA: the value, or None when
     .NET can't read it. Raises Unsupported for text naming a zone or an offset, and for what isn't measured. "Now"
     (GetDateTimeNow, for a default year or date) is ``clock``'s in ``zone``; None: the host's (#387)."""
@@ -934,7 +936,7 @@ def try_parse(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]
 
 
 def try_parse_offset(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
-                     zone: Optional[dt.tzinfo] = None) -> Optional[tuple[dt.datetime, Optional[int]]]:
+                     zone: Optional[dt.tzinfo] = None) -> Optional[tuple[MDateTime, Optional[int]]]:
     """DateTimeOffset.TryParse(text, culture, DateTimeStyles.None): (the wall time, its offset in ticks, or None when
     the text has none, so it takes the machine's local offset), or None when .NET can't read it. The ±14:00 and UTC
     range checks of DateTimeOffsetTimeZonePostProcessing are the caller's (with the local offset)."""
@@ -951,7 +953,7 @@ def try_parse_offset(text: str, culture: str, clock: Optional[Callable[[], dt.da
 
 def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = False,
                     clock: Optional[Callable[[], dt.datetime]] = None, zone: Optional[dt.tzinfo] = None
-                    ) -> Optional[tuple[dt.datetime, Optional[int], bool]]:
+                    ) -> Optional[tuple[MDateTime, Optional[int], bool]]:
     """DateTime.TryParse(text, culture, styles) with its zone read, the styles None or NoCurrentDateDefault: (the
     wall time as written, the offset in ticks or None, bTimeOnly). The caller does DetermineTimeZoneAdjustments
     (AdjustTimeZoneToLocal when an offset was read)."""
@@ -966,7 +968,7 @@ def try_parse_zoned(text: str, culture: str, no_current_date_default: bool = Fal
     return value, r.offset, r.time_only
 
 
-def _parse(text: str, c: DateCulture, r: Optional[_Result] = None) -> dt.datetime:
+def _parse(text: str, c: DateCulture, r: Optional[_Result] = None) -> MDateTime:
     state, terminal = BEGIN, False
     raw = _Raw()
     r = _Result() if r is None else r
@@ -1017,8 +1019,6 @@ def _parse(text: str, c: DateCulture, r: Optional[_Result] = None) -> dt.datetim
     if not (_valid_day(r.year, r.month, r.day) and 0 <= r.hour < 24 and 0 <= r.minute < 60 and 0 <= r.second < 60):
         raise _Fail
     value = dt.datetime(r.year, r.month, r.day, r.hour, r.minute, r.second)
-    if raw.fraction > 0:
-        value += _ticks(raw.fraction)
     if raw.day_of_week != -1 and raw.day_of_week != (value.weekday() + 1) % 7:
         raise _Fail
-    return value
+    return MDateTime(MDateTime.from_py(value).ticks + (_ticks(raw.fraction) if raw.fraction > 0 else 0))

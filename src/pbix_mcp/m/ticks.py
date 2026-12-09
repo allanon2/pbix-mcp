@@ -14,8 +14,6 @@ import datetime as dt
 import math
 from typing import Any, ClassVar, Optional
 
-from .values import MError
-
 TICKS_PER_MICROSECOND = 10
 TICKS_PER_MILLISECOND = 10_000
 TICKS_PER_SECOND = 10_000_000
@@ -36,7 +34,8 @@ DURATION_RANGE = ("The Duration operation failed because the resulting duration 
 DATE_RANGE = "The Date operation failed because the resulting value falls outside the range of allowed values."
 
 
-def _range(message: str) -> MError:
+def _range(message: str) -> Exception:
+    from .values import MError
     return MError("Expression.Error", message)
 
 
@@ -72,6 +71,7 @@ class _Ticks:
     is never equal and never ordered against it."""
 
     __slots__ = ("ticks",)
+    ticks: int
     kind: ClassVar[str] = ""
 
     def __init__(self, ticks: int) -> None:
@@ -91,7 +91,14 @@ class _Ticks:
     def __eq__(self, other: Any) -> bool:
         if isinstance(other, _Ticks):
             return self.kind == other.kind and self._key() == other._key()
+        if isinstance(other, (dt.datetime, dt.time, dt.timedelta)):
+            # a site still holding Python's types: fail, never compare at 1 µs (a plain date is another kind: False)
+            raise TypeError(f"{type(self).__name__} compared with Python's {type(other).__name__} (#407)")
         return NotImplemented
+
+    def __ne__(self, other: Any) -> bool:
+        r = self.__eq__(other)
+        return r if r is NotImplemented else not r
 
     def __hash__(self) -> int:
         return hash((self.kind, self._key()))
@@ -248,6 +255,9 @@ class MDateTimeZone(_Ticks):
     def _key(self) -> int:
         return self.utc_ticks
 
+    def utcoffset(self) -> dt.timedelta:
+        return dt.timedelta(minutes=self.offset_minutes)
+
     @property
     def clock(self) -> MDateTime:
         return MDateTime(self.ticks)
@@ -329,6 +339,18 @@ class MDuration(_Ticks):
         return cls(((d.days * 86_400 + d.seconds) * 1_000_000 + d.microseconds) * TICKS_PER_MICROSECOND)
 
 
+def of_py(v: Any) -> Any:
+    """A boundary's Python value as M's: a naive datetime an MDateTime, an aware one an MDateTimeZone (whole-minute
+    offset), a time an MTime, a timedelta an MDuration; a date, and any other value, as it is."""
+    if isinstance(v, dt.datetime):
+        return MDateTimeZone.from_py(v) if v.tzinfo is not None else MDateTime.from_py(v)
+    if isinstance(v, dt.time):
+        return MTime.from_py(v)
+    if isinstance(v, dt.timedelta):
+        return MDuration.from_py(v)
+    return v
+
+
 def date_ticks(day: dt.date) -> int:
     return (day.toordinal() - 1) * TICKS_PER_DAY
 
@@ -336,7 +358,7 @@ def date_ticks(day: dt.date) -> int:
 # --- the literal constructors (TK8-TK12) ----------------------------------------------------------------------------
 
 def _int32(v: Any) -> int:
-    from .dates import _int32 as as_int32         # C2's AsInteger32; imported late (dates imports the values)
+    from .dates import _int32 as as_int32  # C2's AsInteger32; imported late (dates imports the values)
     return as_int32(v)
 
 
@@ -506,6 +528,17 @@ def second_with_fraction(v: Any) -> float:
     if isinstance(v, MDuration):
         return calculate_seconds(trem(v.ticks, TICKS_PER_MINUTE))
     return calculate_seconds((v.ticks if isinstance(v, MTime) else v.time_of_day) % TICKS_PER_MINUTE)
+
+
+def timespan_text(ticks: int) -> str:
+    """TimeSpan's constant ("c") text: [-][d.]hh:mm:ss[.fffffff] (measured tk_p3, tk_p4)."""
+    sign = "-" if ticks < 0 else ""
+    days, rest = divmod(abs(ticks), TICKS_PER_DAY)
+    hours, rest = divmod(rest, TICKS_PER_HOUR)
+    minutes, rest = divmod(rest, TICKS_PER_MINUTE)
+    seconds, fraction = divmod(rest, TICKS_PER_SECOND)
+    text = f"{sign}{f'{days}.' if days else ''}{hours:02d}:{minutes:02d}:{seconds:02d}"
+    return text + (f".{fraction:07d}" if fraction else "")
 
 
 def fraction_digits(fraction: int, digits: int = 7) -> str:

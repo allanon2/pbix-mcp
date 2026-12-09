@@ -26,12 +26,24 @@ from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from . import dtexact, dtparse
+from . import ticks as T
 from ._culture_casing_data import CULTURE_UPPER, INVARIANT_UPPER
 from .covid_lists import MISSING, SelectedList
-from .dates import _custom, _BadFormat, _int32, _Unsupported, cast_error
-from .values import ANY, CellError, Function, MError, MType, Record, Table, force, force_keep, kind_of
-from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
+from .dates import _BadFormat, _custom, _int32, _Unsupported, cast_error
 from .metadata import ENUM_TYPES  # noqa: E402
+from .values import (
+    ANY,
+    CellError,
+    Function,
+    MError,
+    MType,
+    Record,
+    Refusal,  # noqa: E402  (#399: refusals aren't M errors)
+    Table,
+    force,
+    force_keep,
+    kind_of,
+)
 
 # --- types (HL1-HL8) -------------------------------------------------------------------------------------------
 
@@ -247,7 +259,7 @@ class TransformedList(SelectedList):
             if inner is MISSING:
                 return MISSING
             return lambda: self._apply(lambda: force_keep(inner()))
-        from .list_slices import _refs                   # references: no item before i read (#403's review)
+        from .list_slices import _refs  # references: no item before i read (#403's review)
         for k, item in enumerate(_refs(self._source)):
             if k == i:
                 return lambda: self._read(item)
@@ -311,7 +323,7 @@ def _transformed_item(transform: Function, column: MType) -> MType:
     from .records_types import unknown_signature
     returns = value_type(transform)
     if transform.node is None and (unknown_signature(returns) or returns.returns is None):
-        from .covid_lists import DECLARED_RETURNS        # NZ15: a library function, never inlined: its ReturnType
+        from .covid_lists import DECLARED_RETURNS  # NZ15: a library function, never inlined: its ReturnType
         declared = DECLARED_RETURNS.get(transform.name)
         if declared is None:
             raise Refusal("Expression.Error", "The type of a List.Transform over a table column's list with "
@@ -397,7 +409,7 @@ def _range_error() -> MError:
     return MError("Expression.Error", _RANGE)          # HL51
 
 
-def _dtz(v: Any, nullable: bool = True) -> Optional[dt.datetime]:
+def _dtz(v: Any, nullable: bool = True) -> Optional["T.MDateTimeZone"]:
     if v is None and nullable:
         return None
     if kind_of(v) != "datetimezone":
@@ -475,19 +487,19 @@ def wall_offset(wall: dt.datetime, zone: dt.tzinfo) -> dt.timedelta:
     return _whole_minutes(off)
 
 
-def add_zone(wall: dt.datetime, zone: dt.tzinfo) -> dt.datetime:
+def add_zone(wall: "T.MDateTime", zone: dt.tzinfo) -> "T.MDateTimeZone":
     """A wall time in the engine zone (HL54): ``GetUtcOffset`` of it, the standard offset for an ambiguous or a
     skipped time (Python's fold=0 would give the daylight one); a result outside DateTimeOffset's range is
-    DataFormat.Error "We couldn't convert to DateTimeZone." with the wall time as detail."""
-    out = wall.replace(tzinfo=_fixed(wall_offset(wall, zone)))
+    DataFormat.Error "We couldn't convert to DateTimeZone." with the wall time as detail. The offset is read from the
+    wall time at 1 µs: offsets are whole minutes and change at whole seconds, so the ticks below can't move it."""
+    off = wall_offset(wall.to_py(), zone) // dt.timedelta(minutes=1)
     try:
-        out.astimezone(dt.timezone.utc)
-    except OverflowError:
+        return T.MDateTimeZone(wall.ticks, off)
+    except MError:
         raise MError("DataFormat.Error", _NOT_DTZ, wall) from None
-    return out
 
 
-def _ole_datetime(n: Any) -> dt.datetime:
+def _ole_datetime(n: Any) -> "T.MDateTime":
     """DateTime.FromOADate (W7-W8): rounded to the millisecond half away from zero; out of range is
     DateTimeZone.From's DataFormat.Error with the number as detail (HL65)."""
     x = float(n)
@@ -496,17 +508,17 @@ def _ole_datetime(n: Any) -> dt.datetime:
     ms = int(x * _MS_PER_DAY + (0.5 if x >= 0 else -0.5))
     if ms < 0:
         ms += 2 * ((-ms) % _MS_PER_DAY)
-    try:
-        return _OLE_EPOCH + dt.timedelta(milliseconds=ms)
-    except OverflowError:
-        raise MError("DataFormat.Error", _NOT_DTZ, n) from None
+    t = T.date_ticks(_OLE_EPOCH.date()) + ms * T.TICKS_PER_MILLISECOND
+    if not 0 <= t <= T.MAX_DATETIME_TICKS:
+        raise MError("DataFormat.Error", _NOT_DTZ, n)
+    return T.MDateTime(t)
 
 
 def _ticks_us(ticks: int) -> int:
     return ticks // 10                                  # the fork keeps microseconds (W26)
 
 
-def fast_iso_offset(s: str) -> Optional[dt.datetime]:
+def fast_iso_offset(s: str) -> Optional["T.MDateTimeZone"]:
     """FastIsoDateTimeParser.TryParseDateTimeOffset (HL70 step 1): a date (yyyy-MM-dd or yyyyMMdd), "T", a time
     (HH, HH:mm, HH:mm:ss, HHmm, HHmmss, a fraction of 1-7 digits after "." or ","), then an offset that must be
     there ("Z", ±hh, ±hh:mm, ±hhmm). None when it doesn't read, or reads as an invalid value."""
@@ -524,14 +536,10 @@ def fast_iso_offset(s: str) -> Optional[dt.datetime]:
         return None
     (y, mo, d), (h, mi, sec, ticks) = parts
     oh, om = off
-    try:
-        zone = dt.timezone(dt.timedelta(hours=oh, minutes=om))
-        if abs(oh * 60 + om) > 14 * 60:
-            return None
-        out = dt.datetime(y, mo, d, h, mi, sec, tzinfo=zone) + dt.timedelta(microseconds=_ticks_us(ticks))
-        out.astimezone(dt.timezone.utc)
-        return out
-    except (ValueError, OverflowError):
+    try:                                           # all seven fraction digits kept (#407, TK32)
+        clock = T.date_ticks(dt.date(y, mo, d)) + T.MTime.from_py(dt.time(h, mi, sec)).ticks + ticks
+        return T.MDateTimeZone(clock, oh * 60 + om)
+    except (ValueError, OverflowError, MError):
         return None
 
 
@@ -630,9 +638,13 @@ def _now_utc(evaluator: Any, fixed: bool) -> dt.datetime:
     return evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
 
 
+def _utc_instant(utc: dt.datetime) -> "T.MDateTimeZone":
+    return T.MDateTimeZone(T.MDateTime.from_py(utc.replace(tzinfo=None)).ticks, 0)
+
+
 def _utc_now(evaluator: Any, fixed: bool) -> Function:
     name = "DateTimeZone.FixedUtcNow" if fixed else "DateTimeZone.UtcNow"
-    return Function(name, lambda: _now_utc(evaluator, fixed).replace(tzinfo=dt.timezone.utc), 0, 0)   # HL57
+    return Function(name, lambda: _utc_instant(_now_utc(evaluator, fixed)), 0, 0)   # HL57
 
 
 def _local_now(evaluator: Any, fixed: bool) -> Function:
@@ -640,10 +652,10 @@ def _local_now(evaluator: Any, fixed: bool) -> Function:
     the repeated hour gets the standard offset, as .NET's implicit DateTime to DateTimeOffset conversion does)."""
     name = "DateTimeZone.FixedLocalNow" if fixed else "DateTimeZone.LocalNow"
 
-    def call() -> dt.datetime:
+    def call() -> "T.MDateTimeZone":
         zone = engine_zone(evaluator)
         wall = _now_utc(evaluator, fixed).astimezone(zone).replace(tzinfo=None)
-        return add_zone(wall, zone)
+        return add_zone(T.MDateTime.from_py(wall), zone)
     return Function(name, call, 0, 0)
 
 
@@ -653,13 +665,13 @@ def _to_record(v: Any) -> Record:
     v = _dtz(v, nullable=False)
     hours, minutes = _offset_parts(v)
     return Record.of({"Year": v.year, "Month": v.month, "Day": v.day, "Hour": v.hour, "Minute": v.minute,
-                      "Second": v.second + v.microsecond / 1_000_000 if v.microsecond else v.second,
+                      "Second": T.second_with_fraction(v) if v.fraction else v.second,
                       "ZoneHours": hours, "ZoneMinutes": minutes})
 
 
-def _offset_parts(v: dt.datetime) -> tuple[int, int]:
+def _offset_parts(v: "T.MDateTimeZone") -> tuple[int, int]:
     """TimeSpan.Hours and .Minutes of the offset (HL52): both truncated toward zero, so both carry its sign."""
-    total = round((v.utcoffset() or dt.timedelta(0)).total_seconds()) // 60    # whole minutes, of either sign
+    total = v.offset_minutes                                                   # whole minutes, of either sign
     hours = math.trunc(total / 60)
     return hours, total - hours * 60
 
@@ -674,17 +686,17 @@ def _zone_minutes(v: Any) -> Optional[int]:
     return None if v is None else _offset_parts(v)[1]      # HL79
 
 
-def _to_utc(v: Any) -> Optional[dt.datetime]:
+def _to_utc(v: Any) -> Optional["T.MDateTimeZone"]:
     v = _dtz(v)
-    return None if v is None else v.astimezone(dt.timezone.utc)   # HL80
+    return None if v is None else T.MDateTimeZone(v.utc_ticks, 0)   # HL80
 
 
-def _remove_zone(v: Any) -> Optional[dt.datetime]:
+def _remove_zone(v: Any) -> Optional["T.MDateTime"]:
     v = _dtz(v)
-    return None if v is None else v.replace(tzinfo=None)   # HL83: the wall clock, not converted
+    return None if v is None else T.MDateTime(v.ticks)   # HL83: the wall clock, not converted
 
 
-def _switch_zone(v: Any, hours: Any, minutes: Any = None) -> Optional[dt.datetime]:
+def _switch_zone(v: Any, hours: Any, minutes: Any = None) -> Optional["T.MDateTimeZone"]:
     """DateTimeZone.SwitchZone (HL82): every argument converted first; the offset (int)(hours × 60) + minutes; the
     same instant at it; past ±14 hours or out of range, HL51's error."""
     v = _dtz(v)
@@ -700,29 +712,31 @@ def _switch_zone(v: Any, hours: Any, minutes: Any = None) -> Optional[dt.datetim
     if abs(total) > 14 * 60:
         raise _range_error()
     try:
-        return v.astimezone(_fixed(dt.timedelta(minutes=total)))
-    except OverflowError:
+        return T.MDateTimeZone(v.utc_ticks + total * T.TICKS_PER_MINUTE, total)
+    except MError:
         raise _range_error() from None
 
 
 def _to_local(evaluator: Any) -> Function:
-    def call(v: Any) -> Optional[dt.datetime]:
+    def call(v: Any) -> Optional["T.MDateTimeZone"]:
         v = _dtz(v)
         if v is None:
             return None
         zone = engine_zone(evaluator)
-        _windows_rules(v.astimezone(dt.timezone.utc), zone)
+        utc = T.MDateTime(v.utc_ticks).to_py().replace(tzinfo=dt.timezone.utc)   # the offset read at 1 µs
+        _windows_rules(utc, zone)
         try:
-            local = v.astimezone(zone)                  # HL81: the true offset, in the repeated hour too
-        except OverflowError:                           # past 0001 or 9999 on the wall clock: what Desktop does
+            local = utc.astimezone(zone)                # HL81: the true offset, in the repeated hour too
+            off = _whole_minutes(local.utcoffset()) // dt.timedelta(minutes=1)
+            return T.MDateTimeZone(v.utc_ticks + off * T.TICKS_PER_MINUTE, off)
+        except (OverflowError, MError):                 # past 0001 or 9999 on the wall clock: what Desktop does
             raise Refusal("Expression.Error", "DateTimeZone.ToLocal past the calendar's range isn't supported "
                                              "yet.") from None   # there isn't measured
-        return local.replace(tzinfo=_fixed(_whole_minutes(local.utcoffset())))
     return Function("DateTimeZone.ToLocal", call, 1, 1)
 
 
 def _from(evaluator: Any) -> Function:
-    def call(value: Any, culture: Any = None) -> Optional[dt.datetime]:
+    def call(value: Any, culture: Any = None) -> Optional["T.MDateTimeZone"]:
         from .library import _null_text, resolve_culture
         _nullable_text(culture)
         name = resolve_culture(culture, evaluator.culture)   # HL62: first, for every kind
@@ -733,9 +747,9 @@ def _from(evaluator: Any) -> Function:
         if kind == "datetime":
             return add_zone(value, zone)                # HL64
         if kind == "date":
-            return add_zone(dt.datetime(value.year, value.month, value.day), zone)
-        if kind == "time":
-            return add_zone(dt.datetime.combine(_OLE_EPOCH.date(), value), zone)
+            return add_zone(T.MDateTime.of(value), zone)
+        if kind == "time":                              # on 1899-12-30: 24:00 is the next day
+            return add_zone(T.MDateTime.of(_OLE_EPOCH.date(), value.ticks), zone)
         if kind == "number":
             return add_zone(_ole_datetime(value), zone)   # HL65
         if kind == "text":
@@ -758,7 +772,7 @@ def engine_clock(evaluator: Any) -> Callable[[], dt.datetime]:
     return lambda: evaluator.now_utc + dt.timedelta(seconds=_monotonic() - evaluator._started)
 
 
-def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[], dt.datetime]) -> dt.datetime:
+def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[], dt.datetime]) -> "T.MDateTimeZone":
     """HL70: the fast ISO date-time-offset parse, then the sortable and RFC 1123 patterns, then the culture's lenient
     parse (a text with no offset takes the engine zone's offset of its wall time)."""
     fast = fast_iso_offset(text)
@@ -768,7 +782,7 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[
         raise Refusal("Expression.Error", f"Parsing a datetimezone in the culture '{culture}' isn't supported yet.")
     exact = _exact_pattern(text, culture)
     if exact is not None:
-        return add_zone(exact, zone)
+        return add_zone(T.MDateTime.from_py(exact), zone)
     failed = MError("DataFormat.Error", _CANT_PARSE, text)
     try:
         got = dtparse.try_parse_offset(text, culture, clock, zone)   # DateTimeOffset.TryParse (#381: offsets read)
@@ -780,7 +794,7 @@ def _parse_no_format(text: str, culture: str, zone: dt.tzinfo, clock: Callable[[
     return _with_offset(wall, offset, zone, failed)
 
 
-def _with_offset(wall: dt.datetime, offset: Optional[int], zone: dt.tzinfo, failed: MError) -> dt.datetime:
+def _with_offset(wall: "T.MDateTime", offset: Optional[int], zone: dt.tzinfo, failed: MError) -> "T.MDateTimeZone":
     """DateTimeOffsetTimeZonePostProcessing: no offset in the text is the engine zone's for that wall time; an
     offset past ±14:00, or a UTC time outside DateTime's range, fails the parse (TryParse returns false)."""
     if offset is None:
@@ -790,10 +804,12 @@ def _with_offset(wall: dt.datetime, offset: Optional[int], zone: dt.tzinfo, fail
             if e.reason == "DataFormat.Error":
                 raise failed from None
             raise
-    utc = _wall_ticks(wall) - offset
+    utc = wall.ticks - offset
     if not -_MAX_OFFSET_TICKS <= offset <= _MAX_OFFSET_TICKS or not 0 <= utc <= dtexact.MAX_TICKS:
         raise failed
-    return wall.replace(tzinfo=_fixed(dt.timedelta(microseconds=offset // 10)))
+    if offset % T.TICKS_PER_MINUTE:
+        raise Refusal("Expression.Error", "An offset that isn't whole minutes isn't supported yet.")
+    return T.MDateTimeZone(wall.ticks, offset // T.TICKS_PER_MINUTE)
 
 
 _MAX_OFFSET_TICKS = 14 * 60 * 600_000_000
@@ -802,7 +818,7 @@ _MAX_OFFSET_TICKS = 14 * 60 * 600_000_000
 _TRUNCATED = "We couldn't parse your format string as it appears to be truncated."
 
 
-def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[str]) -> Optional[dt.datetime]:
+def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[str]) -> Optional["T.MDateTimeZone"]:
     """HL69 then HL71: Power Query's check of the format (only truncation applies to a datetimezone), then
     DateTimeOffset.TryParseExact with the format as given; a failure is DataFormat.Error with [Text, Format, Culture]."""
     from .library import _null_text, resolve_culture
@@ -826,9 +842,9 @@ def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[st
     def now_ticks(offset: Optional[int]) -> int:
         # GetDateTimeNow: .NET reads the machine's clock here, not M's fixed instant
         utc = engine_clock(evaluator)()
-        wall = utc.replace(tzinfo=None) + dt.timedelta(microseconds=offset // 10) if offset is not None \
-            else utc.astimezone(zone).replace(tzinfo=None)
-        return _wall_ticks(wall)
+        if offset is not None:
+            return T.MDateTime.from_py(utc.replace(tzinfo=None)).ticks + offset
+        return T.MDateTime.from_py(utc.astimezone(zone).replace(tzinfo=None)).ticks
     try:
         got = dtexact.try_parse_exact(text, fmt, name, now_ticks)
     except dtexact.FormatError:
@@ -837,8 +853,7 @@ def _parse_with_format(evaluator: Any, text: str, fmt: str, culture: Optional[st
                                          "fails; not supported.") from None
     if got is None:
         raise failed
-    wall = dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)   # the fork keeps microseconds (W26)
-    return _with_offset(wall, got.offset, zone, failed)   # dtexact has checked an explicit offset's ranges
+    return _with_offset(T.MDateTime(got.ticks), got.offset, zone, failed)   # all 7 digits (#407, TK32)   # dtexact has checked an explicit offset's ranges
 
 
 def _wall_ticks(wall: dt.datetime) -> int:
@@ -921,7 +936,7 @@ def _unpack(options: Record) -> tuple[Any, Any]:
 
 
 def _from_text(evaluator: Any) -> Function:
-    def call(text: Any, options: Any = None) -> Optional[dt.datetime]:
+    def call(text: Any, options: Any = None) -> Optional["T.MDateTimeZone"]:
         from .library import _null_text, resolve_culture
         s = _nullable_text(text)
         if s is None:
@@ -953,7 +968,7 @@ _UTC_STANDARD = {"u": "yyyy'-'MM'-'dd HH':'mm':'ss'Z'", "r": "ddd, dd MMM yyyy H
                  "R": "ddd, dd MMM yyyy HH':'mm':'ss 'GMT'"}
 
 
-def format_dtz(v: dt.datetime, fmt: Optional[str], c: dtparse.DateCulture) -> str:
+def format_dtz(v: "T.MDateTimeZone", fmt: Optional[str], c: dtparse.DateCulture) -> str:
     """DateTimeOffset.ToString (HL75): no format is the culture's short date, long time and " zzz"; an ISO alias is
     mapped first; then .NET's standard or custom format."""
     if fmt is None or fmt == "":
@@ -964,7 +979,7 @@ def format_dtz(v: dt.datetime, fmt: Optional[str], c: dtparse.DateCulture) -> st
         if fmt in _STANDARD:
             return _custom(_STANDARD[fmt], v, invariant)
         if fmt in _UTC_STANDARD:
-            return _custom(_UTC_STANDARD[fmt], v.astimezone(dt.timezone.utc), invariant)
+            return _custom(_UTC_STANDARD[fmt], T.MDateTimeZone(v.utc_ticks, 0), invariant)
         pattern = {"d": c.short_date, "D": c.long_date, "m": c.month_day, "M": c.month_day, "y": c.year_month,
                    "Y": c.year_month, "T": c.long_time, "G": f"{c.short_date} {c.long_time}"}.get(fmt)
         if pattern is None:

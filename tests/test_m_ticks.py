@@ -172,7 +172,8 @@ def test_kinds_never_equal_or_ordered():
         T.MTime(5) < T.MDuration(5)
     with pytest.raises(TypeError):
         T.MTime(5) < dt.time(0)                   # a missed site mixing Python's types fails loudly
-    assert T.MDateTime(0) != dt.datetime(1, 1, 1)
+    with pytest.raises(TypeError):
+        T.MDateTime(0) != dt.datetime(1, 1, 1)
 
 
 def test_sub_microsecond_values_differ():

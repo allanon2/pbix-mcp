@@ -3,12 +3,13 @@
 hand from the rule (OLE dates: day 0 is 1899-12-30, .NET rounds the day count to the nearest millisecond), never
 from running the code under test. The clock is injected (``now_utc``, ``time_zone``) so the tests are deterministic."""
 import datetime as dt
+import importlib
 
 import pytest
 
-import importlib
-
 from pbix_mcp.m import CellError, MError, Refusal, evaluate
+from pbix_mcp.m.ticks import MDateTime
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 EV = importlib.import_module("pbix_mcp.m.evaluate")
 D = dt.date
@@ -103,7 +104,7 @@ class TestDateFromKinds:
 
     def test_w10_detail_is_the_value(self):
         assert err("Date.From(true)").detail is True
-        assert err("Date.From(#time(1, 0, 0))").detail == dt.time(1, 0)
+        assert err("Date.From(#time(1, 0, 0))").detail == ticked(dt.time(1, 0))
 
 
 class TestDateFromText:
@@ -214,33 +215,33 @@ NOW = dt.datetime(2024, 6, 30, 14, 30, 0, tzinfo=UTC)      # 2024-07-01 00:30 at
 class TestClock:
     def test_w19_w21_fixed_local_now_is_the_injected_instant_in_the_zone(self):
         v = evaluate("DateTime.FixedLocalNow()", now_utc=NOW, time_zone=PLUS10)
-        assert v == dt.datetime(2024, 7, 1, 0, 30) and v.tzinfo is None
-        assert evaluate("DateTime.FixedLocalNow()", now_utc=NOW, time_zone=MINUS8) == dt.datetime(2024, 6, 30, 6, 30)
+        assert v == ticked(dt.datetime(2024, 7, 1, 0, 30)) and type(v) is MDateTime
+        assert evaluate("DateTime.FixedLocalNow()", now_utc=NOW, time_zone=MINUS8) == ticked(dt.datetime(2024, 6, 30, 6, 30))
 
     def test_w21_fixed_for_one_evaluation_while_the_clock_moves(self, monkeypatch):
         ticks = iter([100.0, 105.0, 110.0, 115.0])
         monkeypatch.setattr(EV, "_monotonic", lambda: next(ticks))
         v = evaluate("{DateTime.FixedLocalNow(), DateTime.FixedLocalNow()}", now_utc=NOW, time_zone=PLUS10)
-        assert v == [dt.datetime(2024, 7, 1, 0, 30)] * 2
+        assert v == ticked([dt.datetime(2024, 7, 1, 0, 30)] * 2)
 
     def test_w20_w23_local_now_is_the_base_plus_the_time_elapsed(self, monkeypatch):
         ticks = iter([100.0, 102.5, 104.0])     # the evaluator's creation, then each LocalNow call
         monkeypatch.setattr(EV, "_monotonic", lambda: next(ticks))
         v = evaluate("{DateTime.LocalNow(), DateTime.LocalNow()}", now_utc=NOW, time_zone=PLUS10)
-        assert v == [dt.datetime(2024, 7, 1, 0, 30, 2, 500000), dt.datetime(2024, 7, 1, 0, 30, 4)]
-        assert all(x.tzinfo is None for x in v)
+        assert v == ticked([dt.datetime(2024, 7, 1, 0, 30, 2, 500000), dt.datetime(2024, 7, 1, 0, 30, 4)])
+        assert all(type(x) is MDateTime for x in v)
 
     def test_w20_one_let_binding_is_read_once(self, monkeypatch):
         ticks = iter([100.0, 101.0, 102.0, 103.0])
         monkeypatch.setattr(EV, "_monotonic", lambda: next(ticks))
         v = evaluate("let a = DateTime.LocalNow() in {a, a}", now_utc=NOW, time_zone=UTC)
-        assert v == [dt.datetime(2024, 6, 30, 14, 30, 1)] * 2
+        assert v == ticked([dt.datetime(2024, 6, 30, 14, 30, 1)] * 2)
 
     def test_w23_the_defaults_are_the_real_clock_and_the_machines_zone(self):
         before = dt.datetime.now()
         fixed, local = evaluate("{DateTime.FixedLocalNow(), DateTime.LocalNow()}")
         after = dt.datetime.now()
-        assert before - dt.timedelta(seconds=1) <= fixed <= local <= after + dt.timedelta(seconds=1)
+        assert ticked(before - dt.timedelta(seconds=1)) <= fixed <= local <= ticked(after + dt.timedelta(seconds=1))
 
     def test_w23_the_injected_instant_must_be_aware(self):
         with pytest.raises(ValueError):
@@ -251,12 +252,12 @@ class TestClock:
         from zoneinfo import ZoneInfo
         syd = ZoneInfo("Australia/Sydney")
         assert evaluate("DateTime.FixedLocalNow()", now_utc=dt.datetime(2024, 1, 15, 0, 0, tzinfo=UTC),
-                        time_zone=syd) == dt.datetime(2024, 1, 15, 11, 0)
-        assert evaluate("DateTime.FixedLocalNow()", now_utc=NOW, time_zone=syd) == dt.datetime(2024, 7, 1, 0, 30)
+                        time_zone=syd) == ticked(dt.datetime(2024, 1, 15, 11, 0))
+        assert evaluate("DateTime.FixedLocalNow()", now_utc=NOW, time_zone=syd) == ticked(dt.datetime(2024, 7, 1, 0, 30))
         # 2024-04-06 15:30 UTC is 02:30 AEDT and 16:30 UTC is 02:30 AEST: the overlap's wall time both times
         for hour in (15, 16):
             assert evaluate("DateTime.FixedLocalNow()", now_utc=dt.datetime(2024, 4, 6, hour, 30, tzinfo=UTC),
-                            time_zone=syd) == dt.datetime(2024, 4, 7, 2, 30)
+                            time_zone=syd) == ticked(dt.datetime(2024, 4, 7, 2, 30))
 
     @pytest.mark.parametrize("name", ["LocalNow", "FixedLocalNow"])
     def test_w24_the_volatile_function_guard(self, name):
@@ -274,8 +275,8 @@ class TestClock:
 
 class TestDurations:
     def test_w27_date_minus_date(self):
-        assert evaluate("#date(2024, 3, 1) - #date(2024, 1, 1)") == dt.timedelta(days=60)
-        assert evaluate("#date(2024, 1, 1) - #date(2024, 3, 1)") == dt.timedelta(days=-60)
+        assert evaluate("#date(2024, 3, 1) - #date(2024, 1, 1)") == ticked(dt.timedelta(days=60))
+        assert evaluate("#date(2024, 1, 1) - #date(2024, 3, 1)") == ticked(dt.timedelta(days=-60))
 
     def test_w28_null_and_a_duration(self):
         assert evaluate("#date(2024, 1, 1) - null") is None

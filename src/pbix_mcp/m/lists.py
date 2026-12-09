@@ -22,13 +22,19 @@ the page (Windows' best-fit table, e.g. "ā" to "a", isn't ported); a Precision.
 """
 from __future__ import annotations
 
-import datetime as dt
 import math
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any
 
-from .values import DoubleDecimal, MError, Record, decimal_number, force, kind_of
-from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
+from .values import (
+    DoubleDecimal,
+    MError,
+    Record,
+    decimal_number,
+    force,
+    kind_of,
+    refused,  # noqa: E402  (#399: refusals aren't M errors)
+)
 
 PRECISION_DOUBLE, PRECISION_DECIMAL = 0, 1        # Precision.Type
 MAX_NUMBERS = 10_000_000                          # the longest List.Numbers built whole
@@ -81,7 +87,8 @@ def _operator_error(op: str, left: Any, right: Any) -> MError:
 def _zero(first: Any) -> Any:
     """``first - first``: the default accumulator's start (a duration, time or a date kind subtracts to a duration)."""
     if kind_of(first) in ("duration", "time") + _DATELIKE:
-        return dt.timedelta(0)
+        from .ticks import MDuration
+        return MDuration(0)
     raise _operator_error("-", first, first)
 
 

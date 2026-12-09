@@ -16,11 +16,26 @@ import math
 import time
 from typing import Any, Callable, Optional
 
-from . import ast
-from .library import LIBRARY
+from . import ast, ticks
 from .check import compile_document
-from .values import ANY, CellError, Delayed, ErrorRow, LazyItems, Function, MError, MType, Record, Table, Thunk, bare, force, kind_of
-from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
+from .library import LIBRARY
+from .values import (
+    ANY,
+    CellError,
+    Delayed,
+    ErrorRow,
+    Function,
+    LazyItems,
+    MError,
+    MType,
+    Record,
+    Refusal,  # noqa: E402  (#399: refusals aren't M errors)
+    Table,
+    Thunk,
+    bare,
+    force,
+    kind_of,
+)
 
 Resolver = Callable[[str], Any]
 _monotonic = time.monotonic          # the elapsed-time clock DateTime.LocalNow adds to the base (tests replace it)
@@ -181,15 +196,15 @@ class _Evaluator:
         if self.throw_on_volatile_functions:              # W24
             raise MError("Expression.Error", "We don't support volatile functions in this context.")
 
-    def fixed_local_now(self) -> dt.datetime:
+    def fixed_local_now(self) -> "ticks.MDateTime":
         """W21: the evaluation's fixed instant, in the engine's zone."""
         self._volatile()
-        return self._local(self.now_utc)
+        return ticks.MDateTime.from_py(self._local(self.now_utc))
 
-    def local_now(self) -> dt.datetime:
+    def local_now(self) -> "ticks.MDateTime":
         """W20, W23: the clock read again at each call, started at the fixed instant."""
         self._volatile()
-        return self._local(self.now_utc + dt.timedelta(seconds=_monotonic() - self._started))
+        return ticks.MDateTime.from_py(self._local(self.now_utc + dt.timedelta(seconds=_monotonic() - self._started)))
 
     def thunk(self, node: ast.Node, scope: _Scope) -> Thunk:
         return Thunk(lambda: self.eval(node, scope))
@@ -367,6 +382,8 @@ class _Evaluator:
                 return -v                                 # builds a plain number (MD26)
             from .metadata import subtract
             return subtract(v)                            # Identity: metadata dropped, the ascribed type kept (MD26)
+        elif kind_of(b) == "duration":                    # TK21: Negate (MinValue fails); Identity drops the metadata
+            return ticks.negate(b) if n.op == "-" else ticks.MDuration(b.ticks)
         raise MError("Expression.Error", f"The operator {n.op} can't be applied to a {kind_of(v)} value.")
 
     def _Binary(self, n: ast.Binary, scope: _Scope) -> Any:
@@ -658,8 +675,10 @@ def _binary(op: str, left: Any, right: Any) -> Any:
             return CombinedList(left + right, (left, right))   # TY11: typed by the union of the item types
         if kl == kr == "record":
             return Record({**left.fields, **right.fields})
-        if kl == "date" and kr == "time":
-            return dt.datetime.combine(left, right)
+        if kl == "date" and kr == "time":                # TK22: both orders; 24:00 is the next day
+            return ticks.date_and_time(left, right)
+        if kl == "time" and kr == "date":
+            return ticks.date_and_time(right, left)
         raise _mismatch("&", left, right)
     if kl == kr == "number":
         if op in ("+", "-", "*"):                      # N7: the doubles' result; a decimal operand gives its double
@@ -675,11 +694,21 @@ def _binary(op: str, left: Any, right: Any) -> Any:
                 return math.copysign(float("inf"), left) * math.copysign(1.0, right)
             return left / right
     if op in ("+", "-") and kr == "duration" and kl in ("date", "datetime", "datetimezone", "time", "duration"):
-        return add_duration(left, right if op == "+" else -right)
+        return add_duration(left, right if op == "+" else ticks.negate(right))   # x - d is x + Negate(d) (TK14)
     if op == "+" and kl == "duration" and kr in ("date", "datetime", "datetimezone", "time"):
         return add_duration(right, left)               # duration + x is x moved
-    if op == "-" and kl == kr and kl in ("date", "datetime", "datetimezone"):
-        return left - right
+    if op == "-" and kl == kr and kl in ("datetime", "datetimezone"):
+        return ticks.MDuration((left.utc_ticks - right.utc_ticks) if kl == "datetimezone" else left.ticks - right.ticks)
+    if op == "-" and kl == kr == "date":
+        return ticks.MDuration((left.toordinal() - right.toordinal()) * ticks.TICKS_PER_DAY)
+    if op == "-" and kl == kr == "time":               # TK15: the C# remainder of the difference, never wrapped
+        return ticks.time_sub(left, right)
+    if kl == "duration" and kr == "number" and op in ("*", "/"):    # TK20: truncated, checked
+        return ticks.duration_mul(left, right) if op == "*" else ticks.duration_div(left, right)
+    if kl == "number" and kr == "duration" and op == "*":
+        return ticks.duration_mul(right, left)
+    if kl == kr == "duration" and op == "/":
+        return ticks.duration_ratio(left, right)
     if op == "-" and kl == "date":                     # W29
         from .dates import _KIND_NAME
         raise MError("Expression.Error", f"We cannot apply operator - to types Date and {_KIND_NAME[kr]}.",
@@ -687,34 +716,20 @@ def _binary(op: str, left: Any, right: Any) -> Any:
     raise _mismatch(op, left, right)
 
 
-_TICKS_MAX = 2 ** 63 - 1                          # .NET TimeSpan's range, in 100 ns ticks
-_DAY = dt.timedelta(days=1)
-
-
-def _ticks(d: dt.timedelta) -> int:
-    return (d.days * 86_400 + d.seconds) * 10_000_000 + d.microseconds * 10
-
-
-def add_duration(left: Any, d: dt.timedelta) -> Any:
-    """``left + d`` as Power Query's values add a duration: a duration past .NET's TimeSpan range, or a date, datetime
-    or datetimezone past the calendar's, is an Expression.Error; a time wraps around midnight."""
+def add_duration(left: Any, d: "ticks.MDuration") -> Any:
+    """``left + d`` as Power Query's values add a duration (TK14, TK16-TK19): each kind's range error; a time wraps
+    around midnight; a date floors to its day."""
+    left = bare(left)
     kind = kind_of(left)
     if kind == "duration":
-        out = left + d
-        if abs(_ticks(out)) > _TICKS_MAX:
-            raise MError("Expression.Error", "The Duration operation failed because the resulting duration falls "
-                                             "outside the range of allowed values.")
-        return out
+        return ticks.duration_add(left, d)
     if kind == "time":
-        base = dt.datetime.combine(dt.date(2000, 1, 1), left)
-        moved = (base - dt.datetime(2000, 1, 1) + d) % _DAY
-        return (dt.datetime(2000, 1, 1) + moved).time()
-    try:
-        return left + d
-    except OverflowError:
-        name = {"date": "Date", "datetime": "DateTime", "datetimezone": "DateTimeZone"}[kind]
-        raise MError("Expression.Error", f"The {name} operation failed because the resulting value falls outside "
-                                         "the range of allowed values.") from None
+        return ticks.time_add(left, d)
+    if kind == "date":
+        return ticks.date_add(left, d)
+    if kind == "datetimezone":
+        return ticks.datetimezone_add(left, d)
+    return ticks.datetime_add(left, d)
 
 
 def _conforms(value: Any, t: MType) -> bool:

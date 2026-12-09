@@ -12,8 +12,10 @@ from __future__ import annotations
 import datetime as dt
 import sys
 from dataclasses import dataclass, field, replace
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal
 from typing import Any, Callable, Optional
+
+from .ticks import MDateTime, MDateTimeZone, MDuration, MTime, _Ticks
 
 
 class MError(Exception):
@@ -678,14 +680,12 @@ def kind_of(value: Any) -> str:
         return "text"
     if isinstance(value, (bytes, LazyBinary)):
         return "binary"
-    if isinstance(value, dt.datetime):
-        return "datetimezone" if value.tzinfo else "datetime"
+    if isinstance(value, _Ticks):
+        return value.kind
+    if isinstance(value, (dt.datetime, dt.time, dt.timedelta)):
+        raise TypeError(f"Python's {type(value).__name__} is no M value: the tick types hold them (#407)")
     if isinstance(value, dt.date):
         return "date"
-    if isinstance(value, dt.time):
-        return "time"
-    if isinstance(value, dt.timedelta):
-        return "duration"
     if isinstance(value, list):
         return "list"
     if isinstance(value, Record):
@@ -793,17 +793,22 @@ class MetaDate(dt.date):
     _m_type: Optional[MType] = None          # an ascribed type (MD25)
 
 
-class MetaDateTime(dt.datetime):
+class MetaDateTime(MDateTime):
     _meta: Optional["Record"] = None
     _m_type: Optional[MType] = None
 
 
-class MetaTime(dt.time):
+class MetaDateTimeZone(MDateTimeZone):
     _meta: Optional["Record"] = None
     _m_type: Optional[MType] = None
 
 
-class MetaDuration(dt.timedelta):
+class MetaTime(MTime):
+    _meta: Optional["Record"] = None
+    _m_type: Optional[MType] = None
+
+
+class MetaDuration(MDuration):
     _meta: Optional["Record"] = None
     _m_type: Optional[MType] = None
 

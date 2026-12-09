@@ -8,6 +8,7 @@ import pytest
 
 from pbix_mcp.m import MError, Refusal, ScriptNotRun, evaluate, script_key
 from pbix_mcp.m.python import from_csv, outputs, to_csv, wrap_script
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 # The input tables of the probes, and the CSV Desktop wrote for each.
 IN_TYPES = ('#table(type table [i = Int64.Type, n = number, c = Currency.Type, p = Percentage.Type, t = text, '
@@ -170,6 +171,6 @@ def test_ntfs_order():
 def test_dotnet_round_trip_numbers():
     from pbix_mcp.m.python import _dotnet_r, _timespan
     assert [_dotnet_r(x) for x in (0.1 + 0.2, 1e21, 1e-7, 123456789.125, -0.0, 1.5, 1e16, 2.0)] == \
-        ["0.30000000000000004", "1E+21", "1E-07", "123456789.125", "0", "1.5", "1E+16", "2"]
-    assert _timespan(dt.timedelta(days=1, hours=2)) == "1.02:00:00"
-    assert _timespan(dt.timedelta(seconds=-1.5)) == "-00:00:01.5000000"
+        (["0.30000000000000004", "1E+21", "1E-07", "123456789.125", "0", "1.5", "1E+16", "2"])
+    assert _timespan(ticked(dt.timedelta(days=1, hours=2))) == "1.02:00:00"
+    assert _timespan(ticked(dt.timedelta(seconds=-1.5))) == "-00:00:01.5000000"

@@ -430,13 +430,13 @@ def _logical_or_null(node: ast.Node) -> bool:
 def _convert(kind: str, value: Any) -> Any:
     """``kind``'s conversion function on a temporal constant, as the fold calls it: Date.From's; DateTime.From only on a
     date (midnight); any other pairing None (not read)."""
-    import datetime as dt
     if kind == "date":
         from .dates import DATES
         from .evaluate import _Evaluator
         return DATES["Date.From"](_Evaluator(None, "en-US")).invoke([value])   # a temporal input reads no culture
     if kind == "datetime" and _kind(value) == "date":
-        return dt.datetime(value.year, value.month, value.day)
+        from .ticks import MDateTime
+        return MDateTime.of(value)
     return None
 
 
@@ -465,7 +465,6 @@ def _temporal(left: ast.Node, right: Any) -> Optional[tuple]:
 
 
 def _fold_temporal(op: str, left: ast.Node, right: Any) -> Optional[ast.Node]:
-    import datetime as dt
     if op not in _COMPARISONS:
         return None
     hit = _temporal(left, right)
@@ -474,9 +473,12 @@ def _fold_temporal(op: str, left: ast.Node, right: Any) -> Optional[ast.Node]:
     arg, new = hit
     rk, nk = _kind(right), _kind(new)
     if rk == "date" and nk != "date":
+        from .ticks import TICKS_PER_DAY, MDateTime, MDateTimeZone
+        from .values import MError
         try:
-            upper = Const(new + dt.timedelta(days=1))
-        except (OverflowError, ValueError):
+            upper = Const(MDateTimeZone(new.ticks + TICKS_PER_DAY, new.offset_minutes) if nk == "datetimezone"
+                          else MDateTime(new.ticks + TICKS_PER_DAY))
+        except MError:
             return None
         lower = Const(new)
         if op == "=":
@@ -488,7 +490,7 @@ def _fold_temporal(op: str, left: ast.Node, right: Any) -> Optional[ast.Node]:
         if op == "<=":
             return ast.Binary("<", arg, upper)
         return ast.Binary(op, arg, lower)
-    if nk == "date" and rk == "datetime" and right.time() != dt.time(0):
+    if nk == "date" and rk == "datetime" and right.time_of_day != 0:
         if op == "=":
             return Const(False)
         if op == "<>":
@@ -500,8 +502,8 @@ def _fold_temporal(op: str, left: ast.Node, right: Any) -> Optional[ast.Node]:
 def _fold_contains(node: ast.Invoke, items: list, left: ast.Node) -> Optional[ast.Node]:
     """List.Contains(constant list, conversion(x)): every item converted, a datetime with a time of day dropped
     against a date; none left is false (MN13 temporal)."""
+
     from .values import force
-    import datetime as dt
     same, kept = None, []
     for item in items:
         value = _unrowed(force, item)
@@ -509,7 +511,7 @@ def _fold_contains(node: ast.Invoke, items: list, left: ast.Node) -> Optional[as
         if hit is None or (_kind(value) == "date" and _kind(hit[1]) != "date") or (same is not None and hit[0] != same):
             return None
         same = same if same is not None else hit[0]
-        if not (_kind(hit[1]) == "date" and _kind(value) == "datetime" and value.time() != dt.time(0)):
+        if not (_kind(hit[1]) == "date" and _kind(value) == "datetime" and value.time_of_day != 0):
             kept.append(hit[1])
     if not kept:
         return Const(False)

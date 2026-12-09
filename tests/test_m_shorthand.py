@@ -10,6 +10,7 @@ import pytest
 
 from pbix_mcp.m.check import query_steps
 from pbix_mcp.m.shorthand import duration_text, number_text, value_text
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 
 def bar(expr: str, culture: str = "en-US"):
@@ -112,11 +113,11 @@ def test_number_text_is_dotnets_round_trip(v, text):
     (dt.timedelta(days=3, microseconds=1), "3.00:00:00.0000010"),
 ])
 def test_a_duration_is_timespans_constant_format(td, text):
-    assert duration_text(td) == text
+    assert duration_text(ticked(td)) == text
 
 
 def test_a_datetime_under_a_millisecond_drops_the_fraction():
-    assert value_text(dt.datetime(2020, 1, 1, 10, 0, 0, 999), "en-US") == "1/1/2020 10:00:00 AM"
+    assert value_text(ticked(dt.datetime(2020, 1, 1, 10, 0, 0, 999)), "en-US") == "1/1/2020 10:00:00 AM"
 
 
 def params(text: str):

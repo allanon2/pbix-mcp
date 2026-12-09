@@ -22,14 +22,22 @@ is refused.
 """
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import math
 import uuid
 from typing import Any, Callable, Optional
 
-from .values import ANY, DoubleDecimal, MError, MType, Record, Table, force, kind_of
-from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
+from .values import (
+    ANY,
+    DoubleDecimal,
+    MError,
+    MType,
+    Record,
+    Refusal,  # noqa: E402  (#399: refusals aren't M errors)
+    Table,
+    force,
+    kind_of,
+)
 
 Runner = Callable[[str, "dict[str, bytes]"], "dict[str, bytes]"]
 TEXT_TYPE = MType("text")
@@ -151,9 +159,10 @@ def _cell_text(v: Any, mtype: MType) -> str:
     if kind == "time":
         return "Microsoft.OleDb.Time"
     if kind == "datetime":
-        return v.strftime("%Y-%m-%dT%H:%M:%S.") + f"{v.microsecond:06d}0"
+        return f"{v.year:04d}-{v.month:02d}-{v.day:02d}T{v.hour:02d}:{v.minute:02d}:{v.second:02d}.{v.fraction:07d}"
     if kind == "datetimezone":
-        return v.strftime("%m/%d/%Y %H:%M:%S ") + _offset(v.utcoffset())
+        return f"{v.month:02d}/{v.day:02d}/{v.year:04d} {v.hour:02d}:{v.minute:02d}:{v.second:02d} " \
+            + _offset(v.offset_minutes)
     if kind == "duration":
         return _timespan(v)
     raise Refusal("Expression.Error", f"Python.Execute: a {kind} in a table argument isn't supported yet (how "
@@ -175,24 +184,16 @@ def _dotnet_r(f: float) -> str:
     return text
 
 
-def _offset(off: Optional[dt.timedelta]) -> str:
-    minutes = int((off or dt.timedelta()).total_seconds() // 60)
+def _offset(minutes: int) -> str:
     sign = "-" if minutes < 0 else "+"
     minutes = abs(minutes)
     return f"{sign}{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def _timespan(d: dt.timedelta) -> str:
+def _timespan(d: Any) -> str:
     """TimeSpan's invariant text: [-][d.]hh:mm:ss[.fffffff]."""
-    ticks = (d.days * 86400 + d.seconds) * 10_000_000 + d.microseconds * 10
-    sign = "-" if ticks < 0 else ""
-    ticks = abs(ticks)
-    days, rest = divmod(ticks, 864_000_000_000)
-    hours, rest = divmod(rest, 36_000_000_000)
-    minutes, rest = divmod(rest, 600_000_000)
-    seconds, fraction = divmod(rest, 10_000_000)
-    text = f"{sign}{f'{days}.' if days else ''}{hours:02d}:{minutes:02d}:{seconds:02d}"
-    return text + (f".{fraction:07d}" if fraction else "")
+    from .ticks import timespan_text
+    return timespan_text(d.ticks)
 
 
 # --- reading an output -----------------------------------------------------------------------------------------

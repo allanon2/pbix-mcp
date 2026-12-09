@@ -21,15 +21,25 @@ import json
 import math
 import re
 import zlib
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Callable, Optional, TypeVar
 
-from . import dtparse
+from . import dtparse, ticks
 from .covid_lists import COVID_LISTS
-from .values import unascribed                   # TY32: an ascribed number is a number
-from .values import Refusal, refused  # noqa: E402  (#399: refusals aren't M errors)
-from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_text, force,
-                     keep_row, kind_of)
+from .values import (  # noqa: E402  (#399: refusals aren't M errors)
+    ANY,
+    DoubleDecimal,
+    Function,
+    MError,
+    MType,
+    Record,
+    Refusal,
+    Table,
+    decimal_text,
+    kind_of,
+    refused,
+    unascribed,  # TY32: an ascribed number is a number
+)
 
 # The cultures conversions know (#104's probes for en-US; en-AU's from the same probes with an explicit "en-AU"
 # culture, #189). en-AU's numbers read as en-US's do; its dates are day first.
@@ -116,7 +126,7 @@ _ISO_FORMATS = ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "
 
 
 def _parse_datetime(text: str, culture: str, clock: Optional[Callable[[], dt.datetime]] = None,
-                    now_zone: Optional[dt.tzinfo] = None) -> tuple[dt.datetime, bool]:
+                    now_zone: Optional[dt.tzinfo] = None) -> tuple["ticks.MDateTime", bool]:
     """(the value, whether the text gives a time of day): an ISO form, else as .NET's DateTime.TryParse reads the
     text in the culture (``dtparse``; #189's probes). A date with a time is one whose hour or minute isn't 0, or
     whose text holds the culture's time separator, AM or PM, as a Desktop refresh's Date.From tells them."""
@@ -126,7 +136,7 @@ def _parse_datetime(text: str, culture: str, clock: Optional[Callable[[], dt.dat
         s = head + "." + frac[:6]
     for fmt in _ISO_FORMATS:
         try:
-            return dt.datetime.strptime(s, fmt), "%H" in fmt
+            return ticks.MDateTime.from_py(dt.datetime.strptime(s, fmt)), "%H" in fmt
         except ValueError:
             continue
     try:
@@ -148,17 +158,20 @@ _OLE_EPOCH = dt.datetime(1899, 12, 30)
 _OLE_RANGE = (-657435.0, 2958466.0)   # OLE Automation dates: 0100-01-01 to 9999-12-31
 
 
-def ole_to_datetime(days: float) -> dt.datetime:
+def ole_to_datetime(days: float) -> "ticks.MDateTime":
     """An OLE Automation date (DateTime.From of a number, in Microsoft's reference): whole days from
     1899-12-30, and the fraction is the time of day even below zero (-1.25 is 1899-12-29 06:00)."""
     if not (math.isfinite(days) and _OLE_RANGE[0] <= days < _OLE_RANGE[1] + 1):
         raise _error("The number is out of range of an OLE Automation date.")
     whole = math.trunc(days)
-    return _OLE_EPOCH + dt.timedelta(days=whole) + dt.timedelta(days=abs(days - whole))
+    return ticks.MDateTime.from_py(_OLE_EPOCH + dt.timedelta(days=whole) + dt.timedelta(days=abs(days - whole)))
 
 
-def datetime_to_ole(v: dt.datetime) -> float:
-    """The inverse of ``ole_to_datetime``."""
+def datetime_to_ole(v: Any) -> float:
+    """The inverse of ``ole_to_datetime``, at 1 µs as before #407: the model load's precision (measured tk_p1_load)
+    comes after it."""
+    if isinstance(v, ticks.MDateTime):
+        v = v.to_py()
     whole = (v.date() - _OLE_EPOCH.date()).days
     frac = (v - dt.datetime(v.year, v.month, v.day)).total_seconds() / 86400
     return whole + frac if whole >= 0 else whole - frac
@@ -187,21 +200,21 @@ def to_text(v: Any, culture: str) -> Any:
         # from an exact parse on a few numbers (the #388 differential); NaN and the infinities are the culture's
         from .helpers3 import number_text
         return number_text(v, "R", culture)
-    if isinstance(v, dt.datetime) and culture == "":
+    if isinstance(v, (ticks.MDateTime, ticks.MDateTimeZone)) and culture == "":
         raise refused(_error("Converting a datetime value to text in the invariant culture isn't supported yet."))
-    if isinstance(v, dt.datetime) and v.tzinfo:
-        from .helpers import format_dtz                  # D15: DateTimeZone.ToText's default (measured, #105h)
+    if isinstance(v, ticks.MDateTimeZone):
+        from .helpers import format_dtz  # D15: DateTimeZone.ToText's default (measured, #105h)
         return format_dtz(v, None, dtparse.CULTURE_DATA[culture])
-    if isinstance(v, dt.datetime) and not v.tzinfo and not v.microsecond:
+    if isinstance(v, ticks.MDateTime) and not v.fraction:
         hour = v.hour % 12 or 12
         return f"{_date_text(v, culture)} {hour}:{v.minute:02d}:{v.second:02d} {'AM' if v.hour < 12 else 'PM'}"
-    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
+    if isinstance(v, dt.date):
         return _date_text(v, culture)                       # #date(5, 1, 1) is "1/1/0005" (en-AU "1/01/0005")
     # Infinities, fractional seconds, zones, times and durations aren't settled by a Desktop refresh yet.
     raise refused(_error(f"Converting a {kind_of(v)} value to text isn't supported yet."))
 
 
-def _date_text(v: dt.date, culture: str) -> str:
+def _date_text(v: Any, culture: str) -> str:
     if culture == "":
         return f"{v.month:02d}/{v.day:02d}/{v.year:04d}"   # the invariant culture: "01/05/2015" (#189)
     if _DAY_FIRST[culture]:
@@ -371,8 +384,9 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None,
             from .helpers import _local_zone, _windows_rules
             from .zones import windows_zone
             z = windows_zone(zone if zone is not None else _local_zone())   # Windows' rules, as ToLocal (#380)
-            _windows_rules(v.astimezone(dt.timezone.utc), z)
-            return v.astimezone(z).date()
+            utc = ticks.MDateTime(v.utc_ticks).to_py().replace(tzinfo=dt.timezone.utc)   # the zone read at 1 µs
+            _windows_rules(utc, z)
+            return utc.astimezone(z).date()
         except OverflowError:                             # ConvertTimeFromUtc clamps to DateTime's range (measured,
             return dt.date.max if v.year > 1 else dt.date.min   # .NET Framework 4.8, review 2026-12-01)
     if kind == "number":
@@ -384,7 +398,6 @@ def to_date(v: Any, culture: str, zone: Optional[dt.tzinfo] = None,
     fast = _fast_iso_date(v)
     if fast is not None:
         return fast                                       # W12
-    from . import cultures
     # W17 (measured 2026-12-01, #105d): a neutral culture parses; its patterns aren't held here, so the refusal below
     if culture not in dtparse.CULTURE_DATA:               # a culture .NET knows whose patterns aren't held here
         raise refused(_error(f"Parsing a date in the culture '{culture}' isn't supported yet."))
@@ -571,43 +584,12 @@ def _time_parts(h: Any, mi: Any, s: Any, what: str) -> tuple[int, int, int, int]
     return _whole(h, what), _whole(mi, what), sec, micro
 
 
-def _datetime(y: Any, m: Any, d: Any, h: Any, mi: Any, s: Any) -> dt.datetime:
-    hh, mm, ss, us = _time_parts(h, mi, s, "#datetime")
-    return _make("#datetime", lambda: dt.datetime(_whole(y, "#datetime"), _whole(m, "#datetime"),
-                                                  _whole(d, "#datetime"), hh, mm, ss, us))
-
-
-def _datetimezone(y: Any, m: Any, d: Any, h: Any, mi: Any, s: Any, oh: Any, om: Any) -> dt.datetime:
-    base = _datetime(y, m, d, h, mi, s)
-    # DTZV 153-165: the hours a number, the minutes an Int32, the offset (int)(hours * 60 + minutes) minutes, of either
-    # signs; DateTimeOffset refuses one past 14 hours (measured: 841 minutes), as its out-of-range error
-    if not (isinstance(oh, (int, float)) and not isinstance(oh, bool)):
-        raise _error("#datetimezone needs whole numbers.")
-    total = oh * 60 + _whole(om, "#datetimezone")
-    if not math.isfinite(total) or abs(math.trunc(total)) > 14 * 60:
-        raise _error("The DateTimeZone operation failed because the resulting value falls outside the range of "
-                     "allowed values.")
-    out = base.replace(tzinfo=dt.timezone(dt.timedelta(minutes=math.trunc(total))))
-    try:                                       # DateTimeOffset's UTC must be in 0001-9999 too (DTZV 153-165;
-        out.astimezone(dt.timezone.utc)        # measured, .NET Framework 4.8, review 2026-12-01)
-    except OverflowError:
-        raise _error("The DateTimeZone operation failed because the resulting value falls outside the range of "
-                     "allowed values.") from None
-    return out
-
-
-def _time(h: Any, mi: Any, s: Any) -> dt.time:
-    hh, mm, ss, us = _time_parts(h, mi, s, "#time")
-    if (hh, mm, ss, us) == (24, 0, 0, 0):
-        return dt.time(0)          # the specification allows 24:00:00; a Desktop refresh gives 00:00:00 (#104)
-    return _make("#time", lambda: dt.time(hh, mm, ss, us))
-
-
-def _duration(d: Any, h: Any, mi: Any, s: Any) -> dt.timedelta:
-    for v in (d, h, mi, s):
-        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)):
-            raise _error("#duration needs numbers.")
-    return _make("#duration", lambda: dt.timedelta(days=d, hours=h, minutes=mi, seconds=s))
+# #407: the four constructors are Desktop's (ticks.py, audit-m-ticks.md TK9-TK12; measured tk_p1-tk_p3): #time keeps
+# 24:00 as its own value (its clock 00:00, its ticks a whole day), the seconds become 100 ns ticks half to even
+_datetime = ticks.make_datetime
+_datetimezone = ticks.make_datetimezone
+_time = ticks.make_time
+_duration = ticks.make_duration
 
 
 # A value, or a callable that takes the evaluator (for functions that read its culture).
@@ -645,9 +627,9 @@ from .dates import DATES  # noqa: E402  (tier 1 too: dates, durations, List.Date
 from .lists import LISTS  # noqa: E402  (tier 1 too: List.Sum, List.Numbers, Text.ToBinary)
 from .python import PYTHON  # noqa: E402
 from .sources import SOURCES  # noqa: E402  (they import this module's conversions lazily)
+from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buffer, index, count, expand)
 from .tables import TABLES  # noqa: E402
 from .web import WEB  # noqa: E402
-from .table_ops import TABLE_OPS  # noqa: E402  (tier 2 too: sort, distinct, buffer, index, count, expand)
 
 TABLES = {**TABLES, **TABLE_OPS}
 from .joins import JOINS; TABLES.update(JOINS)  # noqa: E402,E702  (tier 2: Table.NestedJoin, Table.Join, ExpandTableColumn)
@@ -657,24 +639,33 @@ LIBRARY.update(LISTS)
 LIBRARY.update(COVID_LISTS)
 from .text import TEXT; LIBRARY.update(TEXT)  # noqa: E402,E702  (tier 1: Text.Combine … Comparer.*)
 from .helpers import DECLARED, HELPERS  # noqa: E402  (tier 1: types, List.Count … DateTimeZone.*)
+
 LIBRARY.update(HELPERS)
 from .covid_lists import DECLARED_RETURNS; DECLARED_RETURNS.update(DECLARED)  # noqa: E402,E702  (HL84)
 from .helpers2 import DECLARED2, HELPERS2  # noqa: E402  (#105x: HX1-HX66)
+
 LIBRARY.update(HELPERS2); DECLARED_RETURNS.update(DECLARED2)  # noqa: E702
 from .list_slices import DECLARED_SLICES, LIST_SLICES  # noqa: E402  (#390: LX1-LX35)
+
 LIBRARY.update(LIST_SLICES); DECLARED_RETURNS.update(DECLARED_SLICES)  # noqa: E702
 from .records_types import DECLARED_RECORDS_TYPES, RECORDS_TYPES  # noqa: E402  (#390: RT1-RT23)
+
 LIBRARY.update(RECORDS_TYPES); DECLARED_RETURNS.update(DECLARED_RECORDS_TYPES)  # noqa: E702
 from .metadata import DECLARED_METADATA, METADATA  # noqa: E402
+
 LIBRARY.update(METADATA); DECLARED_RETURNS.update(DECLARED_METADATA)  # noqa: E702
 from .helpers3 import DECLARED3, HELPERS3  # noqa: E402  (#384: TB1-TB12)
+
 LIBRARY.update(HELPERS3); DECLARED_RETURNS.update(DECLARED3)  # noqa: E702
 from .list_types import DECLARED_LIST_TYPES, LIST_TYPES  # noqa: E402  (#384: TY15, TY17, TY29)
+
 LIBRARY.update(LIST_TYPES); DECLARED_RETURNS.update(DECLARED_LIST_TYPES)  # noqa: E702
 from .conversions import CONVERSIONS, DECLARED_CONVERSIONS, transform_column_types  # noqa: E402  (CV1-CV64)
+
 LIBRARY.update(CONVERSIONS); DECLARED_RETURNS.update(DECLARED_CONVERSIONS)  # noqa: E702
 LIBRARY["Table.TransformColumnTypes"] = transform_column_types
 from .metadata import ENUM_GROUPS  # noqa: E402
+
 for _g in ENUM_GROUPS:     # Desktop's IntEnumTypeValue exports (#401): number, documented with its members below
     LIBRARY.setdefault(f"{_g}.Type", MType("number", facet=f"{_g}.Type"))
 TIERS: dict[str, int] = {**{k: 1 for k in LIBRARY}, **{k: 2 for k in TABLES}, **{k: 3 for k in SOURCES},
@@ -684,5 +675,6 @@ LIBRARY.update(SOURCES)
 LIBRARY.update(WEB)
 LIBRARY.update(PYTHON)
 from .metadata import document_exports  # noqa: E402
+
 document_exports(LIBRARY)  # every export documented as Desktop's linking does (#392, MD29)
 LIBRARY_NAMES = frozenset(LIBRARY)

@@ -13,22 +13,41 @@ offset before 2008 is refused for a zone Windows can't name (HL53, #380).
 """
 from __future__ import annotations
 
-import datetime as dt
 import copy
+import datetime as dt
 import math
 import random
-from dataclasses import replace
 from decimal import localcontext
 from typing import Any, Optional
 
+from pbix_mcp.m import ticks as T
+
 from .covid_lists import SelectedList
 from .dates import _int32, cast_error
-from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
+from .helpers import _KIND_NAMES, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
-from .values import bare, force_keep, ascribe_number, ascribe_text, plain_type, MetaLogical, MetaNull  # TY31, TY34, MD25
-from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
-from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
-                     decimal_number, force, kind_of)
+from .values import (  # TY31, TY34, MD25
+    CellError,
+    DoubleDecimal,
+    ErrorRow,
+    Function,
+    MError,
+    MetaLogical,
+    MetaNull,
+    MType,
+    Record,
+    Table,
+    Thunk,
+    ascribe_number,
+    ascribe_text,
+    bare,
+    decimal_number,
+    force,
+    force_keep,
+    kind_of,
+    plain_type,
+    refused,  # noqa: E402  (#399: refusals aren't M errors)
+)
 
 
 def _err(message: str, detail: Any = None, reason: str = "Expression.Error") -> MError:
@@ -461,22 +480,23 @@ def _from_file_time(evaluator: Any, zoned: bool) -> Function:
     name = "DateTimeZone.FromFileTime" if zoned else "DateTime.FromFileTime"
     word = "DateTimeZone" if zoned else "DateTime"
 
-    def call(file_time: Any) -> Optional[dt.datetime]:
+    def call(file_time: Any) -> Any:
         v = _number(file_time, nullable=True)            # HX47
         if v is None:
             return None
         n = _int64(v)
         if not 0 <= n <= _FILE_TIME_MAX:                 # HX49
             raise _err(f"We couldn't convert to {word}.", v, "DataFormat.Error")
-        utc = _FILE_TIME_EPOCH + dt.timedelta(microseconds=n // 10)   # 1 µs kept, not 100 ns
+        utc_ticks = T.MDateTime.from_py(_FILE_TIME_EPOCH.replace(tzinfo=None)).ticks + n   # every tick (#407, TK35)
+        utc = T.MDateTime(utc_ticks).to_py().replace(tzinfo=dt.timezone.utc)   # the offset read at 1 µs
         zone = engine_zone(evaluator)
         _windows_rules(utc, zone)                        # HX50: a zone Windows can't name, before 2008
         try:
-            local = utc.astimezone(zone)                 # HX50: the true offset
-        except OverflowError:                            # HX51: past 9999 on the wall clock, unsettled
+            off = _whole_minutes(utc.astimezone(zone).utcoffset()) // dt.timedelta(minutes=1)   # HX50
+            local = T.MDateTimeZone(utc_ticks + off * T.TICKS_PER_MINUTE, off)
+        except (OverflowError, MError):                  # HX51: past 9999 on the wall clock, unsettled
             raise refused(_err(f"{name} past the calendar's range isn't supported yet.")) from None
-        local = local.replace(tzinfo=_fixed(_whole_minutes(local.utcoffset())))
-        return local if zoned else local.replace(tzinfo=None)   # HX52: the wall time
+        return local if zoned else T.MDateTime(local.ticks)   # HX52: the wall time
     return Function(name, call, 1, 1)
 
 
@@ -534,18 +554,23 @@ def _add_days(value: Any, days: Any) -> Any:
     kind = kind_of(value)
     if kind not in ("date", "datetime", "datetimezone"):
         raise _err("The Date value must contain the Date component.", value)   # HX65
-    try:
-        out = value + dt.timedelta(days=n)               # HX62: the wall time moved, the offset kept
-    except OverflowError:
-        word = "DateTime" if kind == "datetime" else "Date"   # HX63: a datetimezone's is the Date text
-        raise _err(f"The {word} operation failed because the resulting value falls outside the range of allowed "
-                   f"values.") from None
-    if kind == "datetimezone":
+    word = "DateTime" if kind == "datetime" else "Date"  # HX63: a datetimezone's is the Date text
+    out_of_range = _err(f"The {word} operation failed because the resulting value falls outside the range of "
+                        f"allowed values.")
+    if kind == "date":
         try:
-            out.astimezone(dt.timezone.utc)
-        except OverflowError:                            # HX64: the UTC instant out of range, unsettled
-            raise refused(_err("Date.AddDays past DateTimeOffset's UTC range isn't supported yet.")) from None
-    return out
+            return value + dt.timedelta(days=n)
+        except OverflowError:
+            raise out_of_range from None
+    clock = value.ticks + n * T.TICKS_PER_DAY            # HX62: the wall time moved, the offset kept
+    if not 0 <= clock <= T.MAX_DATETIME_TICKS:
+        raise out_of_range
+    if kind == "datetime":
+        return T.MDateTime(clock)
+    try:
+        return T.MDateTimeZone(clock, value.offset_minutes)
+    except MError:                                       # HX64: the UTC instant out of range, unsettled
+        raise refused(_err("Date.AddDays past DateTimeOffset's UTC range isn't supported yet.")) from None
 
 
 HELPERS2: dict[str, Any] = {

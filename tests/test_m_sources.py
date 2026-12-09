@@ -5,14 +5,15 @@ import datetime as dt
 import io
 import json
 import os
-import tempfile
 import re
+import tempfile
 import uuid
 import zipfile
 
 import pytest
 
 from pbix_mcp.m import CellError, MError, Refusal, UnmappedSource, evaluate, force_table
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 
 def ev(m, files=None, **names):
@@ -188,9 +189,9 @@ class TestExcel:
              '{{"Region", type text}, {"Amount", type number}, {"When", type datetime}, {"Flag", type logical}}) '
              'in #"Changed Type"')
         t = ev(m, files_of(w=self.workbook()))
-        assert t.columns == ["Region", "Amount", "When", "Flag"]
-        assert force_table(t, errors_as_null=False) == [["East", 10.5, dt.datetime(2024, 1, 2), True],
-                                                        ["West", 3, None, False]]
+        assert t.columns == ticked(["Region", "Amount", "When", "Flag"])
+        assert force_table(t, errors_as_null=False) == ticked([["East", 10.5, dt.datetime(2024, 1, 2), True],
+                                                        ["West", 3, None, False]])
 
     def test_use_headers_promotes_the_first_row(self):
         sheet = ev('Excel.Workbook(File.Contents("w"), true, true){[Item="Sales",Kind="Sheet"]}[Data]',

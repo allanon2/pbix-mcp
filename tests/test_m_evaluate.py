@@ -8,8 +8,10 @@ import pytest
 
 from pbix_mcp.builder import _build_enter_data_m
 from pbix_mcp.m import LIBRARY_NAMES, CellError, MError, Record, Refusal, Table, evaluate, force_table
+from pbix_mcp.m import ticks as T
 from pbix_mcp.m.library import number_from_text
 from pbix_mcp.m.load import load_rows, model_value
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 
 class TestLanguage:
@@ -22,10 +24,10 @@ class TestLanguage:
 
     def test_predefined_constants_cannot_be_shadowed(self):
         # pivot-studio #355: #date, #table, #infinity... are literals, not names a #"#date" variable can rebind.
-        assert evaluate('let #"#date" = (y, m, d) => 5 in #date(2020, 1, 2)') == dt.date(2020, 1, 2)
-        assert evaluate('let #"#infinity" = 1 in #infinity') == float("inf")
+        assert evaluate('let #"#date" = (y, m, d) => 5 in #date(2020, 1, 2)') == ticked(dt.date(2020, 1, 2))
+        assert evaluate('let #"#infinity" = 1 in #infinity') == ticked(float("inf"))
         assert math.isnan(evaluate('let f = (#"#nan") => #nan in f(1)'))
-        assert evaluate('[#"#time" = 1, x = #time(1, 2, 3)][x]') == dt.time(1, 2, 3)
+        assert evaluate('[#"#time" = 1, x = #time(1, 2, 3)][x]') == ticked(dt.time(1, 2, 3))
         assert evaluate('let #"#date" = 7 in #"#date"') == 7          # the quoted name is still a variable
 
     @pytest.mark.parametrize("word", ["#shared", "#sections"])
@@ -148,8 +150,8 @@ class TestConversions:
 
     def test_datetime_iso_and_en_us(self):
         assert self.transform(['"2026-09-01 00:00:00"', '"11/20/2015 10:59"', '"1/2/2024 3:04:05 PM"'],
-                              "type datetime") == [dt.datetime(2026, 9, 1), dt.datetime(2015, 11, 20, 10, 59),
-                                                   dt.datetime(2024, 1, 2, 15, 4, 5)]
+                              "type datetime") == ticked([dt.datetime(2026, 9, 1), dt.datetime(2015, 11, 20, 10, 59),
+                                                   dt.datetime(2024, 1, 2, 15, 4, 5)])
 
     def test_logical(self):
         assert self.transform(['"TRUE"', '"false"'], "type logical") == [True, False]
@@ -172,12 +174,12 @@ class TestConversions:
         # As a Desktop refresh reads them with an explicit "en-AU" culture.
         assert self.transform(['"20/11/2015 10:59:30 pm"', '"5/1/2015"', '"20/11/15"', '"20-11-2015 10:59"',
                                '"20.11.2015"', '"2015/11/20"', '"Friday, 20 November 2015 10:59:30 AM"'],
-                              "type datetime", '"en-AU"') == [
+                              "type datetime", '"en-AU"') == ticked([
             dt.datetime(2015, 11, 20, 22, 59, 30), dt.datetime(2015, 1, 5), dt.datetime(2015, 11, 20),
             dt.datetime(2015, 11, 20, 10, 59), dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20),
-            dt.datetime(2015, 11, 20, 10, 59, 30)]
-        assert self.transform(['"20/11/49"', '"20/11/50"'], "type date", '[Culture="en-AU"]') == [
-            dt.date(2049, 11, 20), dt.date(1950, 11, 20)]
+            dt.datetime(2015, 11, 20, 10, 59, 30)])
+        assert self.transform(['"20/11/49"', '"20/11/50"'], "type date", '[Culture="en-AU"]') == ticked([
+            dt.date(2049, 11, 20), dt.date(1950, 11, 20)])
 
     @pytest.mark.parametrize("text, culture", [("11/20/2015", "en-AU"), ("20/11/2015", "en-US"),
                                                ("Saturday, 20 November 2015", "en-AU"), ("20/11/2015 24:00", "en-AU")])
@@ -187,7 +189,7 @@ class TestConversions:
 
     def test_en_us_reads_dashes_dots_and_its_long_date(self):
         assert self.transform(['"11-20-2015"', '"11.20.2015"', '"2015/11/20"', '"Friday, November 20, 2015"'],
-                              "type datetime") == [dt.datetime(2015, 11, 20)] * 4
+                              "type datetime") == ticked([dt.datetime(2015, 11, 20)] * 4)
 
     def test_en_au_writes_day_first_with_a_two_digit_month(self):
         cells = ['#datetime(2015, 1, 5, 13, 5, 9)', '#date(5, 1, 1)', '1234.5']
@@ -204,14 +206,14 @@ class TestConversions:
         kw = dict(now_utc=dt.datetime(2026, 10, 24, 6, 0, tzinfo=dt.timezone.utc), time_zone=ZoneInfo("Australia/Sydney"))
         texts = ["20-11-15", "20.11.15", "20/11/15 10:59", "Fri, 20 Nov 2015", "Friday 20 November 2015",
                  "2015.11.20", "2015-11-20 10:59 PM", "20/11/2015 10:59:30.5", "10:59", "Nov 2015", "20 Nov"]
-        assert self.transform([f'"{t}"' for t in texts], "type datetime", '"en-AU"', **kw) == [
+        assert self.transform([f'"{t}"' for t in texts], "type datetime", '"en-AU"', **kw) == ticked([
             dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20, 10, 59),
             dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20), dt.datetime(2015, 11, 20),
             dt.datetime(2015, 11, 20, 22, 59), dt.datetime(2015, 11, 20, 10, 59, 30, 500000),
-            dt.datetime(2026, 10, 24, 10, 59), dt.datetime(2015, 11, 1), dt.datetime(2026, 11, 20)]
-        assert self.transform(['"11-20-15"', '"Fri, Nov 20, 2015"'], "type datetime") == [dt.datetime(2015, 11, 20)] * 2
-        assert self.transform(['"20 Nov"', '"20.11.15"'], "type date", '"en-AU"') == [dt.date(2026, 11, 20),
-                                                                                      dt.date(2015, 11, 20)]
+            dt.datetime(2026, 10, 24, 10, 59), dt.datetime(2015, 11, 1), dt.datetime(2026, 11, 20)])
+        assert self.transform(['"11-20-15"', '"Fri, Nov 20, 2015"'], "type datetime") == ticked([dt.datetime(2015, 11, 20)] * 2)
+        assert self.transform(['"20 Nov"', '"20.11.15"'], "type date", '"en-AU"') == ticked([dt.date(2026, 11, 20),
+                                                                                      dt.date(2015, 11, 20)])
 
     def test_a_time_after_a_month_name_and_a_short_year(self):
         # .NET's DateTime.TryParse (not a Desktop refresh): the date's numbers are spent once it is read, and a
@@ -219,8 +221,8 @@ class TestConversions:
         # own ("10:59 PM PM") fails.
         cells = self.transform(['"20/Nov/15 5 PM"', '"20 Nov 15 10:59"', '"20/11/2015 10 PM,5 PM"',
                                 '"20/11/2015 10:59 PM PM"'], "type datetime", '"en-AU"')
-        assert cells[:3] == [dt.datetime(2015, 11, 20, 17), dt.datetime(2015, 11, 20, 10, 59),
-                             dt.datetime(2015, 11, 20, 22)]
+        assert cells[:3] == ticked([dt.datetime(2015, 11, 20, 17), dt.datetime(2015, 11, 20, 10, 59),
+                             dt.datetime(2015, 11, 20, 22)])
         assert isinstance(cells[3], CellError)
 
     def test_a_time_zone(self):
@@ -228,7 +230,7 @@ class TestConversions:
         # (AdjustTimeZoneToLocal; Sydney is +11:00 in November); any other offset fails (#385, CV43)
         cells = self.transform(['"2015-11-20 10:59 GMT"', '"2015-11-20T10:59:00Z"', '"20/11/2015 10:59 +10:00"'],
                                "type datetime", '"en-AU"')
-        assert cells[:2] == [dt.datetime(2015, 11, 20, 21, 59)] * 2
+        assert cells[:2] == ticked([dt.datetime(2015, 11, 20, 21, 59)] * 2)
         assert isinstance(cells[2], CellError) and cells[2].error.reason == "DataFormat.Error"
 
     def test_the_invariant_culture(self):
@@ -293,6 +295,9 @@ class TestTables:
             "List.Sum", "List.Numbers", "Text.ToBinary", "Precision.Double", "Precision.Decimal",
             # #105's covid batch (audit W)
             "Date.From", "DateTime.LocalNow", "DateTime.FixedLocalNow", "Duration.Days",
+            # #407 (pbix_mcp.m.dates): TimeSpan's parts and constant text, Time.Hour, the custom-format ToTexts
+            "Duration.Hours", "Duration.Minutes", "Duration.Seconds", "Duration.TotalHours", "Duration.TotalMinutes",
+            "Duration.TotalSeconds", "Duration.ToText", "Time.Hour", "Time.ToText", "DateTime.ToText",
             # #105's covid batch (pbix_mcp.m.covid_lists)
             "List.Contains", "List.First", "List.Select", "Table.TransformColumns", "Table.TransformColumnNames",
             # #105's covid batch (pbix_mcp.m.text)
@@ -352,12 +357,12 @@ class TestEnterData:
 
     def test_round_trip(self):
         t = evaluate(_build_enter_data_m(self.COLUMNS, self.ROWS))
-        assert isinstance(t, Table) and t.columns == [c["name"] for c in self.COLUMNS]
-        assert [ty.facet or ty.kind for ty in t.types] == ["Int64.Type", "text", "number", "Currency.Type",
-                                                            "datetime", "logical", "text"]
-        assert force_table(t, errors_as_null=False) == [
+        assert isinstance(t, Table) and t.columns == ticked([c["name"] for c in self.COLUMNS])
+        assert [ty.facet or ty.kind for ty in t.types] == ticked(["Int64.Type", "text", "number", "Currency.Type",
+                                                            "datetime", "logical", "text"])
+        assert force_table(t, errors_as_null=False) == ticked([
             [1, "a", 1.5, 2.25, dt.datetime(2024, 1, 2, 3, 4, 5), True, 'say "hi"'],
-            [2, None, -3, 1000, None, False, ""]]
+            [2, None, -3, 1000, None, False, ""]])
 
 
 class TestLoad:
@@ -525,8 +530,8 @@ class TestDesktopRefresh:
         assert self.transform(['"1,23"', '"(5)"', '" 7 "'], "Int64.Type") == [123, -5, 7]
 
     def test_datetime_text(self):
-        assert self.transform(['"Nov 20, 2015"', '"11/20/15"', '"11/20/2015 12:00 AM"'], "type datetime") == [
-            dt.datetime(2015, 11, 20)] * 3
+        assert self.transform(['"Nov 20, 2015"', '"11/20/15"', '"11/20/2015 12:00 AM"'], "type datetime") == ticked([
+            dt.datetime(2015, 11, 20)] * 3)
         for text in ('"20/11/2015"', '"11/20/2015 24:00"'):
             assert isinstance(self.transform([text], "type datetime")[0], CellError), text
 
@@ -542,12 +547,12 @@ class TestDesktopRefresh:
             "11/20/2015 10:59:00 AM", "0.33333333333333331", "123456789.125", "-2.5", "11/20/2015 10:05:09 PM"]
 
     def test_constructors(self):
-        assert evaluate("#date(2015, 11, 20)") == dt.date(2015, 11, 20)
-        assert evaluate("#datetime(2015, 11, 20, 10, 59, 30.25)") == dt.datetime(2015, 11, 20, 10, 59, 30, 250000)
-        assert evaluate("#datetimezone(2015, 11, 20, 10, 59, 0, -5, 0)").utcoffset() == dt.timedelta(hours=-5)
-        assert evaluate("#time(10, 59, 30)") == dt.time(10, 59, 30)
-        assert evaluate("#duration(1, 2, 0, 0)") == dt.timedelta(days=1, hours=2)
-        assert evaluate("#time(24, 0, 0)") == dt.time(0)                     # as a Desktop refresh gives it
+        assert evaluate("#date(2015, 11, 20)") == ticked(dt.date(2015, 11, 20))
+        assert evaluate("#datetime(2015, 11, 20, 10, 59, 30.25)") == ticked(dt.datetime(2015, 11, 20, 10, 59, 30, 250000))
+        assert evaluate("#datetimezone(2015, 11, 20, 10, 59, 0, -5, 0)").utcoffset() == (dt.timedelta(hours=-5))
+        assert evaluate("#time(10, 59, 30)") == ticked(dt.time(10, 59, 30))
+        assert evaluate("#duration(1, 2, 0, 0)") == ticked(dt.timedelta(days=1, hours=2))
+        assert evaluate("#time(24, 0, 0)") == T.MTime(864_000_000_000)     # 24:00 is its own value (#407, P1)                     # as a Desktop refresh gives it
         for m in ("#date(2015, 2, 30)", "#time(24, 0, 1)", "#datetime(2015, 1, 1, 0, 0, 60)", "#date(2015.5, 1, 1)"):
             with pytest.raises(MError):
                 evaluate(m)
@@ -607,12 +612,12 @@ class TestDesktopLoad:
         assert model_value(True, "string") == "TRUE" and model_value(False, "string") == "FALSE"
 
     def test_datetime(self):
-        assert model_value(True, "dateTime") == dt.datetime(1899, 12, 29)
+        assert model_value(True, "dateTime") == (dt.datetime(1899, 12, 29))
         assert model_value(evaluate("#datetimezone(2015, 11, 20, 23, 59, 0, -5, 0)"), "dateTime") == \
-            dt.datetime(2015, 11, 20, 23, 59)
-        assert model_value(dt.time(10, 59, 30), "dateTime") == dt.datetime(1899, 12, 30, 10, 59, 30)
-        assert model_value(dt.timedelta(days=1, hours=2), "dateTime") == dt.datetime(1899, 12, 31, 2)
-        assert model_value(60, "dateTime") == dt.datetime(1900, 2, 28)
+            (dt.datetime(2015, 11, 20, 23, 59))
+        assert model_value(ticked(dt.time(10, 59, 30)), "dateTime") == (dt.datetime(1899, 12, 30, 10, 59, 30))
+        assert model_value(ticked(dt.timedelta(days=1, hours=2)), "dateTime") == (dt.datetime(1899, 12, 31, 2))
+        assert model_value(60, "dateTime") == (dt.datetime(1900, 2, 28))
 
 
 class TestSecondReview:
@@ -632,11 +637,11 @@ class TestSecondReview:
     def test_dates(self):
         t = TestConversions.transform
         assert t(self, ['"11/20/30"', '"11/20/49"', '"11/20/50"', '"11/20/99"', '"nov 20, 2015"',
-                        '"November 20, 2015"', '"20 Nov 2015"'], "type datetime") == [
+                        '"November 20, 2015"', '"20 Nov 2015"'], "type datetime") == ticked([
             dt.datetime(2030, 11, 20), dt.datetime(2049, 11, 20), dt.datetime(1950, 11, 20), dt.datetime(1999, 11, 20)
-        ] + [dt.datetime(2015, 11, 20)] * 3
-        assert t(self, ["#date(5, 1, 1)", "12345678901234567890", "2e21"], "type text") == [
-            "1/1/0005", "12345678901234567890", "2000000000000000000000"]
+        ] + [dt.datetime(2015, 11, 20)] * 3)
+        assert t(self, ["#date(5, 1, 1)", "12345678901234567890", "2e21"], "type text") == ticked([
+            "1/1/0005", "12345678901234567890", "2000000000000000000000"])
 
     def test_datetime_columns_keep_three_hundredths(self):
         def at(seconds):
@@ -644,10 +649,10 @@ class TestSecondReview:
         cases = {0.0029: 1, 0.0099: 3, 0.0234: 7, 0.7777: 233, 0.0017: 0, 0.0049: 1, 0.005: 2, 59.9999: 18000}
         for seconds, ticks in cases.items():
             want = dt.datetime(2015, 11, 20, 10, 59) + dt.timedelta(microseconds=round(ticks * 1_000_000 / 300))
-            assert model_value(at(seconds), "dateTime") == want, seconds
-        assert model_value(1e-7, "dateTime") == dt.datetime(1899, 12, 30, 0, 0, 0, 10000)
-        assert model_value(42328.00000005, "dateTime") == dt.datetime(2015, 11, 20, 0, 0, 0, 3333)
-        assert model_value(-1.25, "dateTime") == dt.datetime(1899, 12, 29, 6)
+            assert model_value(ticked(at(seconds)), "dateTime") == (want), seconds
+        assert model_value(1e-7, "dateTime") == (dt.datetime(1899, 12, 30, 0, 0, 0, 10000))
+        assert model_value(42328.00000005, "dateTime") == (dt.datetime(2015, 11, 20, 0, 0, 0, 3333))
+        assert model_value(-1.25, "dateTime") == (dt.datetime(1899, 12, 29, 6))
 
     def test_load_text(self):
         assert [model_value(v, "int64") for v in ("+5", ".5", "   ", "5\n", "0.5", "-0.5")] == [5, 1, 0, 5, 1, -1]
@@ -661,8 +666,8 @@ class TestSecondReview:
         assert [model_value(v, "string") for v in ("a\r", "b\n", "c　", "d\x0b")] == ["a", "b", "c　", "d"]
 
     def test_constructor_fractions_keep_their_microseconds(self):
-        assert evaluate("#time(10, 59, 59.9999999)") == dt.time(10, 59, 59, 999999)
-        assert evaluate("#datetimezone(2015, 1, 1, 0, 0, 0, 0, 120)").utcoffset() == dt.timedelta(hours=2)
+        assert evaluate("#time(10, 59, 59.9999999)") == T.MTime(395_999_999_999)       # all 7 digits (#407, P2)
+        assert evaluate("#datetimezone(2015, 1, 1, 0, 0, 0, 0, 120)").utcoffset() == (dt.timedelta(hours=2))
 
     def test_int64_reads_any_decimal_digit_as_its_code_less_zeros(self):
         # Desktop's refresh (pivot-studio #104): "５" is U+FF15, 65301 - 48.

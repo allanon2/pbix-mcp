@@ -11,8 +11,10 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from pbix_mcp.m import MError, evaluate
+from pbix_mcp.m import ticks as TK
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import DoubleDecimal, Table
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 NOW = dt.datetime(2026, 12, 3, 1, 2, 3, tzinfo=dt.timezone.utc)
@@ -238,17 +240,17 @@ def test_hx43_volatile_guard():
 
 def test_hx50_from_file_time_local_with_true_offset():
     v = ev("DateTimeZone.FromFileTime(133541100000000000)")
-    assert v == dt.datetime(2024, 3, 5, 22, 0, tzinfo=dt.timezone(dt.timedelta(hours=11)))
+    assert v == ticked(dt.datetime(2024, 3, 5, 22, 0, tzinfo=dt.timezone(dt.timedelta(hours=11))))
     a = ev("DateTimeZone.FromFileTime(133568910000000000)")       # the repeated hour: daylight, then standard
     b = ev("DateTimeZone.FromFileTime(133568946000000000)")
-    assert (a.utcoffset(), b.utcoffset()) == (dt.timedelta(hours=11), dt.timedelta(hours=10))
-    assert a.replace(tzinfo=None) == b.replace(tzinfo=None) == dt.datetime(2024, 4, 7, 2, 30)
+    assert (a.utcoffset(), b.utcoffset()) == ((dt.timedelta(hours=11), dt.timedelta(hours=10)))
+    assert a.clock == b.clock == ticked(dt.datetime(2024, 4, 7, 2, 30))
 
 
 def test_hx48_from_file_time_exact_int64():
     assert err("DateTimeZone.FromFileTime(1.5)").message == "The number is out of range of a 64 bit integer value."
     v = ev("DateTimeZone.FromFileTime(129876402529842245)")          # a decimal-kind literal, exact
-    assert v.replace(tzinfo=None) == dt.datetime(2012, 7, 25, 7, 50, 52, 984224)
+    assert v.clock == TK.MDateTime(ticked(dt.datetime(2012, 7, 25, 7, 50, 52, 984224)).ticks + 5)     # every tick (#407, TK35)
 
 
 def test_hx49_from_file_time_range():
@@ -260,7 +262,7 @@ def test_hx49_from_file_time_range():
 
 
 def test_hx52_datetime_from_file_time_is_the_wall_time():
-    assert ev("DateTime.FromFileTime(133541100000000000)") == dt.datetime(2024, 3, 5, 22, 0)
+    assert ev("DateTime.FromFileTime(133541100000000000)") == ticked(dt.datetime(2024, 3, 5, 22, 0))
 
 
 # --- Number.IntegerDivide -------------------------------------------------------------------------------------------
@@ -297,11 +299,11 @@ def test_hx54_null_before_the_enum_check():
 # --- Date.AddDays ---------------------------------------------------------------------------------------------------
 
 def test_hx62_add_days_keeps_kind_and_offset():
-    assert ev("Date.AddDays(#date(2024,2,28), 1)") == dt.date(2024, 2, 29)
-    assert ev("Date.AddDays(#datetime(2024,2,28,23,30,15), 1)") == dt.datetime(2024, 2, 29, 23, 30, 15)
+    assert ev("Date.AddDays(#date(2024,2,28), 1)") == ticked(dt.date(2024, 2, 29))
+    assert ev("Date.AddDays(#datetime(2024,2,28,23,30,15), 1)") == ticked(dt.datetime(2024, 2, 29, 23, 30, 15))
     v = ev("Date.AddDays(#datetimezone(2024,4,6,12,0,0,11,0), 1)")   # across the DST change: no re-zoning
-    assert v == dt.datetime(2024, 4, 7, 12, tzinfo=dt.timezone(dt.timedelta(hours=11)))
-    assert v.utcoffset() == dt.timedelta(hours=11)
+    assert v == ticked(dt.datetime(2024, 4, 7, 12, tzinfo=dt.timezone(dt.timedelta(hours=11))))
+    assert v.utcoffset() == (dt.timedelta(hours=11))
 
 
 def test_hx59_day_count_converted_even_for_a_null_date():

@@ -12,6 +12,7 @@ import pytest
 
 from pbix_mcp.m import CellError, Function, MError, MType, Refusal, evaluate
 from pbix_mcp.m.values import DoubleDecimal
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 C5 = ("DataFormat.Error", "The specified culture is not supported.")
@@ -78,7 +79,7 @@ def test_cv2_datetime_and_time_read_it_first_for_every_kind():
 def test_cv2_logical_duration_and_binary_never_read_one():
     assert tct("{true, 1.5, null}", '{"a", "b", "c"}',
                '{{"a", type logical}, {"b", type duration}, {"c", type binary}}', ', "xx-bogus"') == \
-        [[True, dt.timedelta(days=1, hours=12), None]]
+        ticked([[True, dt.timedelta(days=1, hours=12), None]])
 
 
 def test_cv3_the_blank_tests():
@@ -316,8 +317,8 @@ def test_cv38_binary_text():
 
 
 def test_cv39_duration_from_numbers_and_kinds():
-    assert ev("Duration.From(1.5)") == dt.timedelta(days=1, hours=12)
-    assert ev("Duration.From(-0.25)") == -dt.timedelta(hours=6)
+    assert ev("Duration.From(1.5)") == ticked(dt.timedelta(days=1, hours=12))
+    assert ev("Duration.From(-0.25)") == ticked(-dt.timedelta(hours=6))
     for m in ("Duration.From(#nan)", "Duration.From(1e300)", "Duration.From(#time(1,0,0))"):
         e = err(m)
         assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't convert to Duration."), m
@@ -328,60 +329,61 @@ def test_cv40_cv41_duration_text():
     cases = {'"1.02:03:04.5"': td(days=1, hours=2, minutes=3, seconds=4.5), '"2:3"': td(hours=2, minutes=3),
              '"5"': td(days=5), '"-1.02:03"': -td(days=1, hours=2, minutes=3), '" 1:00 "': td(hours=1),
              '"PT1H30M"': td(hours=1, minutes=30), '"-P1D"': -td(days=1)}
-    assert {k: ev(f"Duration.From({k})") for k in cases} == cases
+    assert {k: ev(f"Duration.From({k})") for k in cases} == ticked(cases)
     for m in ('"24:00"', '"1:60"', '"10675200"', '"abc"'):
         e = err(f"Duration.From({m})")
         assert (e.reason, e.message) == ("Expression.Error", "We couldn't parse the Duration literal."), m
     assert err('Duration.From("abc")').detail == "abc"
-    assert ev('Duration.From("P1Y")') == dt.timedelta(days=365)   # CV40, measured 2026-12-03
+    assert ev('Duration.From("P1Y")') == ticked(dt.timedelta(days=365))   # CV40, measured 2026-12-03
 
 
 # --- DateTime, Time -----------------------------------------------------------------------------------------------
 
 def test_cv42_datetime_from_kinds():
-    assert ev("DateTime.From(#time(6,30,0))") == dt.datetime(1899, 12, 30, 6, 30)
-    assert ev("DateTime.From(#datetimezone(2024,7,1,0,0,0,-5,0))") == dt.datetime(2024, 7, 1, 15, 0)
-    assert ev("DateTime.From(0.99999999999)") == dt.datetime(1899, 12, 31)
+    assert ev("DateTime.From(#time(6,30,0))") == ticked(dt.datetime(1899, 12, 30, 6, 30))
+    assert ev("DateTime.From(#datetimezone(2024,7,1,0,0,0,-5,0))") == ticked(dt.datetime(2024, 7, 1, 15, 0))
+    assert ev("DateTime.From(0.99999999999)") == ticked(dt.datetime(1899, 12, 31))
     for m in ("DateTime.From(2958466)", "DateTime.From(true)", "DateTime.From(#duration(1,0,0,0))"):
         e = err(m)
         assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't convert to DateTime."), m
 
 
 def test_cv43_the_fast_iso_date_time():
-    assert ev('DateTime.From("2024-01-01T10")') == dt.datetime(2024, 1, 1, 10)
-    assert ev('DateTime.From("20240101T1030")') == dt.datetime(2024, 1, 1, 10, 30)
-    assert ev('DateTime.From("2024-01-01T10:30:00,5")') == dt.datetime(2024, 1, 1, 10, 30, 0, 500000)
+    assert ev('DateTime.From("2024-01-01T10")') == ticked(dt.datetime(2024, 1, 1, 10))
+    assert ev('DateTime.From("20240101T1030")') == ticked(dt.datetime(2024, 1, 1, 10, 30))
+    assert ev('DateTime.From("2024-01-01T10:30:00,5")') == ticked(dt.datetime(2024, 1, 1, 10, 30, 0, 500000))
     e = err('DateTime.From("2024-01-01T24:00:00")')
     assert (e.reason, e.message, e.detail) == (
         "DataFormat.Error", "We couldn't parse the input provided as a DateTime value.", "2024-01-01T24:00:00")
     # CV43 (#385): offset zero is the engine zone's wall time; any other offset fails (Desktop, v_datetime_from_text)
-    assert ev('DateTime.From("2024-01-01T10:00:00Z")') == dt.datetime(2024, 1, 1, 21)
-    assert ev('DateTime.From("2024-01-01T10:00:00+00:00")') == dt.datetime(2024, 1, 1, 21)
+    assert ev('DateTime.From("2024-01-01T10:00:00Z")') == ticked(dt.datetime(2024, 1, 1, 21))
+    assert ev('DateTime.From("2024-01-01T10:00:00+00:00")') == ticked(dt.datetime(2024, 1, 1, 21))
     e = err('DateTime.From("2024-01-01T10:00:00+02:00")')
     assert (e.reason, e.detail) == ("DataFormat.Error", "2024-01-01T10:00:00+02:00")
 
 
 def test_cv45_cv46_time_from_kinds_and_numbers():
-    assert ev("Time.From(#datetimezone(2024,1,1,0,0,0,0,0))") == dt.time(11)
-    assert ev("Time.From(0.75)") == dt.time(18)
+    assert ev("Time.From(#datetimezone(2024,1,1,0,0,0,0,0))") == ticked(dt.time(11))
+    assert ev("Time.From(0.75)") == ticked(dt.time(18))
     for m in ("Time.From(#date(2024,1,1))", "Time.From(1)", "Time.From(-0.1)", "Time.From(true)"):
         e = err(m)
         assert (e.reason, e.message) == ("DataFormat.Error", "We couldn't convert to Time."), m
-    assert "isn't supported yet" in refusal("Time.From(1 - 1e-16)").message
+    # TimeValue.New(long) checks nothing: a number rounding up to 1 is 24:00 (#407, TK3, CV46: code, unmeasured)
+    assert ev("Time.From(1 - 1e-16)").ticks == 864_000_000_000
     assert "isn't supported yet" in refusal("Time.From(#nan)").message
 
 
 def test_cv47_time_text():
-    assert ev('Time.From("13")') == dt.time(13)
-    assert ev('Time.From("1345")') == dt.time(13, 45)
-    assert ev('Time.From("13:45:30,5")') == dt.time(13, 45, 30, 500000)
+    assert ev('Time.From("13")') == ticked(dt.time(13))
+    assert ev('Time.From("1345")') == ticked(dt.time(13, 45))
+    assert ev('Time.From("13:45:30,5")') == ticked(dt.time(13, 45, 30, 500000))
     for m in ('"24:00"', '"-13:45"', '"1/1/2024 13:45"', '"abc"'):
         e = err(f"Time.From({m})")
         assert (e.reason, e.message) == ("Expression.Error", "We couldn't parse the input provided as a Time value."), m
     # CV47 (#385): the culture's long and short time patterns, then the lenient parse (Desktop, v_time_from_text)
-    assert ev('Time.From("1:45 PM")') == dt.time(13, 45)
-    assert ev('Time.From("1:45:30 PM", "en-AU")') == dt.time(13, 45, 30)
-    assert ev('Time.From("13:45", "en-AU")') == dt.time(13, 45)
+    assert ev('Time.From("1:45 PM")') == ticked(dt.time(13, 45))
+    assert ev('Time.From("1:45:30 PM", "en-AU")') == ticked(dt.time(13, 45, 30))
+    assert ev('Time.From("13:45", "en-AU")') == ticked(dt.time(13, 45))
 
 
 # --- Table.TransformColumnTypes -----------------------------------------------------------------------------------
@@ -428,14 +430,14 @@ def test_cv63_the_five_targets():
                '{{"z", type datetimezone}, {"d", type duration}, {"b", type binary}, {"t", type time}, '
                '{"i", Int32.Type}}')
     tz = lambda h: dt.timezone(dt.timedelta(hours=h))  # noqa: E731
-    assert rows == [
+    assert rows == ticked([
         [dt.datetime(2024, 1, 1, 10, tzinfo=tz(2)), dt.timedelta(days=1, hours=2, minutes=3), b"\x01\x02\x03",
          dt.time(13, 45), 2],
         [dt.datetime(2024, 7, 1, 10, tzinfo=tz(10)), dt.timedelta(days=1, hours=12), b"", dt.time(18), 4],
         [None, None, None, None, ("Expression.Error", "The number is out of range of a 32 bit integer value.")],
         [dt.datetime(2024, 1, 1, tzinfo=tz(11)), ("DataFormat.Error", "We couldn't convert to Duration."),
          ("DataFormat.Error", "We couldn't convert to Binary."), ("DataFormat.Error", "We couldn't convert to Time."),
-         1000]]
+         1000]])
 
 
 def test_cv2_in_the_step_an_unknown_culture_fails_only_the_cells_that_read_it():
@@ -464,6 +466,6 @@ def test_review_2026_12_03_findings():
 
 def test_cv40_xsd_years_and_months():
     # v_duration_from rows 13-14 (Desktop 2.157, 2026-12-03): a year is 365 days, a month 30
-    assert ev('Duration.From("P1Y")') == dt.timedelta(days=365)
-    assert ev('Duration.From("P1M")') == dt.timedelta(days=30)
-    assert ev('Duration.From("-P1Y2M3DT4H")') == -dt.timedelta(days=428, hours=4)
+    assert ev('Duration.From("P1Y")') == ticked(dt.timedelta(days=365))
+    assert ev('Duration.From("P1M")') == ticked(dt.timedelta(days=30))
+    assert ev('Duration.From("-P1Y2M3DT4H")') == ticked(-dt.timedelta(days=428, hours=4))

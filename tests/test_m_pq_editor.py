@@ -9,6 +9,7 @@ import pytest
 from pbix_mcp.m import MError, Refusal, evaluate
 from pbix_mcp.m.evaluate import force_table
 from pbix_mcp.m.values import CellError, LazyTable, Table
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 T = '#table({"k", "v"}, {{"b", 1}, {"a", 2}, {"b", 3}, {"c", null}})'
 # 17 rows, k = i mod 2: the introsort's order for them (pinned in test_m_table_ops, EXPECTED_17).
@@ -332,8 +333,8 @@ class TestListSum:
 
     def test_a6_the_default_accumulator(self):
         assert evaluate("List.Sum({#duration(1, 0, 0, 0), null, #duration(0, 1, 0, 0)})") == \
-            dt.timedelta(days=1, hours=1)
-        assert evaluate("List.Sum({#date(2020, 1, 1)})") == dt.date(2020, 1, 1)
+            ticked(dt.timedelta(days=1, hours=1))
+        assert evaluate("List.Sum({#date(2020, 1, 1)})") == ticked(dt.date(2020, 1, 1))
         assert call_err("List.Sum({#date(2020, 1, 1), #date(2020, 1, 2)})").message == \
             "We cannot apply operator + to types Date and Date."
         assert call_err("List.Sum({#duration(1, 0, 0, 0), 1})").message == \
@@ -346,10 +347,10 @@ class TestListSum:
 
     def test_a7_times(self):
         # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
-        assert evaluate("List.Sum({#time(23, 0, 0)})") == dt.time(23)                       # pq_list_sum time
+        assert evaluate("List.Sum({#time(23, 0, 0)})") == ticked(dt.time(23))                       # pq_list_sum time
         assert call_err("List.Sum({#time(23, 0, 0), #time(2, 0, 0)})").message == \
             "We cannot apply operator + to types Time and Time."                            # pq_list_sum times
-        assert evaluate("List.Sum({#time(23, 0, 0), #duration(0, 2, 0, 0)})") == dt.time(1)  # wraps past midnight
+        assert evaluate("List.Sum({#time(23, 0, 0), #duration(0, 2, 0, 0)})") == ticked(dt.time(1))  # wraps past midnight
 
     def test_a8_precision_decimal(self):
         # Measured: Desktop 2.157's refresh on the NUC (pivot-studio m_probes.py pq_*, 2026-11-29).
@@ -368,13 +369,13 @@ class TestListSum:
 
     def test_a6_overflow(self):
         date = "The Date operation failed because the resulting value falls outside the range of allowed values."
-        assert call_err("List.Sum({#date(9999, 12, 31), #duration(1, 0, 0, 0)})").message == date
-        assert call_err("#date(9999, 12, 31) + #duration(1, 0, 0, 0)").message == date
+        assert call_err("List.Sum({#date(9999, 12, 31), #duration(1, 0, 0, 0)})").message == ticked(date)
+        assert call_err("#date(9999, 12, 31) + #duration(1, 0, 0, 0)").message == ticked(date)
         assert call_err("#duration(10675199, 0, 0, 0) + #duration(1, 0, 0, 0)").message == (
             "The Duration operation failed because the resulting duration falls outside the range of allowed values.")
-        assert evaluate("#duration(1, 0, 0, 0) + #date(2020, 1, 1)") == dt.date(2020, 1, 2)
-        assert evaluate("#time(23, 0, 0) + #duration(0, 2, 0, 0)") == dt.time(1)
-        assert evaluate("#time(1, 0, 0) + #duration(9000000, 0, 0, 0)") == dt.time(1)     # ticks modulo a day
+        assert evaluate("#duration(1, 0, 0, 0) + #date(2020, 1, 1)") == ticked(dt.date(2020, 1, 2))
+        assert evaluate("#time(23, 0, 0) + #duration(0, 2, 0, 0)") == ticked(dt.time(1))
+        assert evaluate("#time(1, 0, 0) + #duration(9000000, 0, 0, 0)") == ticked(dt.time(1))     # ticks modulo a day
 
     def test_a8_an_error_item(self):
         assert call_err('List.Sum({1, error "e", "x"})').message == "e"

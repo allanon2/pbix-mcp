@@ -34,11 +34,12 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Any, Optional
 
 from . import ast, dtparse, library
-from .values import DoubleDecimal, Function, MError, Refusal, kind_of, net_decimal
+from . import ticks as T
+from .values import DoubleDecimal, MError, Refusal, kind_of, net_decimal
 
 
 class ShorthandUnsupported(Exception):
@@ -176,7 +177,7 @@ def number_text(v: Any, culture: str) -> str:
     return text if float(text) == v else _g(v, 17)
 
 
-def _long_time(t: dt.time, c: dtparse.DateCulture) -> str:
+def _long_time(t: Any, c: dtparse.DateCulture) -> str:
     if _LONG_TIME_24H.get(c.name):
         return f"{t.hour:02d}:{t.minute:02d}:{t.second:02d}"
     return f"{t.hour % 12 or 12}:{t.minute:02d}:{t.second:02d} {c.am if t.hour < 12 else c.pm}"
@@ -186,19 +187,18 @@ def _short_date(d: dt.date, culture: str) -> str:
     return library._date_text(d, culture)
 
 
-def _fraction(us: int) -> str:
-    return f"{us * 10:07d}"
+def _fraction(ticks: int) -> str:
+    return f"{ticks:07d}"                      # the second's 100 ns ticks, all seven digits (#407)
 
 
-def _offset(v: dt.datetime) -> str:
-    off = v.utcoffset() or dt.timedelta(0)
-    sign = "-" if off < dt.timedelta(0) else "+"
-    minutes = abs(int(off.total_seconds())) // 60
+def _offset(v: "T.MDateTimeZone") -> str:
+    sign = "-" if v.offset_minutes < 0 else "+"
+    minutes = abs(v.offset_minutes)
     return f"{sign}{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def duration_text(v: dt.timedelta) -> str:
-    ticks = (v.days * 86400 + v.seconds) * 10_000_000 + v.microseconds * 10
+def duration_text(v: "T.MDuration") -> str:
+    ticks = v.ticks
     sign = "-" if ticks < 0 else ""
     ticks = abs(ticks)
     days, rest = divmod(ticks, 864_000_000_000)
@@ -226,16 +226,16 @@ def value_text(v: Any, culture: str) -> str:
     if kind == "date":
         return _short_date(v, culture)
     if kind == "time":
-        if v.microsecond // 1000:
-            return f"{v.hour:02d}:{v.minute:02d}:{v.second:02d}.{_fraction(v.microsecond)}"
+        if v.fraction // T.TICKS_PER_MILLISECOND:
+            return f"{v.hour:02d}:{v.minute:02d}:{v.second:02d}.{_fraction(v.fraction)}"
         return _long_time(v, c)
     if kind in ("datetime", "datetimezone"):
-        if v.microsecond // 1000:
+        if v.fraction // T.TICKS_PER_MILLISECOND:
             iso = f"{v.year:04d}-{v.month:02d}-{v.day:02d}T{v.hour:02d}:{v.minute:02d}:{v.second:02d}" \
-                  f".{_fraction(v.microsecond)}"
+                  f".{_fraction(v.fraction)}"
             return iso + (_offset(v) if kind == "datetimezone" else "")
         # (Desktop rounds from half a second before this, which a value without a millisecond never reaches)
-        text = f"{_short_date(v.date(), culture)} {_long_time(v.time(), c)}"
+        text = f"{_short_date(v.date(), culture)} {_long_time(T.MTime(v.time_of_day), c)}"
         return text + (" " + _offset(v) if kind == "datetimezone" else "")
     if kind == "duration":
         return duration_text(v)
@@ -320,13 +320,16 @@ def _number_display_text(v: Any, culture: str, facet: Optional[str]) -> str:
 
 
 def _round_second(v: Any) -> Any:
-    """Half a second and up rounds to the next second, as the preview shows a time; the fraction then dropped."""
-    if v.microsecond >= 500_000:
-        try:
-            v = v + dt.timedelta(microseconds=500_000)
-        except OverflowError:
-            pass
-    return v.replace(microsecond=0)
+    """Half a second and up rounds to the next second, as the preview shows a time; the fraction then dropped. A
+    time wraps at midnight; a date-time past 9999 keeps its second."""
+    t = v.ticks - v.fraction
+    if v.fraction >= T.TICKS_PER_SECOND // 2:
+        t += T.TICKS_PER_SECOND
+    if isinstance(v, T.MTime):
+        return T.MTime(t % T.TICKS_PER_DAY)
+    if t > T.MAX_DATETIME_TICKS:
+        t -= T.TICKS_PER_SECOND
+    return T.MDateTimeZone(t, v.offset_minutes) if isinstance(v, T.MDateTimeZone) else T.MDateTime(t)
 
 
 def display_text(v: Any, culture: str, facet: Optional[str] = None) -> str:
@@ -339,11 +342,10 @@ def display_text(v: Any, culture: str, facet: Optional[str] = None) -> str:
     if kind == "number":
         return number_display_text(v, culture, facet)
     if kind == "time":
-        t = _round_second(dt.datetime.combine(dt.date(2000, 1, 1), v)).time()
-        return _long_time(t, c)
+        return _long_time(_round_second(v), c)
     if kind in ("datetime", "datetimezone"):
         r = _round_second(v)
-        text = f"{_short_date(r.date(), culture)} {_long_time(r.time(), c)}"
+        text = f"{_short_date(r.date(), culture)} {_long_time(T.MTime(r.time_of_day), c)}"
         return text + (" " + _offset(r) if kind == "datetimezone" else "")
     return value_text(v, culture)
 

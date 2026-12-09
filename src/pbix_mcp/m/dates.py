@@ -16,8 +16,18 @@ import math
 from typing import Any, Optional
 
 from . import dtparse
-from .values import DoubleDecimal, Function, MError, MType, Record, bare, decimal_text, force, kind_of
-from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
+from . import ticks as T
+from .values import (
+    DoubleDecimal,
+    Function,
+    MError,
+    MType,
+    Record,
+    bare,
+    decimal_text,
+    kind_of,
+    refused,  # noqa: E402  (#399: refusals aren't M errors)
+)
 
 INT8_TYPE = MType("number", facet="Int8.Type")
 DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")   # Day.Type: 0 is Sunday
@@ -59,10 +69,10 @@ def number_source(v: float) -> str:
     return text if float(text) == v else "%.17G" % v
 
 
-def _duration_source(td: dt.timedelta) -> str:
+def _duration_source(td: "T.MDuration") -> str:
     """#duration(days, hours, minutes, seconds) of TimeSpan's own signed parts (#duration(0, -1, 0, 0), never
     Python's normalised #duration(-1, 23, 0, 0))."""
-    ticks = (td.days * 86400 + td.seconds) * 10_000_000 + td.microseconds * 10
+    ticks = td.ticks
     days = _trunc_div(ticks, 864_000_000_000)
     hours = _trunc_div(ticks, 36_000_000_000) - days * 24
     minutes = _trunc_div(ticks, 600_000_000) - _trunc_div(ticks, 36_000_000_000) * 60
@@ -73,7 +83,7 @@ def _duration_source(td: dt.timedelta) -> str:
 def _second_source(v: Any) -> str:
     """A date-time's or time's Second in its source: CalculateSeconds' double (the seconds and their fraction, rounded
     to 7 places) as string.Format writes it, .NET's general format (#393 review)."""
-    return "%.15G" % round(v.second + v.microsecond / 1_000_000, 7)
+    return "%.15G" % T.second_with_fraction(v)             # 7 places of 100 ns ticks (#407, measured cast407)
 
 
 def value_source(v: Any) -> Optional[str]:
@@ -88,20 +98,19 @@ def value_source(v: Any) -> Optional[str]:
         if isinstance(v, float) and math.isinf(v):
             return "#infinity" if v > 0 else "-#infinity"
         return number_source(v)
-    if isinstance(v, dt.datetime):
+    if isinstance(v, (T.MDateTime, T.MDateTimeZone)):
         parts = [v.year, v.month, v.day, v.hour, v.minute, _second_source(v)]
-        if v.tzinfo is None:
+        if not isinstance(v, T.MDateTimeZone):
             return "#datetime({}, {}, {}, {}, {}, {})".format(*parts)
-        off = v.utcoffset() or dt.timedelta(0)
-        minutes = int(off.total_seconds() // 60)
+        minutes = v.offset_minutes
         hours, mins = (abs(minutes) // 60, abs(minutes) % 60)
         sign = -1 if minutes < 0 else 1
         return "#datetimezone({}, {}, {}, {}, {}, {}, {}, {})".format(*parts, sign * hours, sign * mins)
     if isinstance(v, dt.date):
         return f"#date({v.year}, {v.month}, {v.day})"
-    if isinstance(v, dt.time):
-        return f"#time({v.hour}, {v.minute}, {_second_source(v)})"
-    if isinstance(v, dt.timedelta):
+    if isinstance(v, T.MTime):
+        return f"#time({v.hour}, {v.minute}, {_second_source(v)})"      # 24:00 is #time(0, 0, 0) (measured tk_p1)
+    if isinstance(v, T.MDuration):
         return _duration_source(v)
     return None
 
@@ -170,8 +179,10 @@ def _date_part(v: Any) -> Optional[dt.date]:
     """The date of a date, datetime or datetimezone (a datetimezone's own clock date, not UTC's); None for null."""
     if v is None:
         return None
-    if isinstance(v, (dt.date, dt.datetime)) and not isinstance(v, bool):
-        return v if not isinstance(v, dt.datetime) else v.date()
+    if isinstance(v, (T.MDateTime, T.MDateTimeZone)):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
     raise MError("Expression.Error", "The Date value must contain the Date component.", v)
 
 
@@ -219,8 +230,9 @@ def _shift(v: Any, days: int, end: bool) -> Any:
                      f"values.")
     if kind == "date":
         return d
-    t = dt.time(23, 59, 59, 999999) if end else dt.time(0)     # 23:59:59.9999999 in M; 6 digits kept here
-    return dt.datetime.combine(d, t, tzinfo=v.tzinfo)
+    t = T.TICKS_PER_DAY - T.TICKS_PER_SECOND + T.MAX_SECOND_FRACTION_TICKS if end else 0    # 23:59:59.9999999 (TK6)
+    clock = T.MDateTime.of(d, t)
+    return T.MDateTimeZone(clock.ticks, v.offset_minutes) if kind == "datetimezone" else clock
 
 
 def _week_functions(evaluator: Any) -> dict[str, Function]:
@@ -238,9 +250,9 @@ def _week_functions(evaluator: Any) -> dict[str, Function]:
         if v is None:
             return None
         day = first_of(first)                       # read before the kind is checked, as Desktop does
-        if not isinstance(v, dt.date):
+        if not isinstance(v, (dt.date, T.MDateTime, T.MDateTimeZone)):
             raise MError("Expression.Error", "We expected a Date value with a Days part.", v)
-        d = v.date() if isinstance(v, dt.datetime) else v
+        d = v.date() if isinstance(v, (T.MDateTime, T.MDateTimeZone)) else v
         return (_clr_day(d) - day + 7) % 7
 
     def week(v: Any, first: Any = None) -> Optional[int]:
@@ -315,7 +327,7 @@ def _quoted(fmt: str, i: int) -> tuple[str, int]:
     raise _BadFormat                      # no closing quote
 
 
-def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
+def _custom(fmt: str, v: Any, c: dtparse.DateCulture) -> str:
     """.NET's DateTimeFormat.FormatCustomized for a value with no zone (a date is its midnight)."""
     out: list[str] = []
     i = 0
@@ -333,7 +345,7 @@ def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
             n = _repeat(fmt, i)
             if n > 7:
                 raise _BadFormat
-            ticks = v.microsecond * 10                     # 100 ns ticks of the second
+            ticks = v.fraction                             # 100 ns ticks of the second (#407)
             digits = str(ticks // 10 ** (7 - n)).zfill(n)
             if ch == "F":
                 digits = digits.rstrip("0")
@@ -362,12 +374,12 @@ def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
             out.append(str(v.year % 100).zfill(n) if n <= 2 else str(v.year).zfill(n))
         elif ch == "z":
             n = _repeat(fmt, i)
-            if v.tzinfo is None:
+            if not isinstance(v, T.MDateTimeZone):
                 # A date or datetime has no zone, so .NET writes the machine's own offset: Desktop's, not the model's.
                 raise _Unsupported("Date.ToText: a zone ('z') in a date's format isn't supported yet.")
             out.append(_offset_text(v, n))                 # a datetimezone's own offset (HL75)
         elif ch == "K":
-            if v.tzinfo is not None:
+            if isinstance(v, T.MDateTimeZone):
                 out.append(_offset_text(v, 3))             # a DateTimeOffset's K is its offset, as zzz
         elif ch == ":":
             out.append(c.time_sep)
@@ -392,10 +404,10 @@ def _custom(fmt: str, v: dt.datetime, c: dtparse.DateCulture) -> str:
     return "".join(out)
 
 
-def _offset_text(v: dt.datetime, n: int) -> str:
+def _offset_text(v: "T.MDateTimeZone", n: int) -> str:
     """.NET's FormatCustomizedTimeZone for a DateTimeOffset: z the signed hours, zz two digits, zzz and more
     "hh:mm" (the colon literal, not the culture's time separator)."""
-    total = round((v.utcoffset() or dt.timedelta(0)).total_seconds()) // 60
+    total = v.offset_minutes
     sign = "-" if total < 0 else "+"
     hours, minutes = divmod(abs(total), 60)
     if n == 1:
@@ -414,7 +426,7 @@ class _Unsupported(Exception):
 def format_date(d: dt.date, fmt: str, c: dtparse.DateCulture) -> str:
     """``DateTime.ToString(fmt, culture)`` for a date at midnight, after Power Query's ISO aliases."""
     fmt = _ISO_ALIASES.get(fmt, fmt)
-    v = dt.datetime(d.year, d.month, d.day)
+    v = T.MDateTime.of(d)
     if len(fmt) == 1:
         if fmt in _INVARIANT_STANDARD:
             return _custom(_INVARIANT_STANDARD[fmt], v, dtparse.CULTURE_DATA[""])
@@ -459,7 +471,7 @@ def _total_days(v: Any) -> Optional[float]:
         return None
     if kind_of(v) != "duration":
         raise cast_error(v, "Duration")
-    return v / dt.timedelta(days=1)
+    return v.total_days()                     # TimeSpan.TotalDays: the ticks times 1/864e9 (TK28, measured tk_p7)
 
 
 _DAY_TICKS = 864_000_000_000
@@ -472,9 +484,73 @@ def _days(v: Any) -> Optional[int]:
         return None
     if kind_of(v) != "duration":
         raise cast_error(v, "Duration")
-    ticks = (v.days * 86_400 + v.seconds) * 10_000_000 + v.microseconds * 10
-    whole = abs(ticks) // _DAY_TICKS
-    return -whole if ticks < 0 else whole
+    return v.days
+
+
+def _duration_part(name: str, part: Any) -> Function:
+    """Duration.Hours … Duration.TotalSeconds: TimeSpan's own properties of the ticks (#407; TK28, measured tk_p7)."""
+    def call(v: Any) -> Any:
+        if v is None:
+            return None
+        if kind_of(v) != "duration":
+            raise cast_error(v, "Duration")
+        return part(v)
+    return Function(name, call, 1, 1)
+
+
+def _time_hour(v: Any) -> Optional[int]:
+    """Time.Hour (Library.cs Time.HourFunctionValue): a time's, a datetime's or a datetimezone's own hour, so 24:00
+    is hour 0 (#407, TK3, measured tk_p1); any other kind is an error naming the missing component."""
+    if v is None:
+        return None
+    if kind_of(v) not in ("time", "datetime", "datetimezone"):
+        raise MError("Expression.Error", "The Time value must contain the Time component.", v)
+    return int(v.hour)
+
+
+def _clock_to_text(name: str, kind: str, type_name: str) -> Any:
+    """DateTime.ToText and Time.ToText with a custom format: DateTime.ToString(format, culture) of the value's ticks,
+    a time's as the DateTime of its ticks, so 24:00 writes as 00:00 (#407, measured tk_p1). A standard format, no
+    format and an options record aren't ported: refused."""
+    def make(evaluator: Any) -> Function:
+        def call(v: Any, options: Any = None, culture: Any = None) -> Optional[str]:
+            if v is not None and kind_of(v) != kind:
+                raise cast_error(v, type_name)
+            if culture is not None and not isinstance(culture, str):
+                raise cast_error(culture, "Text")
+            if v is None:
+                return None
+            if isinstance(options, Record):
+                raise refused(_error(f"{name}: an options record isn't supported yet."))
+            if options is not None and not isinstance(options, str):
+                raise cast_error(options, "Text")
+            if options is None or len(options) <= 1:
+                raise refused(_error(f"{name}: only a custom format is supported yet."))
+            c = _culture_data(culture, evaluator.culture)
+            try:
+                return _custom(options, T.MDateTime(v.ticks), c)
+            except _BadFormat:
+                raise MError("Expression.Error", "The output DateTime format specified isn't supported.", options) \
+                    from None
+            except _Unsupported as e:
+                raise refused(_error(e.message)) from None
+        return Function(name, call, 1, 3)
+    return make
+
+
+def _duration_to_text(v: Any, fmt: Any = None) -> Optional[str]:
+    """Duration.ToText (Library.cs Duration.ToTextFunctionValue): TimeSpan's constant format (measured tk_p3, tk_p4);
+    any format is an error."""
+    if v is None:
+        return None
+    if kind_of(v) != "duration":
+        raise cast_error(v, "Duration")
+    if fmt is not None and not isinstance(fmt, str):
+        raise cast_error(fmt, "Text")                 # the parameters are converted before the body runs
+    if fmt is not None:
+        raise MError("Expression.Error", 'The "format" parameter of Duration.ToText has no effect and is no longer '
+                     "supported.")
+    return T.timespan_text(v.ticks)
 
 
 def _date_from(evaluator: Any) -> Function:
@@ -510,16 +586,15 @@ def _list_dates(start: Any, count: Any, step: Any) -> list[Any]:
     if n > _MAX_ITEMS:
         raise refused(_error("List.Dates: a list this long isn't supported yet."))
     out: list[Any] = []
-    base = dt.datetime(start.year, start.month, start.day)
-    ticks = (step.days * 86400 + step.seconds) * 10_000_000 + step.microseconds * 10
+    base = T.date_ticks(start)
     for i in range(int(n)):
-        try:
-            # Read in order, a date leaves the calendar before step × i can leave TimeSpan's range, so the Date
-            # error is the one a reader meets.
-            out.append((base + dt.timedelta(microseconds=ticks * i // 10)).date())
-        except OverflowError:
+        # Read in order, a date leaves the calendar before step × i can leave TimeSpan's range, so the Date error is
+        # the one a reader meets.
+        t = base + step.ticks * i
+        if not 0 <= t <= T.MAX_DATETIME_TICKS:
             raise _error("The Date operation failed because the resulting value falls outside the range of allowed "
-                         "values.") from None
+                         "values.")
+        out.append(dt.date.fromordinal(t // T.TICKS_PER_DAY + 1))
     return out
 
 
@@ -585,6 +660,16 @@ DATES: dict[str, Any] = {
     "Date.ToText": _date_to_text,
     "Duration.TotalDays": Function("Duration.TotalDays", _total_days, 1, 1),
     "Duration.Days": Function("Duration.Days", _days, 1, 1),
+    "Duration.Hours": _duration_part("Duration.Hours", lambda v: v.hours),
+    "Duration.Minutes": _duration_part("Duration.Minutes", lambda v: v.minutes),
+    "Duration.Seconds": _duration_part("Duration.Seconds", lambda v: v.seconds),
+    "Duration.TotalHours": _duration_part("Duration.TotalHours", lambda v: v.total_hours()),
+    "Duration.TotalMinutes": _duration_part("Duration.TotalMinutes", lambda v: v.total_minutes()),
+    "Duration.TotalSeconds": _duration_part("Duration.TotalSeconds", lambda v: v.total_seconds()),
+    "Duration.ToText": Function("Duration.ToText", _duration_to_text, 1, 2),
+    "Time.Hour": Function("Time.Hour", _time_hour, 1, 1),
+    "DateTime.ToText": _clock_to_text("DateTime.ToText", "datetime", "DateTime"),
+    "Time.ToText": _clock_to_text("Time.ToText", "time", "Time"),
     "Date.From": _date_from,
     # W19-W23: the evaluator's clock, read in its time zone
     "DateTime.LocalNow": lambda ev: Function("DateTime.LocalNow", ev.local_now, 0, 0),

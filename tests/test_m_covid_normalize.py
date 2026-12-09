@@ -1,10 +1,13 @@
 """Power Query's query normalizer (audit M.N, MN1-MN19): the function's expression before and after, each rule's
 case worked out from the rule. ``show`` prints a constant as <value> and a constant function as <name> or <fn ...>."""
+import datetime as dt
+
 import pytest
 
 from pbix_mcp.m import ast, evaluate
-from pbix_mcp.m.values import MError
 from pbix_mcp.m.normalize import convertible, expression_of, normalize, show
+from pbix_mcp.m.values import MError
+from tests.tick_values import ticked  # #407: expected values as M's tick types
 
 
 def norm(text: str):
@@ -194,13 +197,13 @@ NOW = "<DateTime.LocalNow>()"
 
 
 def test_mn13_temporal_a_date_against_a_datetime_argument_becomes_a_range():
-    lo, hi = "<datetime.datetime(2024, 1, 1, 0, 0)>", "<datetime.datetime(2024, 1, 2, 0, 0)>"
-    assert n("each Date.From(DateTime.LocalNow()) = #date(2024, 1, 1)") == f"(_) => (({NOW} >= {lo}) and ({NOW} < {hi}))"
-    assert n("each Date.From(DateTime.LocalNow()) <> #date(2024, 1, 1)") == f"(_) => (({NOW} < {lo}) or ({NOW} >= {hi}))"
-    assert n("each Date.From(DateTime.LocalNow()) > #date(2024, 1, 1)") == f"(_) => ({NOW} >= {hi})"
-    assert n("each Date.From(DateTime.LocalNow()) <= #date(2024, 1, 1)") == f"(_) => ({NOW} < {hi})"
-    assert n("each Date.From(DateTime.LocalNow()) < #date(2024, 1, 1)") == f"(_) => ({NOW} < {lo})"
-    assert n("each #date(2024, 1, 1) < Date.From(DateTime.LocalNow())") == f"(_) => ({NOW} >= {hi})"   # swapped
+    lo, hi = (f"<{ticked(dt.datetime(2024, 1, d))!r}>" for d in (1, 2))
+    assert n("each Date.From(DateTime.LocalNow()) = #date(2024, 1, 1)") == ticked(f"(_) => (({NOW} >= {lo}) and ({NOW} < {hi}))")
+    assert n("each Date.From(DateTime.LocalNow()) <> #date(2024, 1, 1)") == ticked(f"(_) => (({NOW} < {lo}) or ({NOW} >= {hi}))")
+    assert n("each Date.From(DateTime.LocalNow()) > #date(2024, 1, 1)") == ticked(f"(_) => ({NOW} >= {hi})")
+    assert n("each Date.From(DateTime.LocalNow()) <= #date(2024, 1, 1)") == ticked(f"(_) => ({NOW} < {hi})")
+    assert n("each Date.From(DateTime.LocalNow()) < #date(2024, 1, 1)") == ticked(f"(_) => ({NOW} < {lo})")
+    assert n("each #date(2024, 1, 1) < Date.From(DateTime.LocalNow())") == ticked(f"(_) => ({NOW} >= {hi})")   # swapped
 
 
 def test_mn13_temporal_a_nullable_argument_is_not_folded():
@@ -237,7 +240,7 @@ def test_mn13_temporal_list_contains(datetime_from):
 
 def test_mn13_temporal_the_conversion_must_match_the_constant_kind():
     out = n("let d = (x) as date => x in each Date.From(d(List.First([v]))) = #datetime(2024, 1, 1, 12, 0, 0)")
-    assert out.endswith("= <datetime.datetime(2024, 1, 1, 12, 0)>)") and "<Date.From>(" in out
+    assert out.endswith(f"= <{ticked(dt.datetime(2024, 1, 1, 12))!r}>)") and "<Date.From>(" in out
 
 
 def test_mn9_a_right_constant_folds_only_a_left_typed_logical_or_null():

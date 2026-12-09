@@ -25,10 +25,26 @@ from decimal import ROUND_DOWN, Decimal, localcontext
 from typing import Any, Callable, Optional
 
 from . import dtexact, dtparse
+from . import ticks as T
 from .dates import cast_error, value_source
-from .values import (ANY, CellError, DoubleDecimal, Function, MError, MType, Record, Table, decimal_number, force,
-                     keep_row, kind_of, net_decimal, number_from_whole, over_15_digits)
-from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
+from .values import (
+    ANY,
+    CellError,
+    DoubleDecimal,
+    Function,
+    MError,
+    MType,
+    Record,
+    Refusal,  # noqa: E402  (#399: refusals aren't M errors)
+    Table,
+    decimal_number,
+    force,
+    keep_row,
+    kind_of,
+    net_decimal,
+    number_from_whole,
+    over_15_digits,
+)
 
 # --- the frame (CV1-CV6) ------------------------------------------------------------------------------------------
 
@@ -99,44 +115,38 @@ def _as_decimal(n: Any) -> Decimal:
     return _to_decimal(n)
 
 
-def _ticks(v: dt.timedelta) -> int:
-    return (v.days * 86_400 + v.seconds) * 10_000_000 + v.microseconds * 10
+def _from_ticks(ticks: int) -> "T.MDuration":
+    """A duration of 100 ns ticks, all of them (#407)."""
+    return T.MDuration(ticks)
 
 
-def _from_ticks(ticks: int) -> dt.timedelta:
-    """A duration of 100 ns ticks; the fork keeps microseconds, so a 7th fractional digit is dropped (W26)."""
-    us = abs(ticks) // 10
-    return dt.timedelta(microseconds=-us if ticks < 0 else us)
-
-
-def _engine_wall(v: dt.datetime, evaluator: Any) -> dt.datetime:
+def _engine_wall(v: "T.MDateTimeZone", evaluator: Any) -> "T.MDateTime":
     """``UtcDateTime.AdjustForTimeZone(TimeZone)`` (TZH 35-38): the UTC instant as the engine zone's wall time, the
     offset dropped; ConvertTimeFromUtc clamps to DateTime's range (W6). Windows' own zone rules apply (HL53,
     zones.py, #380); before 2008 a zone Windows can't name is refused."""
     from .helpers import _windows_rules, engine_zone
     zone = engine_zone(evaluator)
+    utc = T.MDateTime(v.utc_ticks).to_py()            # the zone's offset read at 1 µs; the ticks below kept (#407)
+    _windows_rules(utc, zone)
     try:
-        utc: Optional[dt.datetime] = v.astimezone(dt.timezone.utc).replace(tzinfo=None)
+        off = utc.replace(tzinfo=dt.timezone.utc).astimezone(zone).utcoffset()
+        assert off is not None
+        local = v.utc_ticks + off // dt.timedelta(microseconds=1) * T.TICKS_PER_MICROSECOND
     except OverflowError:
-        utc = None
-    if utc is not None:
-        _windows_rules(utc, zone)
-    try:
-        return v.astimezone(zone).replace(tzinfo=None)
-    except OverflowError:
-        return dt.datetime.max if v.year > 1 else dt.datetime.min
+        local = -1 if v.year == 1 else T.MAX_DATETIME_TICKS + 1
+    if not 0 <= local <= T.MAX_DATETIME_TICKS:         # ConvertTimeFromUtc clamps to DateTime's range (W6)
+        return T.MDateTime(T.MAX_DATETIME_TICKS if local > 0 else 0)
+    return T.MDateTime(local)
 
 
 # --- Number.From (CV7-CV16) ---------------------------------------------------------------------------------------
 
-def _to_oadate(wall: dt.datetime, original: Any) -> Any:
+def _to_oadate(wall: "T.MDateTime", original: Any) -> Any:
     """CV9-CV10: DateTime.ToOADate, after the engine's year check: ticks from 1899-12-30 truncated to whole
     milliseconds toward zero, a negative day count encoded with the time of day still added."""
     if wall.year < 100:
         raise MError("Expression.Error", _DATE_RANGE, original)
-    delta = wall - _OLE_EPOCH
-    us = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
-    millis = abs(us) // 1000 * (-1 if us < 0 else 1)
+    millis = T.tdiv(wall.ticks - T.date_ticks(_OLE_EPOCH.date()), T.TICKS_PER_MILLISECOND)   # toward zero
     if millis < 0:
         frac = -((-millis) % _MS_PER_DAY)            # C#'s remainder takes the dividend's sign
         if frac != 0:
@@ -156,12 +166,11 @@ def number_from(value: Any, culture: Any, evaluator: Any) -> Any:
     if kind == "datetime":
         return _to_oadate(value, value)                               # CV9
     if kind == "date":
-        return _to_oadate(dt.datetime(value.year, value.month, value.day), value)
-    if kind == "time":                                                # CV12: TimeSpan.TotalDays
-        return _num(float(_ticks(dt.timedelta(hours=value.hour, minutes=value.minute, seconds=value.second,
-                                              microseconds=value.microsecond))) * _DAYS_PER_TICK)
+        return _to_oadate(T.MDateTime.of(value), value)
+    if kind == "time":                                                # CV12: TimeSpan.TotalDays (24:00 is 1)
+        return _num(float(value.ticks) * _DAYS_PER_TICK)
     if kind == "duration":                                            # CV13
-        return _num(float(_ticks(value)) * _DAYS_PER_TICK)
+        return _num(float(value.ticks) * _DAYS_PER_TICK)
     if kind == "datetimezone":                                        # CV11
         return _to_oadate(_engine_wall(value, evaluator), value)
     if kind == "null":
@@ -859,7 +868,7 @@ def duration_try_parse(text: str) -> Optional[int]:
     return ticks
 
 
-def duration_from_text(text: Any) -> Optional[dt.timedelta]:
+def duration_from_text(text: Any) -> Optional["T.MDuration"]:
     """Duration.FromText (L 8619-8626): W11 → null; else the parse, failing with Expression.Error."""
     text = _nullable_text(text)
     if text is None or _null_text(text):
@@ -870,7 +879,7 @@ def duration_from_text(text: Any) -> Optional[dt.timedelta]:
     return _from_ticks(ticks)
 
 
-def duration_from(value: Any) -> Optional[dt.timedelta]:
+def duration_from(value: Any) -> Optional["T.MDuration"]:
     """Duration.From (L 8634-8661): a number is days, Math.Round(x × 864e9) ticks (half to even) by a checked cast."""
     kind = kind_of(value)
     if kind == "duration":
@@ -948,7 +957,7 @@ def _fip_time(s: str, i: int, n: int) -> Optional[tuple[int, int, int, int]]:
     return None
 
 
-def fast_iso_datetime(s: str) -> Optional[dt.datetime]:
+def fast_iso_datetime(s: str) -> Optional["T.MDateTime"]:
     """FastIsoDateTimeParser.TryParseDateTime (FIP 71-89, 257-273) on the untrimmed text: a 10-character yyyy-MM-dd
     or 8-character yyyyMMdd date, "T", a time; an impossible value (hour 24, 30 February) is None."""
     n = len(s)
@@ -961,18 +970,18 @@ def fast_iso_datetime(s: str) -> Optional[dt.datetime]:
     if date is None or time is None:
         return None
     try:
-        return dt.datetime(*date, *time[:3]) + dt.timedelta(microseconds=time[3] // 10)
-    except (ValueError, OverflowError):
+        return T.MDateTime(T.date_ticks(dt.date(*date)) + T.MTime.from_py(dt.time(*time[:3])).ticks + time[3])
+    except (ValueError, OverflowError, MError):
         return None
 
 
-def fast_iso_time(s: str) -> Optional[dt.time]:
+def fast_iso_time(s: str) -> Optional["T.MTime"]:
     """FastIsoDateTimeParser.TryParseTime (FIP 51-69): the whole text a time; hour 24 is None."""
     t = _fip_time(s, 0, len(s))
     if t is None:
         return None
     try:
-        return (dt.datetime(1, 1, 1, *t[:3]) + dt.timedelta(microseconds=t[3] // 10)).time()
+        return T.MTime(T.MTime.from_py(dt.time(*t[:3])).ticks + t[3])
     except (ValueError, OverflowError):
         return None
 
@@ -989,7 +998,7 @@ def _held_dates(name: str, what: str) -> dtparse.DateCulture:
     return dtparse.CULTURE_DATA[name]
 
 
-def datetime_from_text(text: str, name: str, evaluator: Any) -> dt.datetime:
+def datetime_from_text(text: str, name: str, evaluator: Any) -> "T.MDateTime":
     """InstantParser.TryParseDateTime (IP 130-161): the fast ISO date-time; then (step 2, the culture's full and
     sortable patterns: every text they read, the lenient parse reads to the same wall time: hyp) .NET's lenient
     DateTime.TryParse, kept (IP 149) when the text has no zone, or when DateTimeOffset.TryParse(text, AssumeUniversal)
@@ -1022,28 +1031,28 @@ _TICKS_PER_DAY = 864_000_000_000
 _MAX_TICKS = 3_155_378_975_999_999_999
 
 
-def _to_local(wall: dt.datetime, offset: int, evaluator: Any, time_only: bool = False) -> Optional[dt.datetime]:
+def _to_local(wall: "T.MDateTime", offset: int, evaluator: Any, time_only: bool = False) -> Optional["T.MDateTime"]:
     """DetermineTimeZoneAdjustments for a DateTime read with an offset (.NET Framework: no ±14:00 check), which is
     AdjustTimeZoneToLocal: a wall time on 0001-01-01 less the offset plus the engine zone's offset of now (bTimeOnly)
     or of that wall time, wrapped by a day when negative; else the UTC instant (wall less offset) as the engine
     zone's wall time, or, when that UTC time is outside DateTime's range, plus the zone's offset of the wall time.
     A result outside the range fails (None). Windows' own zone rules apply (HL53, #380)."""
-    from .helpers import _wall_ticks, _windows_rules, engine_zone, wall_offset
+    from .helpers import _windows_rules, engine_zone, wall_offset
     zone = engine_zone(evaluator)
 
     def offset_of(w: dt.datetime) -> int:        # tz.GetUtcOffset(w), w unspecified: read as the zone's wall time
         return int(wall_offset(w, zone).total_seconds()) * 10_000_000
 
-    ticks = _wall_ticks(wall)
+    ticks = wall.ticks
     if ticks < _TICKS_PER_DAY:
-        when = evaluator.now_utc.astimezone(zone).replace(tzinfo=None) if time_only else wall
+        when = evaluator.now_utc.astimezone(zone).replace(tzinfo=None) if time_only else wall.to_py()
         local = ticks - offset + offset_of(when)
         if local < 0:
             local += _TICKS_PER_DAY
     else:
         utc = ticks - offset
         if not 0 <= utc <= _MAX_TICKS:
-            local = utc + offset_of(wall)
+            local = utc + offset_of(wall.to_py())
         else:
             when = dt.datetime.min + dt.timedelta(microseconds=utc // 10)
             _windows_rules(when, zone)
@@ -1057,10 +1066,10 @@ def _to_local(wall: dt.datetime, offset: int, evaluator: Any, time_only: bool = 
             local = utc + int(off.total_seconds()) * 10_000_000
     if not 0 <= local <= _MAX_TICKS:
         return None                                  # Format_DateOutOfRange
-    return dt.datetime.min + dt.timedelta(microseconds=local // 10)
+    return T.MDateTime(local)
 
 
-def datetime_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.datetime]:
+def datetime_from(value: Any, culture: Any, evaluator: Any) -> Optional["T.MDateTime"]:
     """DateTime.From (L 7566-7587): the culture first, for every kind (CV2)."""
     name = _resolve(culture, evaluator)
     kind = kind_of(value)
@@ -1069,13 +1078,13 @@ def datetime_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.datet
     if kind == "text":
         return None if _null_text(value) else datetime_from_text(value, name, evaluator)
     if kind == "date":
-        return dt.datetime(value.year, value.month, value.day)
+        return T.MDateTime.of(value)
     if kind == "time":
-        return dt.datetime.combine(_OLE_EPOCH.date(), value)          # FromCommon.BaseDate
+        return T.MDateTime.of(_OLE_EPOCH.date(), value.ticks)         # FromCommon.BaseDate (24:00 the next day)
     if kind == "datetimezone":
         return _engine_wall(value, evaluator)
     if kind == "number":
-        from .helpers import _ole_datetime                           # W7-W9: FromOADate
+        from .helpers import _ole_datetime  # W7-W9: FromOADate
         try:
             return _ole_datetime(value)
         except MError:
@@ -1091,7 +1100,7 @@ _NOT_TIME = "We couldn't convert to Time."
 _CANT_PARSE_TIME = "We couldn't parse the input provided as a Time value."
 
 
-def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
+def time_from_text(text: str, name: str, evaluator: Any) -> "T.MTime":
     """InstantParser.TryParseTime (IP 51-88): the fast ISO time; then DateTime.TryParseExact with the culture's long
     and short time patterns (NoCurrentDateDefault, AssumeLocal); then the lenient DateTime.TryParse
     (NoCurrentDateDefault), kept only when its date is 0001-01-01 and the lower-cased text holds no date separator,
@@ -1105,7 +1114,7 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
         got = dtexact.try_parse_exact(text, fmt, name, _local_now_ticks(evaluator), datetime=True,
                                       no_current_date_default=True)
         if got is not None:                      # these patterns read no offset: AssumeLocal leaves the ticks
-            return (dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)).time()
+            return T.MTime(got.ticks % T.TICKS_PER_DAY)
     failed = MError("Expression.Error", _CANT_PARSE_TIME, text)
     low = text.lower()
     if c.date_sep in low or "t" in low or low.startswith(("-", "+")):
@@ -1125,7 +1134,7 @@ def time_from_text(text: str, name: str, evaluator: Any) -> dt.time:
         wall = local
     if (wall.year, wall.month, wall.day) != (1, 1, 1):
         raise failed
-    return wall.time()
+    return T.MTime(wall.time_of_day)
 
 
 def _local_now_ticks(evaluator: Any) -> Callable[[Optional[int]], int]:
@@ -1138,7 +1147,7 @@ def _local_now_ticks(evaluator: Any) -> Callable[[Optional[int]], int]:
     return now_ticks
 
 
-def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
+def time_from(value: Any, culture: Any, evaluator: Any) -> Optional["T.MTime"]:
     """Time.From (L 8300-8325): the culture first, for every kind (CV2); a date is an error (no date case)."""
     name = _resolve(culture, evaluator)
     kind = kind_of(value)
@@ -1147,9 +1156,9 @@ def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
     if kind == "text":
         return None if _null_text(value) else time_from_text(value, name, evaluator)
     if kind == "datetime":
-        return value.time()
+        return T.MTime(value.time_of_day)
     if kind == "datetimezone":
-        return _engine_wall(value, evaluator).time()
+        return T.MTime(_engine_wall(value, evaluator).time_of_day)
     if kind == "number":
         x = float(value)
         if x >= 1.0 or x < 0.0:
@@ -1157,11 +1166,8 @@ def time_from(value: Any, culture: Any, evaluator: Any) -> Optional[dt.time]:
         if math.isnan(x):
             raise Refusal("Expression.Error", "Time.From of NaN (an unchecked cast of NaN to ticks) isn't supported "
                                              "yet.")
-        ticks = round(x * 864_000_000_000.0)
-        if ticks >= _TICKS_PER_DAY:
-            raise Refusal("Expression.Error", "Time.From of a number that rounds to 24:00 (a time the engine builds "
-                                             "unchecked) isn't supported yet.")
-        return (dt.datetime(1, 1, 1) + dt.timedelta(microseconds=ticks // 10)).time()
+        # TimeValue.New(long) checks nothing, so a number rounding up to 1 is 24:00 (TK3, CV46: code, unmeasured)
+        return T.MTime(round(x * 864_000_000_000.0))
     if kind == "null":
         return None
     raise MError("DataFormat.Error", _NOT_TIME, value)
@@ -1250,7 +1256,7 @@ def _from_text_with_format(kind: str, text: str, fmt: str, culture: Optional[str
                      ) from None
     if got is None:
         raise failed
-    wall = dt.datetime.min + dt.timedelta(microseconds=got.ticks // 10)
+    wall = T.MDateTime(got.ticks)                # all seven digits (#407, TK32)
     if got.offset is not None:                   # "K" or "U": DetermineTimeZoneAdjustments, to the local time
         local = _to_local(wall, got.offset, evaluator, got.time_only)
         if local is None:
@@ -1264,7 +1270,8 @@ def _from_text_fn(kind: str, fn_name: str) -> Callable[[Any], Function]:
     else (a record without one, or the legacy culture) TypedInvokeNoOptions: white-space text is null before the
     culture is resolved (GetCultureInfo: C5), then the type's ConvertFromText, which is X.From's text parse."""
     def factory(evaluator: Any) -> Function:
-        from .helpers import _nullable_text as text_arg, _unpack
+        from .helpers import _nullable_text as text_arg
+        from .helpers import _unpack
         from .library import resolve_culture, to_date
 
         def call(text: Any, options: Any = None) -> Any:
@@ -1386,7 +1393,7 @@ def _options(options: Record) -> tuple[Any, Any]:
 
 def transform_column_types(evaluator: Any) -> Function:
     def call(table: Any, transforms: Any, options: Any = None) -> Table:
-        from .covid_lists import MISSING_ERROR, MISSING_USE_NULL, NULL_TYPE, _missing_field, DECLARED_RETURNS
+        from .covid_lists import DECLARED_RETURNS, MISSING_ERROR, MISSING_USE_NULL, NULL_TYPE, _missing_field
         from .library import LIBRARY
         if not isinstance(table, Table):
             raise cast_error(table, "Table")
@@ -1452,7 +1459,7 @@ def transform_column_types(evaluator: Any) -> Function:
         for i, fn in by_column.items():                                     # CV62: the function's declared return
             types[i] = ANY if fn is None else DECLARED_RETURNS[fn.name]
         types += [NULL_TYPE] * len(appended)
-        from .table_ops import carry_keys, derived                         # J26: a key using a converted column
+        from .table_ops import carry_keys, derived  # J26: a key using a converted column
         colmap = [None if i in by_column else i for i in range(len(columns))]   # is dropped
         out = Table(columns + appended, rows, types)
         return derived(carry_keys(out, table, colmap), table, lambda u: call(u, transforms, options), colmap)

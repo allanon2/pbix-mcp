@@ -334,6 +334,11 @@ DECLARED_RETURNS: dict[str, MType] = {
     "Date.WeekOfYear": _INT32, "Date.DayOfWeek": MType("number", True, facet="Day.Type"),
     "Date.StartOfWeek": ANY, "Date.EndOfWeek": ANY, "Date.ToText": MType("text", True),
     "Duration.TotalDays": MType("number", True),
+    # #407: Library.cs's declared return types (Duration.Seconds is a Number, the other parts Int32)
+    "Duration.Hours": _INT32, "Duration.Minutes": _INT32, "Duration.Seconds": MType("number", True),
+    "Duration.TotalHours": MType("number", True), "Duration.TotalMinutes": MType("number", True),
+    "Duration.TotalSeconds": MType("number", True), "Duration.ToText": MType("text", True), "Time.Hour": _INT32,
+    "Time.ToText": MType("text", True), "DateTime.ToText": MType("text", True),
     "List.Contains": MType("logical"), "List.Dates": _LIST, "List.First": ANY, "List.Numbers": _LIST,
     "List.Select": _LIST, "List.Sum": ANY,
     "Splitter.SplitByNothing": MType("function"),
