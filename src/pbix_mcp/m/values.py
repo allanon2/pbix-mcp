@@ -10,6 +10,7 @@ handling": a failed cell doesn't stop its row from existing).
 from __future__ import annotations
 
 import datetime as dt
+import sys
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Callable, Optional
@@ -119,9 +120,164 @@ def keep_row(row: Any, cells: list[Any]) -> list[Any]:
     return ErrorRow(row.error, len(cells)) if isinstance(row, ErrorRow) else cells
 
 
+class Delayed:
+    """A list item Desktop delays (pivot-studio #403): Compiler.CompileList wraps each item ``CanThrow`` holds in a
+    closure, and ListInstruction's RuntimeListValue runs it when the item is first read (Force, LI4-LI6). Read again
+    while it runs, it is a cyclic reference, and that error is left in the slot; the run's own value then replaces it,
+    while the run's own M error leaves a slot already holding one as it is (``ExceptionFunctionValue``), so a later
+    read raises the first. Any other exception (a refusal, #399) restores the closure: each read runs it again.
+    It lives only in a ``LazyItems``' storage, whose reads settle it; ``force`` and ``force_keep`` run one
+    passed on as a reference (``list_slices._refs``)."""
+
+    __slots__ = ("_compute", "_state", "_value", "_error")
+
+    def __init__(self, compute: Callable[[], Any]):
+        self._compute: Any = compute
+        self._state = 0        # 0 not run, 1 running, 2 done
+        self._value: Any = None
+        self._error: Optional[MError] = None
+
+    @property
+    def done(self) -> bool:
+        return self._state == 2
+
+    def get(self) -> Any:
+        if self._state == 1:
+            e = MError("Expression.Error", CYCLIC_REFERENCE)
+            if self._error is None:
+                self._error = e                     # the ExceptionFunctionValue the inner read leaves
+            raise e
+        if self._state == 0:
+            self._state = 1
+            try:
+                value = self._compute()
+            except (MError, RecursionError) as e:
+                err = e if isinstance(e, MError) else MError("Expression.Error", "Evaluation nested too deeply.")
+                if self._error is None:
+                    self._error = err
+                self._state, self._compute = 2, None
+                raise err from None
+            except BaseException:
+                self._state, self._error = 0, None  # `values[index] = value`: the closure back
+                raise
+            self._state, self._value, self._error, self._compute = 2, value, None, None   # the value replaces it
+        if self._error is not None:
+            raise self._error
+        return self._value
+
+
+def settle(v: Any) -> Any:
+    """``v`` with a delayed item run: its value, or its error as a ``CellError``; a refusal raises. Any other value,
+    a ``CellError`` too, is itself. The item keeps what it computed (``Delayed``), so its slot stays as it is."""
+    if type(v) is Delayed:
+        try:
+            return v.get()
+        except MError as e:
+            return CellError(e)
+    return v
+
+
+class LazyItems(list):
+    """A list literal holding delayed items (#403, LI1-LI6): its storage holds ``Delayed`` references. Every Python
+    read of an item (index, iteration, equality, a slice copied out, ``+``) settles the item it reads: its value, or
+    its M error as the ``CellError`` the fork's lists have always held, a refusal raising. Only the length and
+    ``list_slices._refs`` (Desktop's GetReference: a slice, Skip, Reverse, Buffer moving items unread) see the
+    references, so ``List.Count`` reads none and ``List.First`` reads one. A slice or concatenation of one is another
+    (the references, none read)."""
+
+    def __getitem__(self, i: Any) -> Any:
+        if isinstance(i, slice):
+            return LazyItems(list.__getitem__(self, i))
+        return settle(list.__getitem__(self, i))
+
+    def __iter__(self):
+        for x in list.__iter__(self):
+            yield settle(x)
+
+    def __reversed__(self):
+        for x in list.__reversed__(self):
+            yield settle(x)
+
+    def __contains__(self, value: Any) -> bool:
+        return any(x == value for x in self)
+
+    def index(self, value: Any, start: int = 0, stop: int = sys.maxsize) -> int:
+        for i in range(*slice(start, stop).indices(list.__len__(self))):   # only the items searched are read
+            if self[i] == value:
+                return i
+        raise ValueError(f"{value!r} is not in list")
+
+    def count(self, value: Any) -> int:
+        return list(self).count(value)
+
+    def remove(self, value: Any) -> None:
+        list.__delitem__(self, self.index(value))
+
+    def pop(self, i: int = -1) -> Any:
+        return settle(list.pop(self, i))
+
+    def sort(self, *, key: Any = None, reverse: bool = False) -> None:
+        list.__setitem__(self, slice(None), sorted(self, key=key, reverse=reverse))
+
+    def __eq__(self, other: Any) -> Any:
+        if not isinstance(other, list):
+            return NotImplemented
+        if list.__len__(self) != len(other):     # a length differs: no item read
+            return False
+        return all(a == b for a, b in zip(self, other))   # read pairwise, to the first difference
+
+    def __ne__(self, other: Any) -> Any:
+        eq = self.__eq__(other)
+        return eq if eq is NotImplemented else not eq
+
+    def __lt__(self, other: Any) -> Any:
+        return list(self) < list(other) if isinstance(other, list) else NotImplemented
+
+    def __le__(self, other: Any) -> Any:
+        return list(self) <= list(other) if isinstance(other, list) else NotImplemented
+
+    def __gt__(self, other: Any) -> Any:
+        return list(self) > list(other) if isinstance(other, list) else NotImplemented
+
+    def __ge__(self, other: Any) -> Any:
+        return list(self) >= list(other) if isinstance(other, list) else NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __add__(self, other: Any) -> Any:
+        return LazyItems(_references(self) + _references(other)) if isinstance(other, list) else NotImplemented
+
+    def __radd__(self, other: Any) -> Any:
+        return LazyItems(_references(other) + _references(self)) if isinstance(other, list) else NotImplemented
+
+    def __mul__(self, n: Any) -> Any:
+        return LazyItems(list.__mul__(self, n))
+
+    __rmul__ = __mul__
+
+    def copy(self) -> "LazyItems":
+        return LazyItems(list.__iter__(self))
+
+    __copy__ = copy                                 # copy.copy: the references, none read
+
+    def __repr__(self) -> str:
+        return f"LazyItems({list.__repr__(self)})"            # references: a repr reads nothing
+
+
+def _references(value: list) -> list:
+    """A list's items as references: a LazyItems' storage, a streamed slice's own references, any other list's items
+    as it reads them."""
+    if isinstance(value, LazyItems):
+        return list(list.__iter__(value))
+    from .list_slices import _refs, _Streamed
+    return list(_refs(value)) if isinstance(value, _Streamed) else list(value)
+
+
 def force(v: Any) -> Any:
     """``v`` read as data: the error a failed item or cell holds raises; a null or logical carrier is its plain value
     (IsNull, AsBoolean, #392). A site passing the object along as Desktop does (MD24, MD27) reads ``force_keep``."""
+    if type(v) is Delayed:
+        v = v.get()
     if isinstance(v, CellError):
         raise v.error
     t = type(v)
@@ -134,6 +290,8 @@ def force(v: Any) -> Any:
 
 def force_keep(v: Any) -> Any:
     """``v`` itself, its metadata kept (a list item, cell or result passed along, MD24), or its failed item's error."""
+    if type(v) is Delayed:
+        return v.get()
     if isinstance(v, CellError):
         raise v.error
     return v

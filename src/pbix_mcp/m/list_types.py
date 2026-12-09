@@ -15,7 +15,7 @@ import itertools
 from typing import Any, Callable, Optional
 
 from .covid_lists import SelectedList
-from .values import ANY, Function, MError, MType, Thunk, force
+from .values import ANY, Function, LazyItems, MError, MType, Thunk, force
 
 LIST = MType("list")                   # `type list`, ListTypeValue.Any (TY1)
 NONE = MType("none")
@@ -80,6 +80,13 @@ class TypedList(list):
         return f"TypedList({list.__repr__(self)})"
 
 
+class LazyTypedList(LazyItems, TypedList):
+    """A list literal's delayed items (``LazyItems``) with its own type (Value.ReplaceType, TY6; #403)."""
+
+    def __repr__(self) -> str:
+        return f"LazyTypedList({list.__repr__(self)})"
+
+
 class ColumnList(TypedList):
     """``Table.Column(t, c)`` and ``t[c]`` (TY5): typed ``{column type}``, a new list type per list built; folding
     list functions type their lists by the column (TY10)."""
@@ -118,6 +125,8 @@ def cast_list(value: list, t: MType) -> list:
         out.__dict__.pop("_column_item", None)
         out._list_type = t
         return out
+    if isinstance(value, LazyItems):
+        return LazyTypedList(list.__iter__(value), t)       # references, none read (#403)
     return TypedList(list.__iter__(value), t)
 
 

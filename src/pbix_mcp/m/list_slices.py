@@ -22,7 +22,7 @@ from collections import deque
 from typing import Any, Iterator, Optional
 
 from .covid_lists import MISSING, SelectedList
-from .values import force_keep, CellError, Function, MError, force
+from .values import force_keep, CellError, Function, LazyItems, MError, force, settle
 from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 _INT32_MAX = 2 ** 31 - 1
@@ -90,7 +90,9 @@ def _refs(source: list) -> Iterator[Any]:
     enumeration (a ``CellError`` from a list whose ``failure_ends``) is raised. The source is opened here, at once
     (``list.GetEnumerator()``, which a sorted or reversed source does its work in), as each .NET enumerator below
     opens its source when it is created, whatever it then reads."""
-    it = iter(source)
+    # a streamed slice's own references (a delayed item unread, #403); a plain list's stored items
+    it = source._enumerate() if isinstance(source, _Streamed) else \
+        list.__iter__(source) if isinstance(source, LazyItems) else iter(source)
     ends = getattr(source, "failure_ends", False)
 
     def items():
@@ -135,23 +137,24 @@ class _Streamed(SelectedList):
         raise NotImplementedError
 
     def __iter__(self):
-        return self._enumerate()
+        """The items as a reader takes them: a delayed one run as it is reached (#403)."""
+        return (settle(x) for x in self._enumerate())
 
     def items(self) -> list:
         return list(iter(self))
 
     def element(self, i: int) -> Any:
         """Item i, enumerating no further; MISSING past the end."""
-        for k, item in enumerate(self):
+        for k, item in enumerate(self._enumerate()):
             if k == i:
                 return force_keep(item)          # item access: the item's object (MD24)
         return MISSING
 
     def __len__(self) -> int:
-        return sum(1 for _ in self)
+        return sum(1 for _ in self._enumerate())     # counted, none read
 
     def __bool__(self) -> bool:
-        for _ in self:
+        for _ in self._enumerate():
             return True
         return False
 
@@ -362,7 +365,7 @@ class _Page(_Streamed):
     def _enumerate(self):
         page = self._single.get_enumerator()
         if page is None:
-            return iter(_Take(_Skip(self._source, self._offset), self._size))
+            return _Take(_Skip(self._source, self._offset), self._size)._enumerate()   # references (#403's review)
         return self._shared(page)
 
     @staticmethod

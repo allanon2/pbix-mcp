@@ -598,7 +598,8 @@ def _as_list_expression(node: ast.Node, most: int) -> Optional[list]:
     declines (review 2026-12-01)."""
     if isinstance(node, ast.ListExpr) and not any(isinstance(x, ast.Range) for x in node.items):
         return list(node.items) if len(node.items) <= most else None
-    if isinstance(node, Const) and type(node.value) is list and len(node.value) <= most:
+    from .values import LazyItems
+    if isinstance(node, Const) and type(node.value) in (list, LazyItems) and len(node.value) <= most:
         from .values import force
         for x in node.value:                         # a buffered constant list: every item read (an error item's
             _unrowed(force, x)                       # error is not caught), then not expanded (CFV 636-644: the

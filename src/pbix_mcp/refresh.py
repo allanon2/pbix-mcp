@@ -201,6 +201,9 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             return StepPreview("unsupported", names=missing)
         value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
                          count_runes=meta.count_runes)
+        if query is not None and step is None:    # the edited member is made: its delayed items, read from here on,
+            section.running.discard(query)        # read it as one finished, as Desktop's do (#403)
+            section.local[query] = value
         if isinstance(value, Table):              # enumerating a lazy step raises its row error here (R10-O1)
             rows = value.rows
             return StepPreview("table", columns=list(zip(value.columns, value.types)), rows=rows[:limit],
@@ -389,6 +392,25 @@ def _recalculate(server: Any, alias: str, info: dict, ctx: dict, meta: "_Metadat
 NESTED_TOO_DEEPLY = "Evaluation nested too deeply."
 
 
+def _holds_delayed(value: Any) -> bool:
+    """Whether a member's value holds a list literal's delayed items (``LazyItems``): in its lists, nested lists or
+    computed record fields. A table's cells never do (its builders read their items)."""
+    from pbix_mcp.m.values import LazyItems, Thunk
+    stack, seen = [value], set()
+    while stack:
+        x = stack.pop()
+        if id(x) in seen:
+            continue
+        seen.add(id(x))
+        if isinstance(x, LazyItems):
+            return True
+        if isinstance(x, Record) and not isinstance(x, Table):
+            stack.extend(t._value for t in x.fields.values() if isinstance(t, Thunk) and t._state == 2)
+        elif isinstance(x, list) and not hasattr(x, "_source"):
+            stack.extend(y for y in list.__iter__(x) if isinstance(y, (list, Record)))
+    return False
+
+
 class _Section:
     """The model's queries as one evaluation's section members (#398).
 
@@ -410,6 +432,9 @@ class _Section:
         self.begin()
 
     def begin(self) -> None:
+        # a value holding delayed list items keeps what they computed in this evaluation, a caught cycle included:
+        # the next table evaluates it again, as Desktop evaluates each partition on its own (#403, Opus's review)
+        self.shared = {k: v for k, v in getattr(self, "shared", {}).items() if not _holds_delayed(v)}
         self.local: dict[Any, Any] = {}
         self.failed: dict[Any, MError] = {}
         self.running: set[str] = set()

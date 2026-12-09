@@ -18,7 +18,7 @@ import datetime as dt
 from dataclasses import replace
 from typing import Any, Optional
 
-from .values import (AscribedDecimal, AscribedFloat, AscribedInt, AscribedText, CellError, DoubleDecimal, Function,
+from .values import (AscribedDecimal, AscribedFloat, AscribedInt, AscribedText, CellError, Delayed, DoubleDecimal, Function,
                      LazyBinary, LazyTable, MError, MetaBytes, MetaDate, MetaDateTime, MetaDuration, MetaLogical,
                      MetaNull, MetaTime, MType, Record, Table, Thunk, bare, force, force_keep,
                      unascribed)
@@ -378,9 +378,10 @@ def strip_meta_deep(value: Any) -> Any:
     if isinstance(value, (MetaNull, MetaLogical)):
         return bare(value)
     if isinstance(value, list) and not hasattr(value, "_source"):
-        if any(isinstance(x, (MetaNull, MetaLogical, list, Record, Table)) for x in list.__iter__(value)):
+        if any(isinstance(x, (MetaNull, MetaLogical, list, Record, Table, Delayed)) for x in list.__iter__(value)):
             out = list(list.__iter__(value)) if type(value) in (list, MetaList) else _clone(value, None)
-            out[:] = [strip_meta_deep(x) for x in list.__iter__(value)]
+            out[:] = [Delayed(lambda x=x: strip_meta_deep(x.get())) if isinstance(x, Delayed) else strip_meta_deep(x)
+                      for x in list.__iter__(value)]       # a delayed item stripped when it is read (#403)
             return out
         return value
     if isinstance(value, Record) and not isinstance(value, Table):

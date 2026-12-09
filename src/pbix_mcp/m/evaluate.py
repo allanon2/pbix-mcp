@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 from . import ast
 from .library import LIBRARY
 from .check import compile_document
-from .values import ANY, CellError, ErrorRow, Function, MError, MType, Record, Table, Thunk, bare, force, kind_of
+from .values import ANY, CellError, Delayed, ErrorRow, LazyItems, Function, MError, MType, Record, Table, Thunk, bare, force, kind_of
 from .values import Refusal  # noqa: E402  (#399: refusals aren't M errors)
 
 Resolver = Callable[[str], Any]
@@ -95,6 +95,23 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
         return ev.eval(tree, _Scope({}, None))
     except RecursionError:
         raise MError("Expression.Error", "Evaluation nested too deeply.") from None
+
+
+def _can_throw(node: Any) -> bool:
+    """Compiler.CanThrow: whether a list item is delayed (CreateElementClosure). A constant, a function, an identifier,
+    a list (one with no range: ReducingVisitor makes a range list concatenations) or a record is made at once; ``=`` and ``<>`` over two of those too; anything else may fail, so it is run
+    when read (#403)."""
+    if isinstance(node, ast.ListExpr):              # one holding a range is `&` concatenations (ReducingVisitor)
+        return any(isinstance(x, ast.Range) for x in node.items)
+    if isinstance(node, (ast.Literal, ast.Function, ast.Identifier, ast.RecordExpr)):
+        return False
+    if isinstance(node, ast.Binary) and node.op in ("=", "<>"):
+        return _can_throw(node.left) or _can_throw(node.right)
+    return True
+
+
+def _item(ev: "_Evaluator", node: Any, scope: "_Scope") -> Callable[[], Any]:
+    return lambda: ev.eval(node, scope)
 
 
 def force_table(table: Table, *, errors_as_null: bool) -> list[list[Any]]:
@@ -221,18 +238,22 @@ class _Evaluator:
 
     def _ListExpr(self, n: ast.ListExpr, scope: _Scope) -> list:
         out: list = []
+        delayed = False
         for item in n.items:
             if isinstance(item, ast.Range):
                 first, last = self.eval(item.first, scope), self.eval(item.last, scope)
                 if not (_is_whole(first) and _is_whole(last)):
                     raise MError("Expression.Error", "A list range needs whole numbers.")
                 out.extend(range(int(first), int(last) + 1))
+            elif _can_throw(item):                      # delayed: run when read (CompileList, #403)
+                out.append(Delayed(_item(self, item, scope)))
+                delayed = True
             else:
                 try:
                     out.append(self.eval(item, scope))
                 except MError as e:
                     out.append(CellError(e))
-        return out
+        return LazyItems(out) if delayed else out
 
     def _RecordExpr(self, n: ast.RecordExpr, scope: _Scope) -> Record:
         inner = _Scope({}, scope, True)

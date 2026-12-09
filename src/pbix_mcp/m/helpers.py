@@ -246,9 +246,8 @@ class TransformedList(SelectedList):
             if inner is MISSING:
                 return MISSING
             return lambda: self._apply(lambda: force_keep(inner()))
-        for k, item in enumerate(self._source):
-            if self._ends(item):
-                raise item.error
+        from .list_slices import _refs                   # references: no item before i read (#403's review)
+        for k, item in enumerate(_refs(self._source)):
             if k == i:
                 return lambda: self._read(item)
         return MISSING
