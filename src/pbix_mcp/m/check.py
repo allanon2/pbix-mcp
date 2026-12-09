@@ -1630,12 +1630,14 @@ SOURCE_UNKNOWN_SECTION = "The section '{0}' wasn't recognized.  Make sure it's s
 MODEL_SECTION = "Section1"      # the section a Power BI model's queries are members of
 
 
-def source_imports(tree: ast.Node) -> list[tuple]:
+def source_imports(tree: ast.Node, inclusive: Optional[set] = None) -> list[tuple]:
     """The compiler's imports of ``tree``, in order of first use: ``(None, name)`` for a name no scope binds and
     ``(section, member)`` for a section access. A let variable's or record field's own initializer doesn't see
     its own name unless written ``@name`` (M's exclusive scope); ``[a]`` with no target reads the implicit ``_``,
     which is no import, while a written ``_`` is one; ``#shared`` and ``#sections`` are the environment, not
-    imports (Compiler.cs 169-172)."""
+    imports (Compiler.cs 169-172). With ``inclusive``, a free ``@name`` goes into that set instead of the list: a
+    caller analysing one binding's value alone tells its own ``@`` recursion from a plain use of its name, which
+    reaches outward (#409's review)."""
     out: dict[tuple, None] = {}
 
     def binds(scopes: tuple, name: str, inclusive: bool) -> bool:
@@ -1647,6 +1649,9 @@ def source_imports(tree: ast.Node) -> list[tuple]:
     def visit(node: ast.Node, scopes: tuple) -> None:
         if isinstance(node, ast.Identifier):
             if node.name in ("#shared", "#sections") or binds(scopes, node.name, node.inclusive):
+                return
+            if inclusive is not None and node.inclusive:
+                inclusive.add(node.name)
                 return
             out.setdefault((None, node.name), None)
             return

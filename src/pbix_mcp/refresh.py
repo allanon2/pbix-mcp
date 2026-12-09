@@ -116,8 +116,7 @@ def _partition_graph(members: dict[str, list[str]]) -> tuple[dict, dict]:
     member one partition. Returns (each partition's inputs, each member's specific partition: the body variable's when
     split, GetSpecificPartitionKey). A partition's inputs are what its text names syntactically (ReferenceVisitor):
     a sibling variable, or another member's specific partition; function bodies and unread steps count, never itself.
-    A variable naming itself is taken as ``@`` recursion (itself), since ``source_imports`` doesn't keep the ``@``
-    (unmeasured: a plain self name reaches the member of that name). A member that doesn't parse has no inputs (its own
+    A variable naming itself with ``@`` is itself; without, the member of that name (Environment's exclusion). A member that doesn't parse has no inputs (its own
     evaluation reports it); one with several partitions' texts is one partition."""
     from pbix_mcp.m import ast
     from pbix_mcp.m.check import MODEL_SECTION, parse_document, source_imports
@@ -132,22 +131,25 @@ def _partition_graph(members: dict[str, list[str]]) -> tuple[dict, dict]:
                 pass
 
     def split(ts: list):
-        t = ts[0] if len(ts) == 1 else None
-        if isinstance(t, ast.Let) and isinstance(t.body, ast.Identifier) and any(b.name == t.body.name for b in t.bindings):
-            return t
-        return None
+        return _split_let(ts[0]) if len(ts) == 1 else None
 
     specific = {n: ((n, s.body.name) if (s := split(ts)) else (n, None)) for n, ts in trees.items()}
 
     def inputs(node: Any, siblings: dict, own: tuple) -> set:
-        out = set()
-        for section, name in source_imports(node):
-            if section is None and name in siblings:
+        # a binding's own name without @ steps past its own entry to the member of that name (Environment's
+        # exclusion, VisitInitializer); with @ it is the binding itself
+        out, at = set(), set()
+        for section, name in source_imports(node, inclusive=at):
+            if section is None and name in siblings and siblings[name] != own:
                 key = siblings[name]
             elif section is None or section == MODEL_SECTION:
                 key = specific.get(name)
             else:
                 key = None
+            if key is not None and key != own:
+                out.add(key)
+        for name in at:
+            key = siblings.get(name) or specific.get(name)
             if key is not None and key != own:
                 out.add(key)
         return out
@@ -162,6 +164,35 @@ def _partition_graph(members: dict[str, list[str]]) -> tuple[dict, dict]:
         for b in let.bindings:
             graph.setdefault((name, b.name), set()).update(inputs(b.value, siblings, (name, b.name)))
     return graph, specific
+
+
+def _split_let(tree: Any) -> Any:
+    """``tree`` when it is a ``let`` whose body names one of its variables (MemberLet1 splits it), else None."""
+    from pbix_mcp.m import ast
+    if isinstance(tree, ast.Let) and isinstance(tree.body, ast.Identifier) and any(b.name == tree.body.name for b in tree.bindings):
+        return tree
+    return None
+
+
+def compile_evaluated(text: str, known: Callable[[str], bool], firewall: bool, step: Optional[str] = None) -> Any:
+    """The evaluated query's tree, its source errors raised before it runs (#354, #369). With the firewall on, a split
+    member's partition is its variable's own text (MemberLetPartitionedDocument.GetPartition: the node's range): the
+    source checks read that text alone, its siblings are other partitions, and an unknown name or duplicate elsewhere
+    in the let raises only where it is read (measured, ``u369_split_*``: the unread step's Foo loads 1, the read one a
+    cell error). Without the firewall the whole member is one document."""
+    from pbix_mcp.m import compile_document, parse_document, referenced_document
+    if firewall:
+        try:
+            tree = _split_let(parse_document(text))
+        except MSyntaxError:
+            tree = None
+        if tree is not None:
+            names = {b.name for b in tree.bindings}
+            var = step if step in names else tree.body.name
+            value = next(b.value for b in tree.bindings if b.name == var)
+            compile_document(text[value.start:value.end], known=lambda n: n in names or known(n))
+            return referenced_document(text)
+    return compile_document(text, known=known)
 
 
 def _reaches_a_cycle(graph: dict, root: tuple) -> bool:
@@ -276,7 +307,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
     try:
         members = {**meta.m, (query if query is not None else _PREVIEWED): [text]}
         _static_cycle(meta, members, query if query is not None else _PREVIEWED, step)     # #409
-        tree = compile_document(text, known=meta.m.__contains__)   # its source errors before it runs (#369)
+        tree = compile_evaluated(text, meta.m.__contains__, _firewall_on(meta), step)   # source errors first (#369)
         if step is not None:
             if not isinstance(tree, ast.Let) or not any(b.name == step for b in tree.bindings):
                 raise MError("Expression.Error", f"The query has no step named '{step}'.")
@@ -371,7 +402,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
         if not texts:
             raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
         if own:
-            read = lambda t: compile_document(t, known=meta.m.__contains__)  # noqa: E731
+            read = lambda t: compile_evaluated(t, meta.m.__contains__, _firewall_on(meta))  # noqa: E731
         else:
             read = referenced_document
         return section.member((name, own), name, lambda: _append(

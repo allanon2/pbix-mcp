@@ -95,9 +95,13 @@ def test_the_model_is_unchanged(model):
 
 def test_a_duplicate_name_fails_every_step_before_it_runs(model):
     # #354: the query's partition is compiled first, so even a step that doesn't read the duplicate fails
-    for step in ("S", "T", None):
-        p = preview_step(model, "let S = 1, T = 2, S = 3 in T", step)
+    for step in ("S", "T", None):                               # one partition: the whole member
+        p = preview_step(model, "let S = 1, T = 2, S = 3 in T + 0", step)
         assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", "The name 'S' is defined more than once.")
+    # split: T's partition is its own text, and the let's duplicate isn't in it (measured, u354_split_dup_let)
+    for step in ("T", None):
+        p = preview_step(model, "let S = 1, T = 2, S = 3 in T", step)
+        assert (p.kind, p.value) == ("value", 2)
 
 
 
@@ -114,10 +118,14 @@ def test_a_duplicate_in_a_query_read_fails_only_where_it_is_read(model):
 def test_a_refreshed_tables_own_duplicate_fails_its_refresh(model):
     from pbix_mcp import server
     from pbix_mcp.refresh import RefreshError, refresh_tables
-    m = 'let a = 1, a = 2, b = #table({"n"}, {{5}}) in b'
+    m = 'let a = 1, a = 2, b = #table({"n"}, {{5}}) in Table.Buffer(b)'
     assert json.loads(server.pbix_set_partition_m(model, "Other", m))["success"]
     with pytest.raises(RefreshError, match="The name 'a' is defined more than once."):
         refresh_tables(model, ["Other"])
+    # split: the body variable's partition holds no duplicate (measured, u354_split_dup_*)
+    for m in ('let a = 1, a = 2, b = #table({"n"}, {{5}}) in b', 'let a = [x = 1, x = 2], b = #table({"n"}, {{5}}) in b'):
+        assert json.loads(server.pbix_set_partition_m(model, "Other", m))["success"]
+        assert refresh_tables(model, ["Other"]).tables == {"Other": 1}
 
 
 def test_a_refresh_reads_a_query_with_a_duplicate_it_never_reads(model):
@@ -133,9 +141,13 @@ UNKNOWN = "The name 'Foo' wasn't recognized.  Make sure it's spelled correctly."
 
 def test_an_unknown_name_fails_every_step_before_it_runs(model):
     # #369 (measured on Desktop 2.157): the linker's error, even where no step reads it; the model's queries are known
-    for step in ("S", "T", None):
-        p = preview_step(model, "let S = Foo, T = Other in T", step)
+    for step in ("S", "T", None):                               # one partition: the whole member
+        p = preview_step(model, "let S = Foo, T = Other in Table.Buffer(T)", step)
         assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", UNKNOWN)
+    # split (the body names a step): each step's partition is its own text, so only S's is the linker's error
+    assert preview_step(model, "let S = Foo, T = Other in T", "S").message == UNKNOWN
+    for step in ("T", None):
+        assert preview_step(model, "let S = Foo, T = Other in T", step).kind == "table"
     assert preview_step(model, "let S = Other, T = Xml.Tables in S", "S").kind == "table"   # Desktop's: not unknown
 
 
@@ -158,16 +170,19 @@ def test_an_unknown_name_in_a_query_read_is_not_the_linkers_error(model):
 def test_a_refreshed_tables_own_unknown_name_fails_its_refresh(model):
     from pbix_mcp import server
     from pbix_mcp.refresh import RefreshError, refresh_tables
-    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in Table.Buffer(b)'))["success"]
     with pytest.raises(RefreshError) as e:
         refresh_tables(model, ["Other"])
     assert e.value.message.endswith(UNKNOWN)
+    # split: the unread step's Foo never reaches the linker (measured, u369_split_unread)
+    assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
+    assert refresh_tables(model, ["Other"]).tables == {"Other": 1}
 
 
 def test_an_edited_querys_own_stored_copy_isnt_another_query(model):
     from pbix_mcp import server
     assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
-    edited = 'let a = Foo, b = #table({"n"}, {{6}}) in b'
+    edited = 'let a = Foo, b = #table({"n"}, {{6}}) in Table.Buffer(b)'
     p = preview_step(model, edited, None, query="Other")         # only this query uses Foo: Desktop's error
     assert (p.kind, p.message) == ("error", UNKNOWN)
     p = preview_step(model, edited, None)                         # Other's stored copy uses it too: the same error
@@ -426,3 +441,34 @@ def test_the_firewall_follows_the_models_fast_combine():
         meta = _Metadata.__new__(_Metadata)
         meta._read(conn)
         assert _firewall_on(meta) is on
+
+
+def test_a_split_variable_naming_itself_reaches_the_member():
+    # Environment's exclusion (VisitInitializer): a plain own name steps past the binding to the member of that name;
+    # @ is the binding itself (#409's review)
+    from pbix_mcp.refresh import _partition_graph, _reaches_a_cycle
+    g, specific = _partition_graph({"A": ["let B = () => B, r = B in r"], "B": ["A"]})
+    assert g[("A", "B")] == {("B", None)} and _reaches_a_cycle(g, specific["A"])
+    g, specific = _partition_graph({"A": ["let B = () => @B, r = B in r"], "B": ["A"]})
+    assert g[("A", "B")] == set() and not _reaches_a_cycle(g, specific["A"])
+    g, _ = _partition_graph({"A": ["let x = (n) => @x(n) + B, r = x in r"], "B": ["1"]})
+    assert g[("A", "x")] == {("B", None)}
+
+
+def test_a_split_querys_partition_is_its_variables_text(model):
+    # measured (u369_split_*): with the firewall on, an unknown name in an unread step of a split let is never the
+    # linker's error; read, it is the evaluator's where it is read. Without the firewall, the whole member's
+    from pbix_mcp import refresh
+    from pbix_mcp.refresh import compile_evaluated
+    p = preview_step(model, 'let a = Foo, r = #table({"v"}, {{1}}) in r', None, query="Other")
+    assert p.kind == "table" and rows(p) == [[1]]
+    p = preview_step(model, 'let a = Foo, r = a in r', None, query="Other")
+    assert (p.kind, p.message) == ("error", "The name 'Foo' wasn't recognized.")
+    p = preview_step(model, 'let a = Foo, r = 1 in r', "a", query="Other")      # the step's own text: its error
+    assert (p.kind, p.message) == ("error", UNKNOWN)
+    with pytest.raises(Exception) as e:
+        compile_evaluated('let a = Foo, r = 1 in r', lambda n: False, firewall=False)
+    assert UNKNOWN in str(e.value)
+    with pytest.raises(Exception):
+        compile_evaluated('let a = 1, r = Foo in r', lambda n: False, firewall=True)
+    compile_evaluated('let a = 1, r = a + @r in r', lambda n: False, firewall=True)     # siblings and @self known
