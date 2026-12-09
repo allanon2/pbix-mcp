@@ -410,8 +410,11 @@ def make_datetime(year: Any, month: Any, day: Any, hour: Any, minute: Any, secon
 def make_datetimezone(year: Any, month: Any, day: Any, hour: Any, minute: Any, second: Any,
                       offset_hours: Any, offset_minutes: Any) -> MDateTimeZone:
     """TK11: the clock as TK10; the offset ``(int)(hours * 60 + minutes)`` minutes, truncated toward zero."""
+    # every argument is converted before the value is built (AsInteger32 ×5, AsScientific64 ×2, AsInteger32)
+    year, month, day, hour, minute = (_int32(x) for x in (year, month, day, hour, minute))
+    second, offset_hours, offset_minutes = _double(second), _double(offset_hours), _int32(offset_minutes)
     ticks = _datetime_ticks(year, month, day, hour, minute, second, DATETIME_RANGE)
-    total = _double(offset_hours) * 60 + _int32(offset_minutes)
+    total = offset_hours * 60 + offset_minutes
     if not math.isfinite(total) or abs(math.trunc(total)) > MAX_OFFSET_MINUTES:
         raise _range(DATETIMEZONE_RANGE)
     return MDateTimeZone(ticks, math.trunc(total))
@@ -426,8 +429,12 @@ def make_duration(days: Any, hours: Any, minutes: Any, seconds: Any) -> MDuratio
     st = round(s * 1e7)
     if not LONG_MIN <= st <= LONG_MAX:
         raise _range(DURATION_RANGE)
-    total = d * TICKS_PER_DAY + h * TICKS_PER_HOUR + m * TICKS_PER_MINUTE + st
-    return MDuration(total)                     # its range check is the checked sum's
+    total = 0
+    for part in (d * TICKS_PER_DAY, h * TICKS_PER_HOUR, m * TICKS_PER_MINUTE, st):
+        total += part                           # C#'s checked sum, left to right: each partial sum is a long
+        if not LONG_MIN <= total <= LONG_MAX:
+            raise _range(DURATION_RANGE)
+    return MDuration(total)
 
 
 # --- arithmetic (TK14-TK22) ------------------------------------------------------------------------------------------

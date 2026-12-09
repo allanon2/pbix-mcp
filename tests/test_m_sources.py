@@ -219,8 +219,8 @@ class TestParquet:
         t = ev('Parquet.Document(File.Contents("p"))', files_of(p=data))
         assert t.columns == ["i", "f", "s", "b", "d", "t"]
         assert [x.facet or x.kind for x in t.types] == ["Int64.Type", "number", "text", "logical", "date", "datetime"]
-        assert t.rows == [[1, 1.5, "a", True, dt.date(2024, 1, 2), dt.datetime(2024, 1, 2, 3, 4)],
-                          [None, 2.0, None, False, None, None]]
+        assert t.rows == ticked([[1, 1.5, "a", True, dt.date(2024, 1, 2), dt.datetime(2024, 1, 2, 3, 4)],
+                          [None, 2.0, None, False, None, None]])
 
     def test_types_as_a_desktop_refresh_reads_them(self):
         # pivot-studio #104: a float32 widened, a zoned timestamp at UTC whatever its zone, time, binary, decimal.
@@ -233,8 +233,8 @@ class TestParquet:
         t = ev('Parquet.Document(File.Contents("p"))', files_of(p=data))
         assert [x.kind for x in t.types] == ["number", "datetimezone", "time", "binary", "number"]
         row = t.rows[0]
-        assert row[0] == pytest.approx(0.10000000149011612, abs=0) and row[1] == stamp and row[1].utcoffset() == dt.timedelta(0)
-        assert row[2:] == [dt.time(10, 59, 30), b"\x00\x01", 12345678.91]
+        assert row[0] == pytest.approx(0.10000000149011612, abs=0) and row[1] == ticked(stamp) and row[1].offset_minutes == 0
+        assert row[2:] == ticked([dt.time(10, 59, 30), b"\x00\x01", 12345678.91])
 
     def test_other_types_are_refused(self):
         pa = pytest.importorskip("pyarrow")
@@ -501,3 +501,18 @@ class TestSecondReview:
     def test_promote_and_before_delimiter(self):
         assert ev('Table.PromoteHeaders(#table(3, {{"a", "a_1", "a"}, {1, 2, 3}}))').columns == ["a", "a_1", "a_2"]
         assert ev('Text.BeforeDelimiter("a-b", "-", {3, RelativePosition.FromEnd})') == ""
+
+
+def test_parquet_keeps_every_tick():
+    # #407: a timestamp or time column is read from its stored count, so a nanosecond column keeps 100 ns ticks
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as pq
+
+    from pbix_mcp.m import ticks as T
+    stamp = 1_700_000_000 * 10**9 + 123_456_700                    # ns from 1970, whole ticks
+    buf = io.BytesIO()
+    pq.write_table(pa.table({"n": pa.array([stamp], pa.timestamp("ns")), "z": pa.array([stamp], pa.timestamp("ns", tz="UTC")),
+                             "t": pa.array([3_600 * 10**9 + 1_234_567_00], pa.time64("ns"))}), buf)
+    row = ev('Parquet.Document(File.Contents("p"))', files_of(p=buf.getvalue())).rows[0]
+    unix = T.MDateTime.from_py(dt.datetime(1970, 1, 1)).ticks
+    assert row == [T.MDateTime(unix + stamp // 100), T.MDateTimeZone(unix + stamp // 100, 0), T.MTime(36_000_000_000 + 1_234_567)]

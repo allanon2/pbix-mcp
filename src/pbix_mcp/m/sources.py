@@ -17,7 +17,6 @@ Parquet.Document needs the ``pbix-mcp[sources]`` extra (pyarrow).
 """
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import io
 import math
@@ -32,16 +31,30 @@ from decimal import Decimal
 from functools import partial
 from typing import Any, Callable, Optional
 
-from .values import unascribed                   # TY32: an ascribed number is a number
+from . import ticks as T
 from .dates import cast_error  # noqa: E402
-from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
-from .values import (ANY, CellError, Function, LazyBinary, LazyTable, MError, MType, Record, Table, binary_bytes,
-                     force, kind_of)
+from .values import (
+    ANY,
+    CellError,
+    Function,
+    LazyBinary,
+    LazyTable,
+    MError,
+    MType,
+    Record,
+    Table,
+    binary_bytes,
+    force,
+    kind_of,
+    refused,  # noqa: E402  (#399: refusals aren't M errors)
+    unascribed,  # TY32: an ascribed number is a number
+)
 
 # Enumerations, from Microsoft's reference pages.
 QUOTE_NONE, QUOTE_CSV = 0, 1
 CSV_QUOTE_AFTER_DELIMITER, CSV_QUOTE_ALWAYS = 0, 1
 from .tables import EXTRA_ERROR, EXTRA_IGNORE, EXTRA_LIST  # noqa: E402,F401  (ExtraValues.Type: Table.FromList's too)
+
 ENCODINGS = {65001: "utf-8", 1252: "cp1252", 1200: "utf-16-le", 1201: "utf-16-be", 20127: "ascii"}
 
 
@@ -567,13 +580,16 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
             mtype = MType("logical", True)
         elif pa.types.is_date(t):
             mtype = MType("date", True)
-        elif pa.types.is_timestamp(t) and t.tz is None:
-            mtype = MType("datetime", True)
         elif pa.types.is_timestamp(t):
-            mtype = MType("datetimezone", True)
-            convert = lambda v: v.astimezone(dt.timezone.utc)  # noqa: E731
+            # the stored count in its unit as 100 ns ticks from 1970 (#407): a datetime, or with a zone a
+            # datetimezone at UTC (+00:00) whatever the zone; nanoseconds below a tick fail the read
+            mtype = MType("datetime" if t.tz is None else "datetimezone", True)
+            column = column.cast(pa.int64())
+            convert = partial(_stamp, _UNIT_TICKS[t.unit], t.tz is not None)
         elif pa.types.is_time(t):
             mtype = MType("time", True)
+            column = column.cast(pa.int64() if pa.types.is_time64(t) else pa.int32())
+            convert = partial(_time_of_day, _UNIT_TICKS[t.unit])
         elif pa.types.is_binary(t) or pa.types.is_large_binary(t):
             mtype = MType("binary", True)
         elif pa.types.is_decimal(t):
@@ -590,6 +606,27 @@ def _parquet_document(source: Any, options: Any = None) -> Table:
         columns.append(values)
     rows = [list(r) for r in zip(*columns)] if columns else []
     return Table(names, rows, types)
+
+
+_UNIT_TICKS = {"s": 10_000_000, "ms": 10_000, "us": 10, "ns": -100}     # negative: a divisor
+_UNIX_TICKS = 621_355_968_000_000_000                                        # 1970-01-01 in 100 ns ticks
+
+
+def _unit_ticks(count: int, per: int) -> int:
+    if per > 0:
+        return count * per
+    if count % -per:                    # below a 100 ns tick M can't hold it: Desktop's answer isn't measured
+        raise ValueError(f"{count} ns isn't a whole number of 100 ns ticks")
+    return count // -per
+
+
+def _stamp(per: int, zoned: bool, count: int) -> Any:
+    ticks = _UNIX_TICKS + _unit_ticks(count, per)
+    return T.MDateTimeZone(ticks, 0) if zoned else T.MDateTime(ticks)
+
+
+def _time_of_day(per: int, count: int) -> "T.MTime":
+    return T.MTime(_unit_ticks(count, per))
 
 
 def _decimal_number(column: str, v: Any) -> int | float:

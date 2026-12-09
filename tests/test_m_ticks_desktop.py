@@ -74,3 +74,17 @@ def test_count():
 def test_total_hours_is_the_ticks_times_the_reciprocal():
     # TimeSpan.TotalHours is ticks * (1.0 / TicksPerHour), not the seconds over 3600: 37 ticks tell them apart
     assert evaluate("Duration.TotalHours(#duration(0, 0, 0, 0.0000037))") == 37 * (1.0 / 36e9) != 37 * 1e-7 / 3600
+
+
+@pytest.mark.parametrize("expr,want", [
+    # Duration.Seconds is CalculateSeconds: the seconds with their fraction, the duration's sign (TK29, from code)
+    ("Duration.Seconds(#duration(0, 0, 0, 3.1234567))", 3.1234567), ("Duration.Seconds(#duration(0, 0, 0, -3.5))", -3.5),
+    # #duration's sum is C#'s checked one, left to right: a partial sum past a long fails (from code, unmeasured)
+    ('(try #duration(10675199, 3, -20, 0))[Error][Message]',
+     "The Duration operation failed because the resulting duration falls outside the range of allowed values."),
+    # #datetimezone converts all its arguments before building the value (from code, unmeasured)
+    ("(try #datetimezone(2020, 1, 1, 25, 0, 0, 0, 1.5))[Error][Message]", "The number is out of range of a 32 bit integer value."),
+    ("(try #datetimezone(2020, 1, 1, 0, 0, -1, 0, 1.5))[Error][Message]", "The number is out of range of a 32 bit integer value."),
+])
+def test_review_2026_12_10(expr, want):
+    assert evaluate(expr) == want

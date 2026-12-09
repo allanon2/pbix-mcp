@@ -662,7 +662,7 @@ DATES: dict[str, Any] = {
     "Duration.Days": Function("Duration.Days", _days, 1, 1),
     "Duration.Hours": _duration_part("Duration.Hours", lambda v: v.hours),
     "Duration.Minutes": _duration_part("Duration.Minutes", lambda v: v.minutes),
-    "Duration.Seconds": _duration_part("Duration.Seconds", lambda v: v.seconds),
+    "Duration.Seconds": _duration_part("Duration.Seconds", T.second_with_fraction),   # CalculateSeconds (TK29)
     "Duration.TotalHours": _duration_part("Duration.TotalHours", lambda v: v.total_hours()),
     "Duration.TotalMinutes": _duration_part("Duration.TotalMinutes", lambda v: v.total_minutes()),
     "Duration.TotalSeconds": _duration_part("Duration.TotalSeconds", lambda v: v.total_seconds()),
