@@ -190,7 +190,7 @@ def compile_evaluated(text: str, known: Callable[[str], bool], firewall: bool, s
             names = {b.name for b in tree.bindings}
             var = step if step in names else tree.body.name
             value = next(b.value for b in tree.bindings if b.name == var)
-            compile_document(text[value.start:value.end], known=lambda n: n in names or known(n))
+            compile_document(text[value.start:value.end], known=known, siblings=names, own=var)
             return referenced_document(text)
     return compile_document(text, known=known)
 

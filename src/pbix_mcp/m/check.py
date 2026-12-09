@@ -1596,7 +1596,8 @@ def parse_document(text: str) -> ast.Expr | ast.Section:
     return _parse(text)[0]
 
 
-def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -> ast.Expr | ast.Section:
+def compile_document(text: str, known: Optional[Callable[[str], bool]] = None, siblings: Optional[set] = None,
+                     own: Optional[str] = None) -> ast.Expr | ast.Section:
     """``parse_document`` with the compiler's source errors an evaluation raises before it runs anything: the first
     duplicate name (a variable, parameter, field, member or section member, in ``check_query``'s order) is an
     ``MError`` ``Expression.Error`` "The name '{0}' is defined more than once." (#354: Desktop's evaluator throws a
@@ -1618,7 +1619,7 @@ def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -
         name = first[1].encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         raise MError("Expression.Error", _SOURCE_DUPLICATE.format(name))
     if known is not None and not isinstance(tree, ast.Section):
-        error = first_unknown_import(tree, known)
+        error = first_unknown_import(tree, known, siblings, own)
         if error is not None:
             raise error
     return tree
@@ -1683,17 +1684,29 @@ def source_imports(tree: ast.Node, inclusive: Optional[set] = None) -> list[tupl
     return list(out)
 
 
-def first_unknown_import(tree: ast.Node, known: Callable[[str], bool]):
+def first_unknown_import(tree: ast.Node, known: Callable[[str], bool], siblings: Optional[set] = None,
+                         own: Optional[str] = None):
     """The source error Desktop throws for ``tree``'s imports before it runs, or None (``compile_document``): the
-    linker logs the section accesses first, then the names, each in import order."""
+    linker logs the section accesses first, then the names, each in import order.
+
+    ``siblings``: ``tree`` is a split let variable's partition (pivot-studio #409), ``own`` that variable. A free name
+    may be a sibling partition, but its own name without ``@`` steps past it to the member of that name, and
+    ``Section1!x`` names a member, never a sibling (measured on Desktop 2.157, ``u369_split_own_bare``,
+    ``u369_split_section_sibling``: each a source error)."""
     from ._desktop_names import DESKTOP_NAMES
     from .library import LIBRARY_NAMES
     from .values import MError
-    imports = source_imports(tree)
+    at: set = set()
+    imports = source_imports(tree, inclusive=at if siblings is not None else None)
+    imports += [(None, n) for n in sorted(at) if n not in siblings] if siblings is not None else []
+    if siblings is not None:
+        plain = lambda n: (n in siblings and n != own) or known(n)    # noqa: E731
+    else:
+        plain = known
     for imp in [i for i in imports if i[0] is not None] + [i for i in imports if i[0] is None]:
         section, name = imp
         if section is None:
-            if name in DESKTOP_NAMES or name in LIBRARY_NAMES or known(name):
+            if name in DESKTOP_NAMES or name in LIBRARY_NAMES or plain(name):
                 continue
             message = SOURCE_UNKNOWN.format(name)
         elif section == MODEL_SECTION:

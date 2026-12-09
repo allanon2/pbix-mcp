@@ -472,3 +472,15 @@ def test_a_split_querys_partition_is_its_variables_text(model):
     with pytest.raises(Exception):
         compile_evaluated('let a = 1, r = Foo in r', lambda n: False, firewall=True)
     compile_evaluated('let a = 1, r = a + @r in r', lambda n: False, firewall=True)     # siblings and @self known
+    # the partition's own name without @ is the member's, and Section1! names members only (measured on Desktop 2.157,
+    # u369_split_own_bare and u369_split_section_sibling: each the linker's error, unread under `if false` too)
+    for m, message in (('let r = if false then r else 1 in r', UNKNOWN.replace("Foo", "r")),
+                       ('let x = 1, r = if false then Section1!x else 1 in r',
+                        "The name 'x' in section 'Section1' wasn't recognized.  Make sure it's spelled correctly.")):
+        with pytest.raises(Exception) as e:
+            compile_evaluated(m, lambda n: False, firewall=True)
+        assert message in str(e.value)
+        p = preview_step(model, m, None, query="Other")
+        assert (p.kind, p.message) == ("error", message)
+    compile_evaluated('let x = 1, r = if false then Section1!x else 1 in r', lambda n: n == "x", firewall=True)  # a member x
+    compile_evaluated('let r = if false then r else 1 in r', lambda n: n == "r", firewall=True)    # a member r
