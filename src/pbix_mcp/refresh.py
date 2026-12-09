@@ -102,27 +102,109 @@ class StepPreview:
     names: list = field(default_factory=list)
 
 
-def _imported_elsewhere(meta: "_Metadata", query: Optional[str]) -> Callable[[tuple], bool]:
-    """Whether one of the model's queries other than ``query`` (None: every query counts) imports a name
-    (``check.source_imports``): Desktop locates an import at its first use in the whole section (#369). A query that
-    doesn't parse could import anything."""
-    from pbix_mcp.m.check import parse_document, source_imports
-    seen: set = set()
-    for name, texts in meta.m.items():
-        if name == query:
-            continue
+# --- #409: the firewall's static cycle check -----------------------------------------------------------------------
+
+def _firewall_on(meta: "_Metadata") -> bool:
+    """Desktop's formula firewall runs unless the model's DataAccessOptions say fastCombine (Ignore privacy levels):
+    MashupResource.cs 487, ``enableFirewall = !fastCombine``."""
+    return not meta.fast_combine
+
+
+def _partition_graph(members: dict[str, list[str]]) -> tuple[dict, dict]:
+    """The model's queries as Desktop's firewall partitions them (MemberLet1, MemberLetPartitionedDocument): a member
+    whose expression is a ``let`` whose body names one of its variables is one partition per variable, any other
+    member one partition. Returns (each partition's inputs, each member's specific partition: the body variable's when
+    split, GetSpecificPartitionKey). A partition's inputs are what its text names syntactically (ReferenceVisitor):
+    a sibling variable, or another member's specific partition; function bodies and unread steps count, never itself.
+    A variable naming itself is taken as ``@`` recursion (itself), since ``source_imports`` doesn't keep the ``@``
+    (unmeasured: a plain self name reaches the member of that name). A member that doesn't parse has no inputs (its own
+    evaluation reports it); one with several partitions' texts is one partition."""
+    from pbix_mcp.m import ast
+    from pbix_mcp.m.check import MODEL_SECTION, parse_document, source_imports
+
+    trees: dict[str, list] = {}
+    for name, texts in members.items():
+        trees[name] = []
         for t in texts:
             try:
-                seen.update(source_imports(parse_document(t)))
+                trees[name].append(parse_document(t))
             except MSyntaxError:
-                return lambda imp: True
-    return seen.__contains__
+                pass
+
+    def split(ts: list):
+        t = ts[0] if len(ts) == 1 else None
+        if isinstance(t, ast.Let) and isinstance(t.body, ast.Identifier) and any(b.name == t.body.name for b in t.bindings):
+            return t
+        return None
+
+    specific = {n: ((n, s.body.name) if (s := split(ts)) else (n, None)) for n, ts in trees.items()}
+
+    def inputs(node: Any, siblings: dict, own: tuple) -> set:
+        out = set()
+        for section, name in source_imports(node):
+            if section is None and name in siblings:
+                key = siblings[name]
+            elif section is None or section == MODEL_SECTION:
+                key = specific.get(name)
+            else:
+                key = None
+            if key is not None and key != own:
+                out.add(key)
+        return out
+
+    graph: dict[tuple, set] = {}
+    for name, ts in trees.items():
+        let = split(ts)
+        if let is None:
+            graph[(name, None)] = set().union(*(inputs(t, {}, (name, None)) for t in ts)) if ts else set()
+            continue
+        siblings = {b.name: (name, b.name) for b in let.bindings}
+        for b in let.bindings:
+            graph.setdefault((name, b.name), set()).update(inputs(b.value, siblings, (name, b.name)))
+    return graph, specific
+
+
+def _reaches_a_cycle(graph: dict, root: tuple) -> bool:
+    """FirewallPlanBuilder.AddPartition from ``root``: a walk meeting a partition still being walked marks every
+    partition it walked cyclic, ``root`` first; FirewallPartition then fails it unevaluated (BeginGetResult)."""
+    state = {root: 1}                     # 1: being walked, 2: walked
+    stack = [(root, iter(sorted(graph.get(root, ()), key=repr)))]
+    while stack:
+        node, it = stack[-1]
+        for nxt in it:
+            seen = state.get(nxt)
+            if seen == 1:
+                return True
+            if seen is None:
+                state[nxt] = 1
+                stack.append((nxt, iter(sorted(graph.get(nxt, ()), key=repr))))
+                break
+        else:
+            state[node] = 2
+            stack.pop()
+    return False
+
+
+def _static_cycle(meta: "_Metadata", members: dict[str, list[str]], name: str, step: Optional[str] = None,
+                  graph: Optional[tuple] = None) -> None:
+    """Raise Desktop's cyclic reference when the firewall is on and ``name``'s partition (``step``'s, when the member is
+    split and has it) reaches a cross-query reference cycle (pivot-studio #409, measured: ``c409_*``): before it runs,
+    and no ``try`` inside it catches it."""
+    if not _firewall_on(meta):
+        return
+    g, specific = graph or _partition_graph(members)
+    root = (name, step) if step is not None and (name, step) in g else specific.get(name)
+    if root is not None and _reaches_a_cycle(g, root):
+        raise MError("Expression.Error", CYCLIC_REFERENCE)
 
 
 def _unimplemented(tree: Any, meta: "_Metadata") -> list[str]:
-    """The names ``tree`` uses, directly or through the model's queries it reads, that are neither a query nor a
-    function this evaluator implements, in order of first use."""
+    """The names ``tree`` uses, directly or through the model's queries it reads, that Desktop's library has and this
+    evaluator doesn't implement, in order of first use. A name Desktop doesn't know either is no refusal: a read
+    query's unknown name is the evaluator's M error where it is read, and an unread one is never raised (#369's
+    leftovers 2 and 4, measured: ``u369_query_unknown_*``)."""
     from pbix_mcp.m import free_names, parse_document
+    from pbix_mcp.m._desktop_names import DESKTOP_NAMES
     from pbix_mcp.m.evaluate import LIBRARY
 
     from pbix_mcp.m import ast
@@ -158,9 +240,12 @@ def _unimplemented(tree: Any, meta: "_Metadata") -> list[str]:
                             todo.append(parse_document(t))
                         except MSyntaxError:
                             pass   # its own evaluation reports it
-            elif name not in LIBRARY:
+            elif name not in LIBRARY and name in DESKTOP_NAMES:
                 out.setdefault(name, None)
     return list(out)
+
+
+_PREVIEWED = "\x00previewed"   # the previewed text, when it is no model query (no M name can be this)
 
 
 def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: int = 1000, query: Optional[str] = None,
@@ -170,8 +255,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
     over the model's other queries, its source culture, ``files`` and ``python`` as a refresh evaluates them. The
     ``let`` is re-rooted at the step as a tree (its variables, with the step's name as the body); its text is never
     edited. Nothing is installed: the model's data is unchanged. ``query`` names the model's query ``text`` is (an
-    edited copy of): its stored text isn't another query's for the unknown-name check (#369); without it every query
-    counts, so an unknown name another query shares is refused rather than placed."""
+    edited copy of): the edited text stands for that member, for the firewall's cycle check (#409) and its reads."""
     from pbix_mcp import server
     from pbix_mcp.m import ast, compile_document, referenced_document
 
@@ -190,8 +274,9 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
                       python=python, count_runes=meta.count_runes) for t in texts], name))
 
     try:
-        tree = compile_document(text, known=meta.m.__contains__,   # its source errors before it runs (#369)
-                                elsewhere=_imported_elsewhere(meta, query))
+        members = {**meta.m, (query if query is not None else _PREVIEWED): [text]}
+        _static_cycle(meta, members, query if query is not None else _PREVIEWED, step)     # #409
+        tree = compile_document(text, known=meta.m.__contains__)   # its source errors before it runs (#369)
         if step is not None:
             if not isinstance(tree, ast.Let) or not any(b.name == step for b in tree.bindings):
                 raise MError("Expression.Error", f"The query has no step named '{step}'.")
@@ -286,14 +371,14 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
         if not texts:
             raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
         if own:
-            elsewhere = _imported_elsewhere(meta, name)
-            read = lambda t: compile_document(t, known=meta.m.__contains__, elsewhere=elsewhere)  # noqa: E731
+            read = lambda t: compile_document(t, known=meta.m.__contains__)  # noqa: E731
         else:
             read = referenced_document
         return section.member((name, own), name, lambda: _append(
             [evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
                       count_runes=meta.count_runes) for t in texts], name))
 
+    graph = _partition_graph(meta.m) if _firewall_on(meta) else None
     for name in names:
         section.begin()                    # each table's partition is its own evaluation, as Desktop's
         if name not in meta.partition_m:
@@ -302,6 +387,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             raise RefreshError(name, "it has partitions that aren't M as well")
         data = meta.data_columns(name)
         try:
+            _static_cycle(meta, meta.m, name, graph=graph)         # before it runs (#409)
             value = resolve(name, True)
             if not isinstance(value, Table):
                 raise MError("Expression.Error", "The query doesn't return a table.")
@@ -853,6 +939,8 @@ class _Metadata:
         options = json.loads(model["DataAccessOptions"]) if "DataAccessOptions" in keys and model["DataAccessOptions"] else {}
         # Absent, Analysis Services' default: an error cell fails its table.
         self.errors_as_null = bool(options.get("returnErrorValuesAsNull", False))
+        # Ignore privacy levels: no formula firewall, so no static cycle check (#409)
+        self.fast_combine = bool(options.get("fastCombine", False))
         # The culture M reads source text in (Desktop's "regional settings" for the file), else the model's.
         self.m_culture: str = ((model["SourceQueryCulture"] if "SourceQueryCulture" in keys else None)
                                or (model["Culture"] if "Culture" in keys else None) or "en-US")

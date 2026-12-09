@@ -80,20 +80,8 @@ def test_section_access_comes_first_with_its_own_message():
     assert fails("Zz!Bar", known=q) == "The section 'Zz' wasn't recognized.  Make sure it's spelled correctly."
 
 
-def test_a_name_another_query_imports_too_is_refused_not_placed():
-    # Desktop locates an import at its first use in the whole section; the section's order isn't held here
-    other = {(None, "Foo")}.__contains__
-    with pytest.raises(Refusal) as e:
-        compile_document("let a = Foo in 1", known=NONE, elsewhere=other)
-    assert "not supported yet" in e.value.message and "'Foo'" in e.value.message
-    # an earlier name only this query uses is certainly located here: raised
-    assert compile_error("let a = Zed, b = Foo in 1", other) == msg("Zed")
-    with pytest.raises(Refusal) as e:
-        compile_document("let a = Foo, b = Zed in 1", known=NONE, elsewhere=other)
-    assert "not supported yet" in e.value.message
-
-
-def compile_error(text, elsewhere):
-    with pytest.raises(MError) as e:
-        compile_document(text, known=NONE, elsewhere=elsewhere)
-    return e.value.message
+def test_a_name_another_query_imports_too_is_still_this_querys_source_error():
+    # measured (#369's leftover 1, u369_shared_*): in every section order Desktop raises the evaluated query's own
+    # unknown name, whether another query uses it or not
+    assert fails("let a = Foo in 1") == msg("Foo")
+    assert fails("let a = Zed, b = Foo in 1") == msg("Zed")

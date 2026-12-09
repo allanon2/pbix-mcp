@@ -330,10 +330,12 @@ def test_the_preview_of_an_unread_refusing_item(model):
     assert (p.kind, p.value) == ("value", 7)
 
 
-def test_a_refreshs_next_table_evaluates_a_list_again(model):
+def test_a_refreshs_next_table_evaluates_a_list_again(model, monkeypatch):
     # Opus's review: Q's list was shared across a refresh's tables with A's caught cycle kept in its item; Desktop
-    # evaluates each partition on its own, so B reads Q{1} afresh (1 row in A)
-    from pbix_mcp import server
+    # evaluates each partition on its own, so B reads Q{1} afresh (1 row in A). The run-time check, so Ignore privacy
+    # levels (fastCombine): with the firewall on, A and B reach the A-Q cycle and fail before they run (#409)
+    from pbix_mcp import refresh, server
+    monkeypatch.setattr(refresh, "_firewall_on", lambda meta: False)
     from pbix_mcp.builder import PBIXBuilder
     from pbix_mcp.refresh import refresh_tables
     b = PBIXBuilder("O1")

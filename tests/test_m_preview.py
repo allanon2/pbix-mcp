@@ -140,13 +140,19 @@ def test_an_unknown_name_fails_every_step_before_it_runs(model):
 
 
 def test_an_unknown_name_in_a_query_read_is_not_the_linkers_error(model):
-    # Desktop throws only the evaluated partition's source errors; a read query's unused Foo would give [[5]]. The
-    # preview's own pre-check (_unimplemented) walks a read query whole and refuses it, naming Foo: conservative,
-    # older than #369, and not the linker's message
+    # Desktop throws only the evaluated partition's source errors (measured, #369's leftovers 2 and 4): a read query's
+    # unread Foo gives its value, a read one the evaluator's error where it is read
     from pbix_mcp import server
     assert json.loads(server.pbix_set_partition_m(model, "Other", 'let a = Foo, b = #table({"n"}, {{5}}) in b'))["success"]
     p = preview_step(model, "let S = Other in S", "S")
-    assert p.kind == "unsupported" and p.names == ["Foo"]
+    assert p.kind == "table" and rows(p) == [[5]]
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let a = Foo in a"))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", "The name 'Foo' wasn't recognized.")
+    # a name Desktop knows and the evaluator lacks is still named, not run
+    assert json.loads(server.pbix_set_partition_m(model, "Other", "let a = Xml.Tables in a"))["success"]
+    p = preview_step(model, "let S = Other in S", "S")
+    assert p.kind == "unsupported" and p.names == ["Xml.Tables"]
 
 
 def test_a_refreshed_tables_own_unknown_name_fails_its_refresh(model):
@@ -164,8 +170,8 @@ def test_an_edited_querys_own_stored_copy_isnt_another_query(model):
     edited = 'let a = Foo, b = #table({"n"}, {{6}}) in b'
     p = preview_step(model, edited, None, query="Other")         # only this query uses Foo: Desktop's error
     assert (p.kind, p.message) == ("error", UNKNOWN)
-    p = preview_step(model, edited, None)                         # Other's stored copy uses it too: refused
-    assert p.kind == "refused" and "not supported yet" in p.message     # never an M error (#399)
+    p = preview_step(model, edited, None)                         # Other's stored copy uses it too: the same error
+    assert (p.kind, p.message) == ("error", UNKNOWN)                    # (measured, #369's leftover 1)
 
 
 # #398: a query reading its own name, while it's evaluated, is Desktop's cyclic reference (RecordValue's recursion
@@ -230,10 +236,12 @@ def test_a_failing_query_read_twice_keeps_its_own_error(model):
     assert (p.kind, p.message) == ("error", "x")
 
 
-def test_a_query_that_failed_on_a_cycle_keeps_that_failure(model):
+def test_a_query_that_failed_on_a_cycle_keeps_that_failure(model, monkeypatch):
     # Desktop keeps a member's failure in its slot (RecordInstruction.Force): Sales failed reading Other while Other
-    # was in progress, and a later read of Sales is that failure, not a fresh evaluation
-    from pbix_mcp import server
+    # was in progress, and a later read of Sales is that failure, not a fresh evaluation. With the firewall on, the
+    # static check fails the whole preview first (#409): this is Ignore privacy levels (fastCombine)
+    from pbix_mcp import refresh, server
+    monkeypatch.setattr(refresh, "_firewall_on", lambda meta: False)
     assert json.loads(server.pbix_set_partition_m(model, "Other", "let r = try Sales otherwise 0 in r + 1"))["success"]
     assert json.loads(server.pbix_set_partition_m(model, "Sales", "Other"))["success"]
     p = preview_step(model, "let a = Other, b = Sales in {a, b}", None)
@@ -284,9 +292,11 @@ def test_a_refreshed_tables_self_read_is_a_cycle_even_after_another_table_read_i
     assert refresh_tables(model, ["Sales", "Other"]).tables == {"Sales": 1, "Other": 1}
 
 
-def test_each_refreshed_table_is_its_own_evaluation(model):
-    # Sol, Neon: a cycle is path-dependent; a failure met while refreshing one table never answers for another
-    from pbix_mcp import server
+def test_each_refreshed_table_is_its_own_evaluation(model, monkeypatch):
+    # Sol, Neon: a cycle is path-dependent; a failure met while refreshing one table never answers for another. The
+    # run-time check, so Ignore privacy levels (fastCombine): with the firewall on, the static check fails both (#409)
+    from pbix_mcp import refresh, server
+    monkeypatch.setattr(refresh, "_firewall_on", lambda meta: False)
     from pbix_mcp.refresh import refresh_tables
     assert json.loads(server.pbix_set_partition_m(model, "Sales", 'try Other otherwise #table({"a"}, {{1}})'))["success"]
     assert json.loads(server.pbix_set_partition_m(
@@ -295,9 +305,11 @@ def test_each_refreshed_table_is_its_own_evaluation(model):
     assert refresh_tables(model, ["Other"]).tables == {"Other": 1}
 
 
-def test_a_failure_met_in_one_tables_refresh_never_answers_for_another():
-    # Neon: refreshing Other met a cycle in Sales (caught there); Summary, refreshed after, reads Sales afresh
-    from pbix_mcp import server
+def test_a_failure_met_in_one_tables_refresh_never_answers_for_another(monkeypatch):
+    # Neon: refreshing Other met a cycle in Sales (caught there); Summary, refreshed after, reads Sales afresh. The
+    # run-time check, so fastCombine: with the firewall on, the static check fails all three (#409)
+    from pbix_mcp import refresh, server
+    monkeypatch.setattr(refresh, "_firewall_on", lambda meta: False)
     from pbix_mcp.builder import PBIXBuilder
     from pbix_mcp.refresh import refresh_tables
     b = PBIXBuilder("Three")
@@ -316,3 +328,101 @@ def test_a_failure_met_in_one_tables_refresh_never_answers_for_another():
         assert refresh_tables(alias, ["Other", "Sales", "Summary"]).tables == {"Other": 1, "Sales": 1, "Summary": 1}
     finally:
         server.pbix_close(alias, force=True)
+
+
+# #409 (measured on Desktop 2.157, c409_*): with the firewall on, a partition reaching a cross-query reference cycle
+# fails before it runs, through function bodies and unread steps, and no try inside it catches it
+def _set(model, **queries):
+    from pbix_mcp import server
+    for name, m in queries.items():
+        assert json.loads(server.pbix_set_partition_m(model, name, m))["success"]
+
+
+def test_a_cycle_through_function_bodies_fails_before_it_runs(model):
+    _set(model, Sales="(n) => if n = 0 then 0 else Other(n - 1)", Other="(n) => Sales(n)")
+    p = preview_step(model, "let S = Sales(3) in S", "S")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)
+    p = preview_step(model, "let S = Sales is function in S", "S")    # never called: still a cycle
+    assert (p.kind, p.message) == ("error", CYCLIC)
+
+
+def test_a_cycle_only_in_an_unread_step_or_inside_try(model):
+    _set(model, Sales="let unused = Other in 1", Other="let u = Sales in 2")
+    assert (preview_step(model, "let S = Sales in S", "S").message) == CYCLIC
+    _set(model, Sales="Other", Other="Sales")
+    p = preview_step(model, "let S = try Sales otherwise 7 in S", "S")
+    assert (p.kind, p.message) == ("error", CYCLIC)
+
+
+def test_a_cycle_the_partition_never_reaches_is_no_error(model):
+    _set(model, Sales="Other", Other="Sales")
+    p = preview_step(model, "let S = 1 in S", "S")
+    assert (p.kind, p.value) == ("value", 1)
+
+
+def test_a_split_lets_unread_step_is_its_own_partition(model):
+    # MemberLet1: a let whose body names a variable is one partition per variable; a reference reaches the body's
+    _set(model, Sales="let unused = Other, r = 1 in r", Other="let u = Sales in 2")
+    p = preview_step(model, "let S = Sales in S", "S")
+    assert (p.kind, p.value) == ("value", 1)
+    _set(model, Sales="let x = Other, r = x in r", Other="Sales")
+    p = preview_step(model, "let S = try Sales otherwise 7 in S", "S")
+    assert (p.kind, p.message) == ("error", CYCLIC)
+
+
+def test_a_refreshed_table_reaching_a_cycle_fails_before_it_runs(model):
+    from pbix_mcp.refresh import RefreshError, refresh_tables
+    _set(model, Sales="let unused = Other in #table({\"a\"}, {{1}})", Other="let u = Sales in 2")
+    with pytest.raises(RefreshError) as e:
+        refresh_tables(model, ["Sales"])
+    assert e.value.message.endswith(CYCLIC)
+
+
+def test_ignore_privacy_levels_has_no_static_check(model, monkeypatch):
+    from pbix_mcp import refresh
+    monkeypatch.setattr(refresh, "_firewall_on", lambda meta: False)
+    _set(model, Sales="let unused = Other in 1", Other="let u = Sales in 2")
+    p = preview_step(model, "let S = Sales in S", "S")
+    assert (p.kind, p.value) == ("value", 1)
+
+
+def test_the_partitions():
+    from pbix_mcp.refresh import _partition_graph, _reaches_a_cycle
+    g, specific = _partition_graph({"A": ["let x = B, r = x in r"], "B": ["A"], "C": ["let f = (n) => @f(n) in 1"],
+                                    "D": ["Section1!A"], "E": ["let in"]})
+    assert specific == {"A": ("A", "r"), "B": ("B", None), "C": ("C", None), "D": ("D", None), "E": ("E", None)}
+    assert g == {("A", "x"): {("B", None)}, ("A", "r"): {("A", "x")}, ("B", None): {("A", "r")},
+                 ("C", None): set(), ("D", None): {("A", "r")}, ("E", None): set()}
+    assert _reaches_a_cycle(g, ("D", None)) and not _reaches_a_cycle(g, ("C", None))
+
+
+def test_a_partition_reached_twice_is_no_cycle():
+    # a diamond: C is walked by A, then met again from B finished (FirewallPlanBuilder's walked set), not in progress
+    from pbix_mcp.refresh import _partition_graph, _reaches_a_cycle
+    g, specific = _partition_graph({"T": ["{A, B}"], "A": ["C"], "B": ["C"], "C": ["1"]})
+    assert not _reaches_a_cycle(g, specific["T"])
+
+
+def test_a_previewed_step_is_its_own_partition(model):
+    # the editor previews a split let's step as that step's partition (code-read, MemberLet1): an earlier step that
+    # reaches no cycle answers, the body variable's does not
+    _set(model, Other="Sales")
+    p = preview_step(model, "let s = 1, r = Other in r", "s", query="Sales")
+    assert (p.kind, p.value) == ("value", 1)
+    p = preview_step(model, "let s = 1, r = Other in r", "r", query="Sales")
+    assert (p.kind, p.message) == ("error", CYCLIC)
+
+
+def test_the_firewall_follows_the_models_fast_combine():
+    import sqlite3
+    from pbix_mcp.refresh import _Metadata, _firewall_on
+    for options, on in ((None, True), ('{"fastCombine": false}', True), ('{"fastCombine": true, "returnErrorValuesAsNull": true}', False)):
+        conn = sqlite3.connect(":memory:")
+        conn.executescript("create table Model (DataAccessOptions text, Culture text); create table [Table] (ID, Name);"
+                           "create table Partition (ID, TableID, Type, QueryDefinition);"
+                           "create table [Column] (ID, TableID, ExplicitName, InferredName, SourceColumn, Type, "
+                           "ExplicitDataType, InferredDataType, Expression);")
+        conn.execute("insert into Model values (?, 'en-US')", (options,))
+        meta = _Metadata.__new__(_Metadata)
+        meta._read(conn)
+        assert _firewall_on(meta) is on

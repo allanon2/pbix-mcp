@@ -1596,8 +1596,7 @@ def parse_document(text: str) -> ast.Expr | ast.Section:
     return _parse(text)[0]
 
 
-def compile_document(text: str, known: Optional[Callable[[str], bool]] = None,
-                     elsewhere: Optional[Callable[[tuple], bool]] = None) -> ast.Expr | ast.Section:
+def compile_document(text: str, known: Optional[Callable[[str], bool]] = None) -> ast.Expr | ast.Section:
     """``parse_document`` with the compiler's source errors an evaluation raises before it runs anything: the first
     duplicate name (a variable, parameter, field, member or section member, in ``check_query``'s order) is an
     ``MError`` ``Expression.Error`` "The name '{0}' is defined more than once." (#354: Desktop's evaluator throws a
@@ -1608,11 +1607,10 @@ def compile_document(text: str, known: Optional[Callable[[str], bool]] = None,
     on Desktop 2.157): an import (``source_imports``) that is neither Desktop's library (``_desktop_names``), the
     evaluator's, nor a query, is "The name '{0}' wasn't recognized.  Make sure it's spelled correctly." (a section
     access: its member's or its section's message), even where it is never read (Linker.cs 432-485, 500-522;
-    SimpleDocumentEvaluator.cs 509-520). Desktop compiles the model's queries as one section, an import located at
-    its first use in the whole section, and throws only an error located in the evaluated query: ``elsewhere``
-    (whether another of the model's queries imports it; None: none does) marks an import whose first use could be
-    another query's. Desktop's section order isn't held here, so that one is refused, never guessed. A name Desktop
-    knows and the evaluator doesn't stays the evaluator's own refusal, where it is read."""
+    SimpleDocumentEvaluator.cs 509-520). Another query importing the same name changes nothing: measured with the other
+    query's name sorting before and after the evaluated one's, made before and after it (#369's leftover 1,
+    ``u369_shared_*``). A name Desktop knows and the evaluator doesn't stays the evaluator's own refusal, where it is
+    read."""
     tree, root = _parse(text)
     first, _verbatims = _duplicate_walk(root)
     if first is not None:
@@ -1620,7 +1618,7 @@ def compile_document(text: str, known: Optional[Callable[[str], bool]] = None,
         name = first[1].encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         raise MError("Expression.Error", _SOURCE_DUPLICATE.format(name))
     if known is not None and not isinstance(tree, ast.Section):
-        error = first_unknown_import(tree, known, elsewhere or (lambda imp: False))
+        error = first_unknown_import(tree, known)
         if error is not None:
             raise error
     return tree
@@ -1680,7 +1678,7 @@ def source_imports(tree: ast.Node) -> list[tuple]:
     return list(out)
 
 
-def first_unknown_import(tree: ast.Node, known: Callable[[str], bool], elsewhere: Callable[[tuple], bool]):
+def first_unknown_import(tree: ast.Node, known: Callable[[str], bool]):
     """The source error Desktop throws for ``tree``'s imports before it runs, or None (``compile_document``): the
     linker logs the section accesses first, then the names, each in import order."""
     from ._desktop_names import DESKTOP_NAMES
@@ -1699,12 +1697,6 @@ def first_unknown_import(tree: ast.Node, known: Callable[[str], bool], elsewhere
             message = SOURCE_UNKNOWN_IN_SECTION.format(name, section)
         else:
             message = SOURCE_UNKNOWN_SECTION.format(section)
-        if elsewhere(imp):
-            shown = name if section is None else f"{section}!{name}"
-            from .values import Refusal
-            return Refusal("Expression.Error", f"'{shown}' isn't recognized and another query uses it too: whether "
-                                              "this query fails before it runs depends on the section's member order, "
-                                              "which isn't held here (not supported yet).")
         return MError("Expression.Error", message)
     return None
 
