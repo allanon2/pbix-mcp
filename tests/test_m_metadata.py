@@ -116,6 +116,17 @@ RULES = [
     ("MD25 ReplaceType keeps", N("Value.ReplaceType(1 meta [a = 1], Int64.Type)"), 1),
     ("MD25 ReplaceType list keeps", N("Value.ReplaceType({1} meta [a = 1], type {number})"), 1),
     ("MD25 ReplaceType null keeps", N("Value.ReplaceType(null meta [a = 1], type null)"), 1),
+    # NullValue.New(meta, type) is the plain Instance when meta is empty and type.Equals(type null): a type's metadata
+    # keeps its identity (MetaFacetsTypeValue.TypeIdentity), so only a null carrying metadata keeps an ascribed
+    # type object, and NewMeta([]) drops it again (pivot-studio #402)
+    ("MD25 null with metadata keeps the type",
+     N("Value.Type(Value.ReplaceType(null meta [k = 1], type null meta [x = 1]))"), 1),
+    ("MD25 plain null: Instance", N("Value.Type(Value.ReplaceType(null, type null meta [x = 1]))"), 0),
+    ("MD25 a null's NewMeta keeps its type",
+     N("Value.Type(Value.ReplaceType(null meta [k = 1], type null meta [x = 1]) meta [j = 1])"), 1),
+    ("MD25 RemoveMetadata: Instance",
+     N("Value.Type(Value.RemoveMetadata(Value.ReplaceType(null meta [k = 1], type null meta [x = 1])))"), 0),
+    ("MD25 binary keeps the type", N("Value.Type(Value.ReplaceType(#binary({1}), type binary meta [x = 1]))"), 1),
     ("MD4 RemoveMetadata keeps the type",
      "Value.Type(Value.RemoveMetadata(Value.ReplaceType(2, Int64.Type) meta [m = 1])) = Int64.Type", True),
     ("MD6 date carries", "Value.Metadata(#date(2020, 1, 2) meta [a = 1])[a]", 1),

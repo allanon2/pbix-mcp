@@ -171,8 +171,8 @@ def new_meta(value: Any, meta: Record) -> Any:
     if isinstance(value, CellError):
         raise value.error
     m = None if is_empty(meta) else meta
-    if value is None or isinstance(value, MetaNull):
-        return None if m is None else MetaNull(m)
+    if value is None or isinstance(value, MetaNull):     # NullValue.NewMeta: New(meta, type) (#402)
+        return None if m is None else MetaNull(m, getattr(value, "_m_type", None))
     if isinstance(value, (bool, MetaLogical)):
         b = bare(value)
         t = getattr(value, "_m_type", None)

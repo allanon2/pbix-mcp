@@ -710,11 +710,14 @@ def kind_of(value: Any) -> str:
 # identity or class test (``is None``, ``isinstance(x, bool)``, ``is True``) needs ``bare`` first.
 
 class MetaNull:
-    """``null`` with metadata (NullValue(meta, type), MD2)."""
-    __slots__ = ("_meta",)
+    """``null`` with metadata (NullValue(meta, type), MD2): ``_m_type`` an ascribed type object, kept only while the
+    null has metadata (NullValue.New is the plain Instance for empty metadata and a type equal to ``type null``,
+    and every null type is, its metadata and facets keeping the identity; MD25, pivot-studio #402)."""
+    __slots__ = ("_meta", "_m_type")
 
-    def __init__(self, meta: "Record"):
+    def __init__(self, meta: "Record", m_type: Any = None):
         self._meta = meta
+        self._m_type = m_type
 
     def __eq__(self, other: Any) -> bool:
         return other is None or isinstance(other, MetaNull)

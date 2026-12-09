@@ -92,8 +92,9 @@ def value_type(value: Any) -> MType:
     too) unless a type was ascribed to it (TY31, TY34); a list its own type, else ``list`` (TY1); a record a new
     closed record type of ``any`` fields; a table its table type."""
     kind = kind_of(value)                               # an error value raises its own error (HL9)
-    if kind == "null":
-        return MType("null", True)
+    if kind == "null":                                  # an ascribed type object on a null with metadata (#402)
+        own = getattr(value, "_m_type", None)
+        return own if own is not None else MType("null", True)
     if kind == "list":
         from .list_types import list_type_of
         return list_type_of(value)

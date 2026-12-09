@@ -25,7 +25,7 @@ from .covid_lists import SelectedList
 from .dates import _int32, cast_error
 from .helpers import _KIND_NAMES, _fixed, _whole_minutes, _windows_rules, engine_zone
 from .lists import _DEC_MAX, PRECISION_DECIMAL, PRECISION_DOUBLE, _to_decimal
-from .values import bare, force_keep, ascribe_number, ascribe_text, plain_type, MetaLogical  # TY31, TY34, MD25
+from .values import bare, force_keep, ascribe_number, ascribe_text, plain_type, MetaLogical, MetaNull  # TY31, TY34, MD25
 from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 from .values import (CellError, DoubleDecimal, ErrorRow, Function, MError, MType, Record, Table, Thunk,
                      decimal_number, force, kind_of)
@@ -349,7 +349,12 @@ def _replace_type(value: Any, t: Any) -> Any:
         if plain is not value and isinstance(d, Record) and "Value" in d.fields and d.fields["Value"].get() is plain:
             e.detail = Record({**d.fields, "Value": Thunk.of(value)})
         raise
-    return out if is_empty(m) else new_meta(out, m)
+    if is_empty(m):
+        return out                                       # a null: NullValue.New(empty, type) is the Instance (#402)
+    if out is None:                                      # NewType(T): New(meta, T), the type object kept (MD25)
+        t = force(t)
+        return MetaNull(m, None if plain_type(t) else t)
+    return new_meta(out, m)
 
 
 def _replace_type_core(value: Any, t: Any) -> Any:
