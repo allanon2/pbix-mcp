@@ -29,211 +29,556 @@ I	-	None	0349 2460 0171 ff41 206a 0330 30fc	ff41 206a	-1	FindNLSString: a unit w
 I	-	IgnoreCase	0349 2460 0171 ff41 206a 0330 30fc	ff41 206a	-1	FindNLSString: a unit weighing nothing that does not end a letter: U+206A
 I	en-US	None	00d8 3040 032d	00d8 3040	-1	FindNLSString: a unit weighing nothing that does not end a letter: U+3040
 I	en-US	IgnoreCase	00d8 3040 032d	00d8 3040	-1	FindNLSString: a unit weighing nothing that does not end a letter: U+3040
-C	-	None	309f 309e 309e	3005	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309f 309e 309e	3005	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	None	309f 309e 309e	3005	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	IgnoreCase	309f 309e 309e	3005	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	30fc 3042 30fc	309f ff9e ff71 30a1	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	30fc 3042 30fc	309f ff9e ff71 30a1	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	30fd 30fd	30fc 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fd 30fd	30fc 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309d 30a4 3041	ff9e 309f 309e	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309d 30a4 3041	ff9e 309f 309e	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	3041 304b 30fd	ff71 309f 309d	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	3041 304b 30fd	ff71 309f 309d	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	309f 309e 304c ff71	309d 30fc	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309f 309e 304c ff71	309d 30fc	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	IgnoreCase	309f 309e 304c ff71	309d 30fc	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	309f ff9e 309f	30fc 30ab 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309f ff9e 309f	30fc 30ab 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	None	309f ff9e 309f	30fc 30ab 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	309d	309f 304b 3044	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309d	309f 304b 3044	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	ff71 30a4 3044	30a2 309f 30ac 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	ff71 30a4 3044	30a2 309f 30ac 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	IgnoreCase	ff71 30a4 3044	30a2 309f 30ac 3041	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	ff9e 30fc	309f 3041	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	ff9e 30fc	309f 3041	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	IgnoreCase	ff9e 30fc	309f 3041	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	None	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	en-US	IgnoreCase	309f	309e	-1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	30fd 30a1	309f 30a2	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	IgnoreCase	30fd 30a1	309f 30a2	1	U+309F's one-unit key has 01 inside a level: weighed as one opaque weight
-C	-	None	002d 309d 309e	002d 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 309d 309e	002d 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 309d 4e00	0027 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 309d 4e00	0027 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309d 3005 0041	0027 30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309d 3005 0041	0027 30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fe 309d 30ab	2011 309e 309d 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fe 309d 30ab	2011 309e 309d 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fd 30fd 30ab	30fd 3005 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fd 30fd 30ab	30fd 3005 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309e 3005 4e00	309e 30fe 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309e 3005 4e00	309e 30fe 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fc 0041	2011 309e 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fc 0041	2011 309e 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fd 30fe	2011 30fc 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fd 30fe	2011 30fc 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fd 0041	0001 309d 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fd 0041	0001 309d 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	3005 30fd 0041	3005 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	3005 30fd 0041	3005 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	3005 30fc 0041	3005 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	3005 30fc 0041	3005 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309e 309e 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309e 309e 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 30fd 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 30fd 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309e 30fe 0041	0001 30fe 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309e 30fe 0041	0001 30fe 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fc 309d 4e00	0027 30fd 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fc 309d 4e00	0027 30fd 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	309d 30fc 0041	309d 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	309d 30fc 0041	309d 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309e 30fd	0027 30fe 30fd	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309e 30fd	0027 30fe 30fd	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	en-US	None	002d 30fd 30fc 0061	0001 30fd 00e1	-1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	en-US	IgnoreCase	002d 30fd 30fc 0061	0001 30fd 00e1	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fe 30fc	2011 309e 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fe 30fc	2011 309e 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fd 30fe 0041	30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fd 30fe 0041	30fd 3005 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fe 309e 30ab	0001 309e 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fe 309e 30ab	0001 309e 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 30fc 00e1	002d 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 30fc 00e1	002d 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fc 30fe	0027 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fc 30fe	0027 30fd 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309e 30fe 00e1	0027 30fe 30fe 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309e 30fe 00e1	0027 30fe 30fe 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309d 3005 4e00	0001 30fc 3005 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309d 3005 4e00	0001 30fc 3005 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 30fe 3005 0061	0027 309e 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 30fe 3005 0061	0027 309e 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fd 0061	0001 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fd 0061	0001 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309d 3005 0061	0027 30fd 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309d 3005 0061	0027 30fd 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fd 00e1	0001 30fe 3005 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fd 00e1	0001 30fe 3005 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 3005 0061	2011 309d 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 3005 0061	2011 309d 30fe 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309e 0061	0001 30fd 30fc 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309e 0061	0001 30fd 30fc 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	30fd 30fd 0041	30fd 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	30fd 30fd 0041	30fd 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 30fd 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 30fd 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0001 30fe 309e 00e1	0001 30fe 0061	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0001 30fe 309e 00e1	0001 30fe 0061	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 30fe 4e00	0027 309e 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 30fe 4e00	0027 309e 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 309d 4e00	002d 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 309d 4e00	002d 30fc 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 309e 0061	0027 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 309e 0061	0027 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 309d 0061	002d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 309d 0061	002d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fd 30fd 30ab	0027 309d 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fd 30fd 30ab	0027 309d 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	None	0001 3005 00e1	0027 3005 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	IgnoreCase	0001 3005 00e1	0027 3005 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 309d 309e 0061	2011 30fd 309e 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 309d 309e 0061	2011 30fd 309e 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309d 4e00	0001 30fe 30fc	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309d 4e00	0001 30fe 30fc	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 30fd 30fc 0061	0027 309d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 30fd 30fc 0061	0027 309d 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	en-US	None	002d 30fe 0041	0027 30fe 4e00	-1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	en-US	IgnoreCase	002d 30fe 0041	0027 30fe 4e00	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309d 0041	0027 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 30fd 3005	002d 309d 3005	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 30fd 3005	002d 309d 3005	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fd 30fe 0041	0001 309d 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fd 30fe 0041	0001 309d 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309e 30fd 0061	309e 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309e 30fd 0061	309e 309d 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 30fd 30fe	002d 309d 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 30fd 30fe	002d 309d 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fc 30fd 00e1	0027 30fd 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fc 30fd 00e1	0027 30fd 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	002d 30fc 0041	002d 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	002d 30fc 0041	002d 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	2011 309e 30fc 30ab	2011 30fe 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	2011 309e 30fc 30ab	2011 30fe 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 30fd 0041	30fc 309e 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 30fd 0041	30fc 309e 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	002d 30fd	002d 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	002d 30fd	002d 30fc	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309d 30fe 0061	0001 30fc 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309d 30fe 0061	0001 30fc 30fe 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	None	0001 3005 4e00	0027 3005 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	IgnoreCase	0001 3005 4e00	0027 3005 3005 00e1	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309e 30fd	309e 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309e 30fd	309e 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 309e 0041	0001 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 309e 0041	0001 30fe 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 309e 30ab	002d 30fe 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 309e 30ab	002d 30fe 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	None	0027 3005 0041	002d 3005 30fd 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	IgnoreCase	0027 3005 0041	002d 3005 30fd 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309e 309d 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309e 309d 30ab	309e 30fd 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fd 00e1	2011 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fd 00e1	2011 309d 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 30fe 00e1	2011 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 30fe 00e1	2011 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 30fc 309e 00e1	0027 30fd 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 30fc 309e 00e1	0027 30fd 309e 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	None	0001 30fc 00e1	0027 30fc 309d 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	IgnoreCase	0001 30fc 00e1	0027 30fc 309d 0061	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fd 309d 0041	0027 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fd 309d 0041	0027 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	None	0027 30fe 4e00	002d 30fe 309d	1	runs of repeat / cho-on marks: Windows' resolution not ported
 C	-	IgnoreCase	0027 30fe 4e00	002d 30fe 309d	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	309d 3005 00e1	309d 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	309d 3005 00e1	309d 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 309e 3005 00e1	0027 30fe 0041	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 309e 3005 00e1	0027 30fe 0041	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0001 30fd 309d 0041	0001 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0001 30fd 309d 0041	0001 30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 30fe 0061	002d 3005 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 30fe 0061	002d 3005 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	309e 309d 00e1	309e 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	309e 309d 00e1	309e 30fd 00e1	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 3005 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 3005 30ab	30fc 30fc 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0001 30fc 0041	0001 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0001 30fc 0041	0001 30fd 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	2011 30fc 309e 30ab	2011 309d 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	2011 30fc 309e 30ab	2011 309d 309e 30ab	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	002d 30fc	002d 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	002d 30fc	002d 309d	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 309e 30fe	2011 30fe 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 309e 30fe	2011 30fe 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 309d 30fc 0061	0027 30fd 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 309d 30fc 0061	0027 30fd 30fc 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	0027 30fe 30fc 30ab	0027 30fe 30ab	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	0027 30fe 30fc 30ab	0027 30fe 30ab	-1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	None	2011 30fc 4e00	2011 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	en-US	IgnoreCase	2011 30fc 4e00	2011 309d 4e00	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 30fe 0041	30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 30fe 0041	30fc 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	0027 30fd 0041	0027 30fd 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	0027 30fd 0041	0027 30fd 30fd 0041	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 309e 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 309e 0061	30fc 3005 0061	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	3005 30fc 0041	3005 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	3005 30fc 0041	3005 309d 0041	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	30fc 309e	3005 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	30fc 309e	3005 30fe	0	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	2011 309e 30ab	2011 3005 30fe 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	2011 309e 30ab	2011 3005 30fe 30ab	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	None	002d 3005 00e1	002d 30fd 309e 4e00	1	runs of repeat / cho-on marks: Windows' resolution not ported
-C	-	IgnoreCase	002d 3005 00e1	002d 30fd 309e 4e00	1	runs of repeat / cho-on marks: Windows' resolution not ported
+I	-	None	0061 0000 0062	0061 0560	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 05f9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 07bc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 086a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0883	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 089c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 08b5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 08ce	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 08e7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0900	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 09d5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0a37	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0a63	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0acf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0af8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0b50	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0b8c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0bce	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0bfe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0c5e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0cd0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0cfc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0d5c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0dce	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0df9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0e69	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0e85	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0ecf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0ef4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0fe0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 0ff9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 125e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 139e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 16fa	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 173e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 177d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 181d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 18ff	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 197d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1a8e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1abf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1ad8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1af1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1bba	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1c85	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1c9e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1cb7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1cf3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1df3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 1fd4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2069	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 20c4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 20fe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 242c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2450	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 27cb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2b6e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2b87	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2ba0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2bb9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2bd2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2beb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2cf4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2d72	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2dbf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2e46	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2e5f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2e78	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 2fda	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 3100	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 31ed	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a635	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a69c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a79e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a7c1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a7da	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a7f3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a87c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a8e6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a95a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 a9ec	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 aa3c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 aad0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 aaee	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 ab19	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 ab40	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 ab59	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 ab72	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 ab8b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 aba4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 abbd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 d7c9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 faeb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fb0b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fbb9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fbd2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fdce	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fde7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fe0e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fefe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0062	0061 fff8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	10c9 0061 0000 0041 10c9	0041 10c9	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0dfe 0061 0308 0dfe 0dfe 0000 0dfe	0dfe 0dfe 0000 0dfe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 6f22 0000 0000	0000 08d1	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 09a9 ab52 0000	0061 09a9 1ae3 a679	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 2b6d 0308	00e9 3191 2b6d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 1ca6 0000 0000 1aeb 0000 0062	0000 23fc	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	173a 6f22 0041 0041 0000	0041 0041 1f7e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0062 a9f7 a9f7 0000 a9f7 0000	a9f7 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 2dbf 0000 00e9 0062 00e9 0301	0301 2dbf a69c a7cb	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0041 6f22 0000 6f22	6f22 fe6c	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 3042 3042 0000	3042 3042 3042 a4cd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 ab40 0308 0bc4	0000 0b98	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1738 0000 0000 0000	0000 0000 a9fd 2d7e	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	052f 00e9 0000 00e9 00e9 192d	192d 00e9 192d 2b7a	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 ab59 0000 0000	0301 17ed ab61	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 17fe 0061 0062 128e	17fe 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aaed 0000 0000 0000	aaed 0000 0000 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0000 3099	0000 aae1 2b66	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 3042 3042 3099 2bd6 0000 0000	0000 ab8f a83d	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0062 0000 0000 0301 2e76	0062 12b1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 a8de 0061	a8de a8de 0000 0cb4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 00e9 ffef 0000 00e9 0000 0000	1771 1771 00e9 0ee0 1df3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	19dc 3042 0301 0000 3042 0061 19dc	19dc 0301 2e38	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0308 2bef 0000 3042 0000	3042 0000 0308 2bef 08ea	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 3042 0000	3042 193e aacb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 fd48 fd48 ab1d 0000 fd48 0000	0000 fd48 2bf7	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 08d6 0000 08d6 0000 00e9	08d6 0000 08d6 0000 00e9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0301 0000 0041 3042 0301	0301 a83b	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000	0000 2e68 05cd	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0000 0062 0062 0301 2e3a	0000 ab5a	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	ab43 0000 aad5 0301 6f22	ab43 0000 1bf5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	faf6 a8fd 0000	a8fd 0000 a8fd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0308 0000 0000	0000 1a8d	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2fe9 0000 2fe9 2daf 0000 0062	2daf 0000 0062 0bde	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 6f22 0000 6f22 0000 0000 0ff3	0000 6f22 ffd8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0000 0062	0000 ffc0 175c	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0041 0000	a7de 0000 a7de	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0b55 0301 00e9 1df0 1df0 0000 0000	00e9 0000 0b55	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a7c3 0301 2b66 0000	a7c3 0301 2e39 ab93	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1ab0 a8c9 1ab0 0000	1ab0 a8c9 1ab0 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 08ea 3042	0000 1f5e	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 139d 0000	139d 0000 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0adf 0301 0062 0062 0000 6f22 0062	0301 0062 0062 1c97	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0e68 0e68 0062 0000 0062 0061	0062 1cf8	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a7c8 a7c8 0000 a7c8	a7c8 0000 a7c8 1c38 2b92	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 0000 aac6 0000 3099	1cbe 00e9 abbd fff6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000 6f22	6f22 2d6b 1cae	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 3042 0061 3042 0000 0000	0000 a4c7 0c71	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 6f22 0000 6f22 6f22	6f22 ffe7 0bba	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0000 0b55 fb45 00e9 0b55	3099 2459 2d75	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0000 0301	0062 0000 aad9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 3099 0000 0061 3099 0061	3099 a82e ab35	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 2b82 0308	2b82 0308 0b84	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0000	0062 0af0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0062 0000	0062 08c7 0a64	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a7bb 0000 0bd3 0000 a7bb	0bd3 0000 a7bb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 2b6f 0000 2b6f 00e9	2b6f 0000 2d2b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 ab31 0041 0041 3099 ab31 0000	ab31 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a6ff a6ff 0000 0000 0301	0000 faee 242b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 ab66 a9f4 0000 0062 3099	ab66 a9f4 0000 0062 3099 1cfc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000 0000 0000 0061 0000	0000 0061 13f9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0301 2b67 0301	0301 0cf3 08b3	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2e60 0000 2e60 3099 0000	3099 2d27 0dfb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	fd44 0000 00e9 3099	fd44 0000 fb37 08ba	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0000	18f8 00e9 a678	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	09d3 09d3 09d3 0061 0000 0d54 0000	09d3 0061 0000 2d7e 1c8e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0308 6f22 0381 a69b 0000	6f22 a69b 08a7 a7d8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0062 00e9	0000 2fe9 2bc1	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 6f22 0000	a8ec 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1ada 0000 0000 0000	0000 0dee 09d8	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	ab6c 0000 3042 0062 3042 ab68	ab6c 0000 a9f5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0062 a8e9 6f22	0062 2b5c	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0000 0061 27cd 0308 27cd 0000	0041 2e59	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0000 0062 2e32 3099 0000 08e8	6f22 08e8 08e8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	08fe 0000 0041	08fe 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2bef 3099 0000	3099 abff	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 3099 0000 0000 19cf 0000 ab5f	0000 1ca7 0978	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 200c 0000 0000 200c 0041	1f16 0061 200c ab40 0b50	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 07b7	0000 07b7 ab4f a8e7	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	ab72 ab72 6f22 ab72 ab72 3099 ab72	ab72 6f22 ab72 ab72	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0000 0000 23fe 0062 23fe	0301 0de6 2bcb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0301 0000 2e7c 245a 0000 0301	0301 0000 2e7c 245a 1717 139e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	aa4e 0041 0a77 0000 0041 0041 aa4e	0a77 0000 0041 0041 aa4e 0b97 fff8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	20c3 0000 0fef 0308	0000 0fef	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 faf6 faf6 faf6 0000 a7cd	faf6 faf6 faf6 0000 a7cd ab9a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0062 0062 0301 2ef5 0301 0041	0c5a 0301 1ca4	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0ac6 0041 0041 ab4d 0000	0041 0041 ab4d 1acf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0000 6f22 0061	0061 ffde ab67	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0c45 0061 23f7 3099 0041 23f7	0c45 0061 23f7 0bd8 05ef	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 aa7e 0000	6f22 aa7e 2e51	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0ce5 0000 0000	0000 2ba2	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0301 20f4 0000 1f7e 0062 0000	1f7e 0062 aacc 05f8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0b78 173b 0301 0000	0b78 173b 0301 0890 1df8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 3042 2bfd 0308 0308	0308 3042 2bfd fffa	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0000	6f22 1976	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0000 3099 fde1 0062	3099 2b66 09d4	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	177d 0000 6f22 6f22 6f22	177d 0000 6f22 1c9d ab8c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0557 0557 0301 6f22 0557	00e9 0557 0557	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0000 0062 0062 0062	0062 08e1 098e	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0061 3099 0000 3099 175b	175b 3099 1c4b a83a	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0000	0301 a7d6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 ab51 0000 ab71 3042 3042 3042	ab51 0000 ab71 3042 3042	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0af3 3099 0000 0d5a 0000	0d5a 0000 244c 089e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0a61 0000 31bf	0a61 0000 31bf 0ba7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	058c 6f22 058c 058c 6f22 0000 0000	058c 6f22 0000 0605 a8c9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0cdc 0308 0041	0041 0a84	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 16f4 0000 6f22 0cbb 0000 16f4	0cbb 0000 16f4 0c5f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 1c86 2b5a 0308 0061 1c86	0000 2b5a 2b5a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000	0000 08c4 187c	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 2e59 0301 2e59 0301 0301 0041	0301 07fb ab00	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 3042 00e9 0000 0000 0308	00e9 0000 23f8 ab58	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0061	0061 0865 0865	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0000 3042 0000 0308 3042 0308	3042 23fc 08e6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 ab8c 0308 0000 0308 0000 0000	ab8c 0308 0f6f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0000 0061 0062 175c 0000	0000 0061 0062 175c 2bde	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aaca 00e9 0000 aaca 00e9 aaca	00e9 fdcd 0a31	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0000 3042 3042	0000 0dfc a87d	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0a58 0000 0000 3099	0000 1f7f a8e8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0308 aa7f 0308 0308 0308 6f22	0308 20f3	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 fe0a 2be9 3042 0000 3099 00e9	2be9 3042 061d 0e63	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 0062 0000 0062 ab41 0000 0062	ab41 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	09de 0000 0000	09de 0000 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	31bc 3042 0301 3042 0000 0000 0301	31bc 3042 0301 3042 0cfe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 00e9 0000 0000 00e9 00e9 00e9	00e9 00e9 13fe	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0000 0000 0000 a69f	0000 0000 a69f	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1f1e 3042 0308 1f1e 0308 3042 0000	0308 1f1e	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1942 0000 08a5 0041	1942 0000 08a5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0000	3099 fff9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 2cf6 0308 0061 2cf6 ab73 0061	0308 ab73	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 2427 0000 0061 2427	2427 0000 0061 09e5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1ab8 0041 a8fd 3099	0041 05ed	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0062 00e9 2439 3099	00e9 2439 2b6f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 0000 12b1 12b1 6f22 0000	3099 ab5d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0c04 3099 0c04 0000 0061 3099 0000	0061 3099 2fec 0df5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1cae 0041 0000 0041 1f47 0041 0041	0041 2b8b	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 3042 6f22 0df6 0301	3042 6f22 0df6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0de7 0de7 0308 0000 0062	3042 0de7 08e1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0061 3042 a7ab 0000	a7ab 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0dcb 0dcb 0dcb 0000 0041 0301 fbcc	0dcb fbcc 0000 18fd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0041 0041 0000 0000 0301 a9f8	0000 2bb2 0ab4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0c50 6f22 2e6b 0308 0308	6f22 2e6b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0b3b 0041 6f22 0000 0041 0b3b 0b3b	0041 6f22 1df3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 a95c 0000 6f22 0000	6f22 a95c 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	05ff 0000	05ff 0000 0b4a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0301 0000 fdd5 6f22 3042	fdd5 0000 fdd5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	08ef 0061 0041 0041 0301 0000 0041	08ef 0301 1fc5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0c3a	0c3a 0000 ab87 175f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0000 0c71 0000 0301 0c71 16fb	0301 0c71	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2bb7 10c6 0000 2bb7 6f22	2bb7 10c6 0000 2bb7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0041 0000 0301 ab64 0000	0301 a82f 1ad2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0000 1a1d 0000	1a1d 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0deb 0301 0062 0000	0301 0deb 20f3 a6f8	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 1cf3 3099 0000 2e41	3099 2451	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0558 0558 0000 0558	0000 fdd6 2fda 2e61	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 00e9 0000 0000	1a8f 0000 2e3e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 08bd 0000	08bd 0000 2ba3 1ae6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0b46 0000 0061	0b46 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0000 3099 2b98 0000	0062 0000 3099 2b98 08ae 0fe7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	08e5 08e5 0000 08e5 0000	aafc 0000 aafc 0872	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0301 0061 0000	0301 0301 0061 08bb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0301 0301 09de 0301 09de	0301 0301 09de	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0000 0041 00e9 0000 0041	0000 0b64 10c7	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000	0000 088f 2e6b	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2bb0 0041 0000 0041 0061 0041 0a7f	0061 0bbc 0e90	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 218b 0000 0062	218b 0000 0062 08a0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fde2 0000 fde2 fde2 aa3a 0041	fde2 0000 fde2 fde2 aa3a 0041 0d84	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 2431 0301 0000 0301	2431 0301 0872	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0301 0301 0ae5 fd4e	0ae5 0000 0ae5 0ad5	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a795 0000 6f22 09a9 0061	a795 0000 6f22 09a9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0ee2 0308 0000 00e9	fd90 0000 fd90 0b7a 2b6f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	070e 0000 3042 a9fc 3042 0000 3042	070e 0000 3042 a9fc 3042 1ca2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 3099 0000 0062 0062	fde3 09ba 0000 fe02	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 aba4 18fe 18fe 00e9 0000 0000	0000 fe05	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0041 0000 0000 0cf8 0cf8 0041	0301 0041 202a 1af2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0eeb 0301 0301 0061	0000 0eeb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0fef 197c 0000	197c 0000 2e6a fddf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2c5f 0000 aa38 6f22 2c5f	2c5f 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0000 0000 0000	0000 20fa a82d	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0061 0000	0061 0061 2e4e ffdf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0e60 0e60 0000 3042	0e60 0000 0e60	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 2e47 0d56 0000 0041	0d56 0000 0041	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0062 2bd6 aac9 0000	3099 0062 2bd6 aac9 0fea 181a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0c04	0c04 0000 08e1 fffe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0301 0062 0000 3042	2b64 faf7 0000 abad 0d98	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0301 0f70 0f70	0000 a97f fafb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 2bf1 2d6c 0000 2d6c	2d6c 0000 2d6c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0041 0000	0041 242b 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0000 0000 0041	0000 0a3a 1bf6	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0bd6 0bd6 0000 0000 0000 0000 0000	0000 0eeb 083f	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 3099 177a 3099 0062 0041 0000	3099 0062 0041 0bad	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0000 0062 0000 3099	0e91 0e91 0000 1c8e 1dfa	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	10cb 0000 0ce5 0308 0041	10cb 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 a956 1c9d 0000 1c9d	1c9d 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0000 0062 a795 0000	a795 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0301 3042 0ecf 0000 0041	3042 2b6f 0ecf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0041 0061 0000 31ed	0041 0061 1774	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 6f22 0a60 00e9 0000	00e9 08f6 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2bc3 aaec aaec 0062 0000 0062	aaec aaec 0062 1adf	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a795 0000 2069	a795 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2ba1 fe1e 0061 fe1e 0308 fe1e 0000	2ba1 fe1e 0061 fe1e 0308 fe1e fdee aafd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 00e9 0041 05fd a8ea 0308 0041	0041 05fd a8ea 173a	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0062 0b11 0000 0000 3099	a699 0b11 0000 a9f0 0c71	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	ab47 0000 3042 0000 ab47 3042 2e5c	3042 1f4e	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	faec 6f22 0000 082f faec	6f22 1718 aa4f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0ea8 0000 0062 0062	00e9 0ea8 a7de	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 3042 0000 0000 1f1e 0000 3099	0000 191e	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aba7 0000 aba7 aba7	aba7 0000 aba7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 3099 3099 0cfe 0000 0041 0000	0cfe 2be0 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0301 0000 180d 0301 0301 00e9	0000 08e8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 6f22 0000 6f22	6f22 6f22 fff2 ab7e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 0000	00e9 abaa a8ee	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0000 0de0 0de0 0000 00e9 0de0	0de0 0de0 0000 00e9 0de0 0ef1 a7c4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 0000 0000 0308 0000 00e9 6f22	0308 0c70	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	242d 0000	242d 0000 1f16	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 ffc1 0000 0d11 0d11 ffc1	ffc1 ffc1 0000 18ab 202d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	fd47 fd47 0000 0062 3042 0000 fd47	fd47 0000 0062 3042 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0de6 0308 0308 0000 0de6 0de6 0000	0de6 0000 1df1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0308 0000 0ecc 0ecc 0041	0308 0588 09fe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a9f9 0000	a9f9 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000 0000 2d97 3099 0000 0000	0000 2d97	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a9f6 a9f6 0000 0000	0000 fffe a9f6	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 3040 0041 3099 0000	0041 3099 1ae8 08eb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 2ef4 0041 2e56 0000 2ef4	2ef4 0041 ab45 175f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0308 1c96 1c96 0000 0000	0000 0d99	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 6f22 0000 3099	0000 0000 6f22 fe27	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 2fea 2fea 2fea 0000 0000	2fea 0000 0000 0fe4 aafb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000	fde7 0897 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 aad9 0000 0000 0000	3099 aad9 1a5f 0c5c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	ab1c 0041 0041 2e7e ab1c 0000 0041	0041 0000 0af5 0f48	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0000 aba0 aba0 0000 1acc 0301	0000 aba0 aba0 0000 1acc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0d5d 0000	0000 09b1 2d6a	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	d7c9 00e9 00e9 0000 0000 05fa	0000 05fa	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 6f22 a4cc 0301 0000 6f22 0301	0301 1719 23f9	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0000 3100 0000	0000 058b 0fdb	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1c8b 0061 0de4 3099 0061 3099 0061	0061 31ec 1c87	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0301 0000	3042 0301 a79f 0ce4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 00e9 0000 0000 1af8	0000 0a84	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0dc7 12c1 0062 3042 0000 3042 0dc7	0062 3042 2bec	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2d28 0000 0062	2d28 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 0000 0000 2be3 00e9 0301 2be3	2e4f 2be3 00e9 1a8c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1bf8 0061 1bf8 0000 0061 0000 0000	0061 1bf8 2e68 2b63	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2ba6 6f22 0000 00e9 00e9 00e9 6f22	6f22 0af7 31e7	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 fff2 0041 2d2b 0301	0301 fff2 0041 2d2b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2e40 0061 0ade 0000 0ade	0ade 0000 2fed fe2a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	08a1 0000 3042 0000	3042 08a1 0000 aad1 0cdc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0062 0062	0062 18ff 1fd5	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0df7 00e9 0000	0df7 00e9 2bb3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a9e5 6f22 a9e5 6f22 3099 6f22 0000	a9e5 6f22 a9e5 6f22 3099 6f22 1c4a 05f8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	08d4 6f22 0b51 0000 08d4 0308	0000 08d4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 1df8 2b84 0062 00e9 2b84 0308	1df8 2b84 0062 00e9 2b84 0d5d 10cc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 18fc 0308	0308 0c5d	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fdd5 0000 3099	fdd5 0000 3099 2fe2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	fbc8 0000 20bc 0000 0041 0000	0000 1ab1 0abb	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 a69b a69b 0000 00e9 ab6a a69b	a69b 0000 1bf7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1df5 0000 0e7d 1df5 0000 3042	0000 0e7d a9ce 0ab4	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0c80 0000	0000 0c80 1c84 17df	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0000 3099 1a8c 3099	1a8c 3099 20f1 1c4a	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1c80 0000 1c80 1c80 1c80 0000 1c80	1c80 0000 1c80	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 fdc9 0000 0062	0000 fdc9 a9f3	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 00e9 3042 0000 1def 0301	0000 0dc8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0061 0000 0000 2e3d 2e3d	0000 2e3d 1df7	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 ffd1 0000	0000 ffd1 2457	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0301 0000 20fd 20b7	0000 0000 0301 1cf4 0cfd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0000 0000 0301 0b8b	0301 0afb	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0000 0000 0061 175f 175f 2fdb	0061 175f 0ded a836	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 1cf5 0000 0061 0061 0061 0000	0061 0000 0061	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0308 0000 a878 0000 ab3d	0308 0000 2b92 2fef	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0525	0000 139f	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0041 0041 d7a9 0e93 6f22 0000	6f22 1dea 0ee8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 2e52 3099 0000 3099 312f	0062 1c90 a632	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0000 0cf0 aac4 0cf0	0000 aac4 fe28	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 2454 3099 3042 6f22	3099 124f 10c7	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000	fb0a 0000 139a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0308 17df 0000 0061	17df 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0000 aafb 0061	a8ca 00e9 a8ca	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1bfa 0061 0000 1bfa 6f22 6f22	0061 206d ab37	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0be2 3099 3099 0000 0041	0041 a7c5	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 a7ab 0000	3042 0cd1 fff7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	aaca 0efb 0000 aaca aaca 0efb	aaca 0efb 0000 aaca aaca 0efb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 00e9 0062 0000 00e9 16f5 0062	08c2 0062 08c2 2e61	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0061 0301 0000 0301	2bdd 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aaee 00e9 0000 aaee 00e9 aaee aaee	00e9 0b5b	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0bad 0ba2 0061 0000	0ba2 0061 a8fd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0301 0301 0000	0000 0301 0301 2ef7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1c88 0000 0000 0308 3042 0000 00e9	3042 1cac	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	aaf6 0000 0000 171e	0000 209f 08ab	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0041 0000	0000 0041 ab34 2430 05ec	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0d97 0308 0000	0061 0e7b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 2e77 0308	0000 2e77	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2bf1 3042 0000 2bf1 0000 3042	2bf1 2bf1 0000 1ab0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0062 0061 0000	0061 ab86	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	20f5 0000 0000 00e9 00e9 0000 0000	0000 00e9 00e9 0000 a7cd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 a9e4 a9e4 a9e4 a9e4 0000 0000	3099 a9e4 a9e4 a9e4 a9e4 1c4a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0e92 3099 0e92 3099 0000 3042	3099 0e92 3099 08a0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 6f22 2d7c 2d7c 0000 fb0e	fb0e fb0e 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0b0d 0af6 0061 0b0d 0000 0b0d 3099	0061 1ae4 0bba	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	09fc 0062 0000 3099 3099 1a9b 3099	0062 1a9b 1a9b ab62	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0e7c 0000 0e7c 0301 0301	1a8b 0000 10c8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0af4 0000 2eff 0af4 0301	0000 2eff 0891 2d9d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0301 0000 2e46 0000	0301 0301 0000 2e46 1c81 a63f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 fafe 0000 fafe	fafe 0000 0a7f 08ed	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 2b6f 0061 fade fade 3099 0061	0041 2b6f a9e7	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	16fe 0000 abaf 6f22 16fe 0041 6f22	16fe 0000 a79b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fdc9 0041 0041 0041 0000 abee fdc9	abee 0000 abee 0bda 2ba3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fff1 0308 1cf3 fff1 0062 0000 0000	fff1 0308 1cf3 fff1 0062 0aa9 0eed	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 6f22 0ee7 0000 6f22 0000	0ee7 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 00e9 1ae2 0301	0000 00e9 20c9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0308 0000 0308	0041 0308 0ff8 1878	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 1f1f	a7c4 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 2bd9 0000 0308 0000	0000 0308 243d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 242b 0000 0bde 3099 6f22	242b 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 00e9 00e9	0ff1 0ff1 0000 2796 0fcd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fae1 0000 6f22 0000 0000	fae1 0000 6f22 0000 2e72	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	a7cd a7cd 0301 a7cd 0000 23f6 0301	0000 23f6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	fd40 08df 0000 00e9	fd40 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 fded 6f22 3099 a797 3099 fded	6f22 3099 a797	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0cf3 0000 0cf3	0cf3 0000 0cf3 0ace	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0eee 08ed 0062 6f22 0000 6f22	0eee 08ed 0062 6f22 206b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 16fd 0000 0041	16fd 0000 0041	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	faef 0000	faef 0000 a8e1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	26be 3042 0000 0560 3042 3042 0560	26be 0000 0560 2bc8 20cf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 082e 0000 6f22 2d28 0062 082e	082e 0000 6f22 2d28 0062 082e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 2ef7 177f 177f 0301 177f 0301	0301 177f	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0000 0000	0308 aaf0 1ad6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 3099 6f22 6f22 0000 0afe 0000	0000 0afe 1a9e 0ba1	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 0000 0000 6f22 0061 0000	0000 0b9b	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 3042 0000 3042	0000 3042 0c04	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 a62d 0308 0308	0308 ab4a 0fe4	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aa3d 0000 0000 0000 aa3d	0000 0bd6 abb1	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0866 0000 0fde 0000 0061	0fde 0000 0061	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 a95c 0308	0000 a95c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0eda 0308 0eda 0308 0041 0041	1c93 0041 0308 0af3 fdff	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0000 0000 0000 1941	0000 1941 ab7a a7eb	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0dfa 17eb 0061 0301 17eb 0000	17eb 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	139c 0b12 0000 139c 0041	139c 0b12 0000 139c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0061 1cc6 0000 0308 0061 0000	1cc6 0000 0308 0061 fb0a 1df9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0000 0041 0308 0308	0308 08e4	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 ffdf 0301 0000 ffdf 0301	ffdf 0301 2bdf 07b2	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 173d 0000 1ca8 1ca8	173d 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	18fd 0000 0000 0061 0000 0000	0000 197f 2c2f	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0000 0061 0061 0000 0000	0000 0061 0061 aada	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0cce 0308 1b4c 0308	0308 05fc	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0000 0000	0000 1aed 0ade	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0301 20c4 0383 0000 0000 0383	0000 08b3 13fc	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0000 061d 0ba6 0301 0041	061d 0000 aacb ab4c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	fe75 00e9 0000 0000 0308	00e9 a7f1 a7bc	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0062 0308 0000 20f7 0000 0062 0062	ab8c 0308 20f7 18fe 0ae4	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1cc0 0000 173b 0000 0301	0000 a7ce 0b7f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	09d1 0000	09d1 0000 aba1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2bbb 00e9 0000 00e9 07b8 0000 0000	00e9 0000 00e9 07b8 0ad6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	173c 0000 aaf1 0308 0308 0061 0061	0000 aaf1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	abb0 abb0 abb0 3042 0000 0000 3042	3042 0ad8	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0000 0ab1 0000 0062 3042	0ab1 0000 16fe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 2be4 0000 3099 2be4 187e 2be4	0000 2be4 1878	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0041 0000 a7e4 0041 0000	0041 180c 089b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 ab17 0000 3099 6f22 ab17 6f22	ab17 0000 3099 6f22 ab17 6f22	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 2fdb 0000 0000 2fdb 0000	0000 2fdb 1abd	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 0000 0000	0000 2e64 2c5f	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0308 0000 6f22 ab7e	ab7e ab7e 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0308 0308	0000 a82e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2fde 3042 0301 2fde 0000 1ab0	2fde 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0e61 0000 00e9 0000	0e61 0000 00e9 31e9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0de7 6f22 0de7 0301 00e9 00e9 00e9	6f22 0de7	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2bcb 0041 2bcb 0000 0308	2bcb 0000 0308 0be1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0000	3042 16fa 1dfb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 ab3c 0000 0061 1316 ab3c ab3c	ab3c 00e9 058e a8c6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 0061 0000 0061 0061	0061 0061 1cbb	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3042 0887 0000 a8dc 0301 3042	0887 0000 a954	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000	0000 08ca	1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0301 2ba9 0000 0301 0041 0041	0301 2ba9 a87a	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0b51 0b51 0061 0061 0000	0061 0061 0b4f d7a9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a7d7 0061 0000 0061 0ffd a7d7	a7d7 0061 196f 0b0e	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 17fb 3099	17fb 6f22 a9fc 08ff	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	00e9 0000 0000 0b91 00e9 00e9 0000	00e9 ab98	4	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 abb8 0000 3099 aace aace 3099	3099 a7c3 2b7a	6	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0041 1ae9 0308 aac8	0041 1ae9 ab9a	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1cff 0301 0301 0061 0000 0ad6	0061 2b6d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	088f 6f22 0000 0000 6f22	088f 0000 6f22	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 3042 173c 0000	2ef9 3042 0000 07b8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	202e 202e 0ff8 0000	202e 202e 0ff8 0000 08d4 10fe	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	12b7 3099 0000 0061 12b7 3099 181b	0061 181b 181b 1ccc a8ec	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 6f22 2d6e 0301 6f22 0894	6f22 6f22 2d6e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000	6f22 a7db	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0061 0061 3099 0000 0000	0000 ab4e	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2b74 00e9 0000 2b74 0000 aa7d 00e9	2b74 0000 aa7d 00e9 fdcc 0c51	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0041 0000 0000 0041	0000 1942	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 3042 1c4b 0301 0000	0301 086e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000 0378 0301	6f22 0000 0378 10ce 2455	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a638 0000 3099	a638 0000 3099 0d5d 3102	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0000 09d3 09d3 0000 0000 0000	09d3 0000 0000 0b78 0acf	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0041 0301 d7a5 0000 0000 2bff	0000 2bff	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0301 0000 0000 3042	0301 0c76	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 18ff 18ff 0308	0000 2429 218f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 2b8c 0000 00e9 3099 3099 3099	2b8c 0000 a9f9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1f1e 3099 3099 1f1e 3099 1f1e	3099 1f1e 3099 1f1e	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0061 0000 0000 2bd0	0000 20ff	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	a7bf 0301 0301 0000 0000 08a2 0301	0301 0301 0000 1ae0 2e3e	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 3042 3099 00e9 3099 0cd7 0000	3042 3099 00e9 3099 0cd7 208f 170d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1f17 0041 0000	0041 17ef a67b	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	aa7e 0000 00e9 00e9 00e9 aa7e 00e9	aa7e 0000 00e9 00e9 00e9 aa7e 00e9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0000 0000	083f 0000 1ad0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 0308 ab69 0308	0308 19ac	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0dcc 0000 0000 0041	0dcc 0000 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3042 0000 0301 206f 0301 206f	3042 206f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	6f22 fbba 0061 a63b 0000 0308	6f22 fbba 0061 2431 1af3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0061 3042 0b0e 0000 0061	0b0e 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	08d7 08d7 0000 6f22	08d7 08d7 0000 6f22 1ac9 a7d2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0301 0301 6f22 0de8 0301	0301 6f22 1bf8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 2e60 6f22 2e60 0000 0308 0000	0000 0308 a6fb	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	2b87 0000 a8e9 0062 0308	2b87 0000 a8e9	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0000 0000 0000	0000 0df7	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0308 0041 0000 088c 0061 0ea4 0061	0041 fbbe 1df3	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0e7f fb07 0e7f 0301 0000 3042	0e7f 0301 197f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	3099 6f22 2b9b 3099 0000 0061 0000	0061 ab46 0bd1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 6f22 2b9b 3099	6f22 6f22 2b9b 0ff2	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000 0000 fddf fddf	0000 2efd	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 2ba8 0308 087f	0308 2ba8 0525	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	08b6 08b6 0000 fae9	08b6 08b6 0000 fae9 a8e1	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 12c7 0301 0000 fdee 00e9 fdee	12c7 00e9 0dfd 0860	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0062 08e7 3099 6f22 08e7 3099 0b45	0062 0b45 ab62 23fd	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	1a8f 0000 3099	1a8f 0000 3099 1cf8	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0041 0899 0000 0041 0301	0041 ab42 1c81	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	074b 0061 0000 0041 0041	0041 2bad	3	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	2be5 2be5 2be5 2be5 0000 0379 2be5	2be5 0000 0379 2be5 2d6c	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0308 0062 0000 0062	20cf 0000 0b9d	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000	1cb5 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	00e9 0000 0062 0062 312f	fff0 0000 0e73 0c04	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 2b79 2b79 0000	2b79 0000 ab9a ab2f	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	0000 fb1c 0000 fb1c fb1c fb1c	0000 fb1c a8f9	2	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	6f22 0000	6f22 0883	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	fdd0 0308 0308 6f22 fdd0 0308	0308 6f22 fdd0	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	3099 0000 2d7a 0000	2d7a 0000	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	None	1878 0000 0000 0301 1f7e 0301	0301 1c99	5	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+I	-	IgnoreCase	0041 0000 a7c6 0041 0000 0874	0041 0874 a7c6	-1	IndexOf: a value ending in units that weigh nothing, before NUL or a mark (#376: no rule fits both rounds)
+C	-	IgnoreCase	6f22 30fc 30ab 30a2 309e	6f22 ff9e 30ab 30a2 309e	1	Compare: the halfwidth voiced mark U+FF9E among repeat marks (#376 round 2)
+C	-	IgnoreCase	3005 ff9e 304b	30fd 30ac	1	Compare: the halfwidth voiced mark U+FF9E among repeat marks (#376 round 2)
+C	-	None	4e00 ff9e 30ab	4e00 30fd 30ab	-1	Compare: the halfwidth voiced mark U+FF9E among repeat marks (#376 round 2)
+C	-	None	4e00 30fe 0061 6f22 3005	4e00 ff9e 0061 6f22 3005	1	Compare: the halfwidth voiced mark U+FF9E among repeat marks (#376 round 2)

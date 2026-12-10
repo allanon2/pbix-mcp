@@ -1,0 +1,3356 @@
+# #376: cases culture_match got wrong before the ported rules and gets right now, .NET Framework 4.8 on Windows 10.0.26300
+# (NUC, 2026-12-10): docs/reverse-engineering/experiments/2026-12-10-culture-376-marks
+# kind	culture	options	source_or_a	value_or_b	dotnet
+C	-	None	0061 309f 3088 308a	0061 309f 309f	0
+C	-	None	0061 309f 309d	0061 309f 309f	1
+C	-	None	0061 309f 309f	0061 309f 6f22	-1
+C	-	None	3042 309f 3088 308a	3042 309f 309f	0
+C	-	None	3042 309f 3088 308a	30a2 309f 309f	1
+C	-	None	3042 309f 309d	3042 309f 309f	1
+C	-	None	3042 309f 309f	3042 309f 6f22	-1
+C	-	None	3042 309f 309f	30a2 309f 309d	-1
+C	-	None	3042 309f 309f	30a2 309f 6f22	-1
+C	-	None	3042 309f 6f22	30a2 309f 309f	1
+C	-	None	3088 308a	309f	0
+C	-	None	3088 308a 309f	309f	1
+C	-	None	3088 308a 309f	309f 0061	1
+C	-	None	3088 308a 309f	309f 3042	1
+C	-	None	3088 308a 309f	309f 3088 308a	0
+C	-	None	3088 308a 309f	309f 309f	0
+C	-	None	3088 308a 309f	309f 30a2	1
+C	-	None	3088 308a 309f 0061	309f	1
+C	-	None	3088 308a 309f 0061	309f 0061	1
+C	-	None	3088 308a 309f 0061	309f 3042	1
+C	-	None	3088 308a 309f 0061	309f 3088 308a	1
+C	-	None	3088 308a 309f 0061	309f 309f	1
+C	-	None	3088 308a 309f 0061	309f 309f 0061	0
+C	-	None	3088 308a 309f 0061	309f 30a2	1
+C	-	None	3088 308a 309f 3042	309f	1
+C	-	None	3088 308a 309f 3042	309f 0061	1
+C	-	None	3088 308a 309f 3042	309f 3042	1
+C	-	None	3088 308a 309f 3042	309f 3088 308a	1
+C	-	None	3088 308a 309f 3042	309f 309f	1
+C	-	None	3088 308a 309f 3042	309f 309f 0061	1
+C	-	None	3088 308a 309f 3042	309f 309f 3042	0
+C	-	None	3088 308a 309f 3042	309f 309f 30a2	1
+C	-	None	3088 308a 309f 3042	309f 30a2	1
+C	-	None	3088 308a 309f 3088 308a	3088 308a 309f 309f	0
+C	-	None	3088 308a 309f 3088 308a	309f	1
+C	-	None	3088 308a 309f 3088 308a	309f 0061	1
+C	-	None	3088 308a 309f 3088 308a	309f 3042	1
+C	-	None	3088 308a 309f 3088 308a	309f 3088 308a	1
+C	-	None	3088 308a 309f 3088 308a	309f 309f	1
+C	-	None	3088 308a 309f 3088 308a	309f 309f 0061	1
+C	-	None	3088 308a 309f 3088 308a	309f 309f 3042	1
+C	-	None	3088 308a 309f 3088 308a	309f 309f 3088 308a	0
+C	-	None	3088 308a 309f 3088 308a	309f 309f 309f	0
+C	-	None	3088 308a 309f 3088 308a	309f 309f 30a2	1
+C	-	None	3088 308a 309f 3088 308a	309f 30a2	1
+C	-	None	3088 308a 309f 309d	3088 308a 309f 309f	1
+C	-	None	3088 308a 309f 309d	309f	1
+C	-	None	3088 308a 309f 309d	309f 0061	1
+C	-	None	3088 308a 309f 309d	309f 3042	1
+C	-	None	3088 308a 309f 309d	309f 3088 308a	1
+C	-	None	3088 308a 309f 309d	309f 309f	1
+C	-	None	3088 308a 309f 309d	309f 309f 0061	1
+C	-	None	3088 308a 309f 309d	309f 309f 3042	1
+C	-	None	3088 308a 309f 309d	309f 309f 3088 308a	1
+C	-	None	3088 308a 309f 309d	309f 309f 309d	0
+C	-	None	3088 308a 309f 309d	309f 309f 309f	1
+C	-	None	3088 308a 309f 309d	309f 309f 30a2	1
+C	-	None	3088 308a 309f 309d	309f 309f 6f22	1
+C	-	None	3088 308a 309f 309d	309f 30a2	1
+C	-	None	3088 308a 309f 309f	3088 308a 309f 6f22	-1
+C	-	None	3088 308a 309f 309f	309f	1
+C	-	None	3088 308a 309f 309f	309f 0061	1
+C	-	None	3088 308a 309f 309f	309f 3042	1
+C	-	None	3088 308a 309f 309f	309f 3088 308a	1
+C	-	None	3088 308a 309f 309f	309f 309f	1
+C	-	None	3088 308a 309f 309f	309f 309f 0061	1
+C	-	None	3088 308a 309f 309f	309f 309f 3042	1
+C	-	None	3088 308a 309f 309f	309f 309f 3088 308a	0
+C	-	None	3088 308a 309f 309f	309f 309f 309f	0
+C	-	None	3088 308a 309f 309f	309f 309f 30a2	1
+C	-	None	3088 308a 309f 309f	309f 30a2	1
+C	-	None	3088 308a 309f 30a2	309f	1
+C	-	None	3088 308a 309f 30a2	309f 0061	1
+C	-	None	3088 308a 309f 30a2	309f 3042	1
+C	-	None	3088 308a 309f 30a2	309f 3088 308a	1
+C	-	None	3088 308a 309f 30a2	309f 309f	1
+C	-	None	3088 308a 309f 30a2	309f 309f 0061	1
+C	-	None	3088 308a 309f 30a2	309f 309f 30a2	0
+C	-	None	3088 308a 309f 30a2	309f 30a2	1
+C	-	None	3088 308a 309f 6f22	309f	1
+C	-	None	3088 308a 309f 6f22	309f 0061	1
+C	-	None	3088 308a 309f 6f22	309f 3042	1
+C	-	None	3088 308a 309f 6f22	309f 3088 308a	1
+C	-	None	3088 308a 309f 6f22	309f 309f	1
+C	-	None	3088 308a 309f 6f22	309f 309f 0061	1
+C	-	None	3088 308a 309f 6f22	309f 309f 3042	1
+C	-	None	3088 308a 309f 6f22	309f 309f 3088 308a	1
+C	-	None	3088 308a 309f 6f22	309f 309f 309f	1
+C	-	None	3088 308a 309f 6f22	309f 309f 30a2	1
+C	-	None	3088 308a 309f 6f22	309f 309f 6f22	0
+C	-	None	3088 308a 309f 6f22	309f 30a2	1
+C	-	None	308a	309f	1
+C	-	None	308a	309f 0061	1
+C	-	None	308a	309f 3042	1
+C	-	None	308a	309f 3088 308a	1
+C	-	None	308a	309f 309d	1
+C	-	None	308a	309f 309f	1
+C	-	None	308a	309f 309f 0061	1
+C	-	None	308a	309f 309f 3042	1
+C	-	None	308a	309f 309f 3088 308a	1
+C	-	None	308a	309f 309f 309d	1
+C	-	None	308a	309f 309f 309f	1
+C	-	None	308a	309f 309f 30a2	1
+C	-	None	308a	309f 309f 6f22	1
+C	-	None	308a	309f 30a2	1
+C	-	None	308a	309f 6f22	1
+C	-	None	309d 309f	309f 309d	1
+C	-	None	309d 309f	309f 309f	1
+C	-	None	309d 309f	309f 309f 0061	1
+C	-	None	309d 309f	309f 309f 3042	1
+C	-	None	309d 309f	309f 309f 3088 308a	1
+C	-	None	309d 309f	309f 309f 309d	1
+C	-	None	309d 309f	309f 309f 309f	1
+C	-	None	309d 309f	309f 309f 30a2	1
+C	-	None	309d 309f	309f 309f 6f22	1
+C	-	None	309d 309f 0061	309f 309f 0061	1
+C	-	None	309d 309f 0061	309f 309f 3042	1
+C	-	None	309d 309f 0061	309f 309f 3088 308a	1
+C	-	None	309d 309f 0061	309f 309f 309d	1
+C	-	None	309d 309f 0061	309f 309f 309f	1
+C	-	None	309d 309f 0061	309f 309f 30a2	1
+C	-	None	309d 309f 0061	309f 309f 6f22	1
+C	-	None	309d 309f 3042	309f 309f 3042	1
+C	-	None	309d 309f 3042	309f 309f 3088 308a	1
+C	-	None	309d 309f 3042	309f 309f 309d	1
+C	-	None	309d 309f 3042	309f 309f 309f	1
+C	-	None	309d 309f 3042	309f 309f 6f22	1
+C	-	None	309d 309f 3088 308a	309d 309f 309f	0
+C	-	None	309d 309f 3088 308a	309f 309f 3088 308a	1
+C	-	None	309d 309f 3088 308a	309f 309f 309d	1
+C	-	None	309d 309f 3088 308a	309f 309f 309f	1
+C	-	None	309d 309f 3088 308a	309f 309f 6f22	1
+C	-	None	309d 309f 309d	309d 309f 309f	1
+C	-	None	309d 309f 309d	309f 309f 309d	1
+C	-	None	309d 309f 309d	309f 309f 309f	1
+C	-	None	309d 309f 309f	309d 309f 6f22	-1
+C	-	None	309d 309f 309f	309f 309f 309d	1
+C	-	None	309d 309f 309f	309f 309f 309f	1
+C	-	None	309d 309f 30a2	309f 309f 3042	1
+C	-	None	309d 309f 30a2	309f 309f 3088 308a	1
+C	-	None	309d 309f 30a2	309f 309f 309d	1
+C	-	None	309d 309f 30a2	309f 309f 309f	1
+C	-	None	309d 309f 30a2	309f 309f 30a2	1
+C	-	None	309d 309f 30a2	309f 309f 6f22	1
+C	-	None	309d 309f 6f22	309f 309f 309d	1
+C	-	None	309d 309f 6f22	309f 309f 309f	1
+C	-	None	309d 309f 6f22	309f 309f 6f22	1
+C	-	None	309f	6f22 309f	-1
+C	-	None	309f	6f22 309f 0061	-1
+C	-	None	309f	6f22 309f 3042	-1
+C	-	None	309f	6f22 309f 3088 308a	-1
+C	-	None	309f	6f22 309f 309d	-1
+C	-	None	309f	6f22 309f 309f	-1
+C	-	None	309f	6f22 309f 30a2	-1
+C	-	None	309f	6f22 309f 6f22	-1
+C	-	None	309f 0061	6f22 309f	-1
+C	-	None	309f 0061	6f22 309f 0061	-1
+C	-	None	309f 0061	6f22 309f 3042	-1
+C	-	None	309f 0061	6f22 309f 3088 308a	-1
+C	-	None	309f 0061	6f22 309f 309d	-1
+C	-	None	309f 0061	6f22 309f 309f	-1
+C	-	None	309f 0061	6f22 309f 30a2	-1
+C	-	None	309f 0061	6f22 309f 6f22	-1
+C	-	None	309f 3042	6f22 309f	-1
+C	-	None	309f 3042	6f22 309f 0061	-1
+C	-	None	309f 3042	6f22 309f 3042	-1
+C	-	None	309f 3042	6f22 309f 3088 308a	-1
+C	-	None	309f 3042	6f22 309f 309d	-1
+C	-	None	309f 3042	6f22 309f 309f	-1
+C	-	None	309f 3042	6f22 309f 30a2	-1
+C	-	None	309f 3042	6f22 309f 6f22	-1
+C	-	None	309f 3088 308a	309f 309f	0
+C	-	None	309f 3088 308a	6f22 309f	-1
+C	-	None	309f 3088 308a	6f22 309f 0061	-1
+C	-	None	309f 3088 308a	6f22 309f 3042	-1
+C	-	None	309f 3088 308a	6f22 309f 3088 308a	-1
+C	-	None	309f 3088 308a	6f22 309f 309d	-1
+C	-	None	309f 3088 308a	6f22 309f 309f	-1
+C	-	None	309f 3088 308a	6f22 309f 30a2	-1
+C	-	None	309f 3088 308a	6f22 309f 6f22	-1
+C	-	None	309f 309d	309f 309f	1
+C	-	None	309f 309d	309f 309f 0061	1
+C	-	None	309f 309d	309f 309f 3042	1
+C	-	None	309f 309d	309f 309f 3088 308a	1
+C	-	None	309f 309d	309f 309f 309d	1
+C	-	None	309f 309d	309f 309f 309f	1
+C	-	None	309f 309d	309f 309f 30a2	1
+C	-	None	309f 309d	309f 309f 6f22	1
+C	-	None	309f 309d	6f22 309f	-1
+C	-	None	309f 309d	6f22 309f 0061	-1
+C	-	None	309f 309d	6f22 309f 3042	-1
+C	-	None	309f 309d	6f22 309f 3088 308a	-1
+C	-	None	309f 309d	6f22 309f 309d	-1
+C	-	None	309f 309d	6f22 309f 309f	-1
+C	-	None	309f 309d	6f22 309f 30a2	-1
+C	-	None	309f 309d	6f22 309f 6f22	-1
+C	-	None	309f 309f	309f 6f22	-1
+C	-	None	309f 309f	6f22 309f	-1
+C	-	None	309f 309f	6f22 309f 0061	-1
+C	-	None	309f 309f	6f22 309f 3042	-1
+C	-	None	309f 309f	6f22 309f 3088 308a	-1
+C	-	None	309f 309f	6f22 309f 309d	-1
+C	-	None	309f 309f	6f22 309f 309f	-1
+C	-	None	309f 309f	6f22 309f 30a2	-1
+C	-	None	309f 309f	6f22 309f 6f22	-1
+C	-	None	309f 309f 0061	309f 6f22	-1
+C	-	None	309f 309f 0061	6f22 309f	-1
+C	-	None	309f 309f 0061	6f22 309f 0061	-1
+C	-	None	309f 309f 0061	6f22 309f 3042	-1
+C	-	None	309f 309f 0061	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 0061	6f22 309f 309d	-1
+C	-	None	309f 309f 0061	6f22 309f 309f	-1
+C	-	None	309f 309f 0061	6f22 309f 30a2	-1
+C	-	None	309f 309f 0061	6f22 309f 6f22	-1
+C	-	None	309f 309f 3042	309f 6f22	-1
+C	-	None	309f 309f 3042	6f22 309f	-1
+C	-	None	309f 309f 3042	6f22 309f 0061	-1
+C	-	None	309f 309f 3042	6f22 309f 3042	-1
+C	-	None	309f 309f 3042	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 3042	6f22 309f 309d	-1
+C	-	None	309f 309f 3042	6f22 309f 309f	-1
+C	-	None	309f 309f 3042	6f22 309f 30a2	-1
+C	-	None	309f 309f 3042	6f22 309f 6f22	-1
+C	-	None	309f 309f 3088 308a	309f 309f 309f	0
+C	-	None	309f 309f 3088 308a	309f 6f22	-1
+C	-	None	309f 309f 3088 308a	6f22 309f	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 0061	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 3042	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 309d	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 309f	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 30a2	-1
+C	-	None	309f 309f 3088 308a	6f22 309f 6f22	-1
+C	-	None	309f 309f 309d	309f 309f 309f	1
+C	-	None	309f 309f 309d	309f 6f22	-1
+C	-	None	309f 309f 309d	6f22 309f	-1
+C	-	None	309f 309f 309d	6f22 309f 0061	-1
+C	-	None	309f 309f 309d	6f22 309f 3042	-1
+C	-	None	309f 309f 309d	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 309d	6f22 309f 309d	-1
+C	-	None	309f 309f 309d	6f22 309f 309f	-1
+C	-	None	309f 309f 309d	6f22 309f 30a2	-1
+C	-	None	309f 309f 309d	6f22 309f 6f22	-1
+C	-	None	309f 309f 309f	309f 309f 6f22	-1
+C	-	None	309f 309f 309f	309f 6f22	-1
+C	-	None	309f 309f 309f	6f22 309f	-1
+C	-	None	309f 309f 309f	6f22 309f 0061	-1
+C	-	None	309f 309f 309f	6f22 309f 3042	-1
+C	-	None	309f 309f 309f	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 309f	6f22 309f 309d	-1
+C	-	None	309f 309f 309f	6f22 309f 309f	-1
+C	-	None	309f 309f 309f	6f22 309f 30a2	-1
+C	-	None	309f 309f 309f	6f22 309f 6f22	-1
+C	-	None	309f 309f 30a2	309f 6f22	-1
+C	-	None	309f 309f 30a2	6f22 309f	-1
+C	-	None	309f 309f 30a2	6f22 309f 0061	-1
+C	-	None	309f 309f 30a2	6f22 309f 3042	-1
+C	-	None	309f 309f 30a2	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 30a2	6f22 309f 309d	-1
+C	-	None	309f 309f 30a2	6f22 309f 309f	-1
+C	-	None	309f 309f 30a2	6f22 309f 30a2	-1
+C	-	None	309f 309f 30a2	6f22 309f 6f22	-1
+C	-	None	309f 309f 6f22	309f 6f22	-1
+C	-	None	309f 309f 6f22	6f22 309f	-1
+C	-	None	309f 309f 6f22	6f22 309f 0061	-1
+C	-	None	309f 309f 6f22	6f22 309f 3042	-1
+C	-	None	309f 309f 6f22	6f22 309f 3088 308a	-1
+C	-	None	309f 309f 6f22	6f22 309f 309d	-1
+C	-	None	309f 309f 6f22	6f22 309f 309f	-1
+C	-	None	309f 309f 6f22	6f22 309f 30a2	-1
+C	-	None	309f 309f 6f22	6f22 309f 6f22	-1
+C	-	None	309f 30a2	6f22 309f	-1
+C	-	None	309f 30a2	6f22 309f 0061	-1
+C	-	None	309f 30a2	6f22 309f 3042	-1
+C	-	None	309f 30a2	6f22 309f 3088 308a	-1
+C	-	None	309f 30a2	6f22 309f 309d	-1
+C	-	None	309f 30a2	6f22 309f 309f	-1
+C	-	None	309f 30a2	6f22 309f 30a2	-1
+C	-	None	309f 30a2	6f22 309f 6f22	-1
+C	-	None	309f 6f22	6f22 309f	-1
+C	-	None	309f 6f22	6f22 309f 0061	-1
+C	-	None	309f 6f22	6f22 309f 3042	-1
+C	-	None	309f 6f22	6f22 309f 3088 308a	-1
+C	-	None	309f 6f22	6f22 309f 309d	-1
+C	-	None	309f 6f22	6f22 309f 309f	-1
+C	-	None	309f 6f22	6f22 309f 30a2	-1
+C	-	None	309f 6f22	6f22 309f 6f22	-1
+C	-	None	30a2 309f 3088 308a	30a2 309f 309f	0
+C	-	None	30a2 309f 309d	30a2 309f 309f	1
+C	-	None	30a2 309f 309f	30a2 309f 6f22	-1
+C	-	None	6f22 309f 3088 308a	6f22 309f 309f	0
+C	-	None	6f22 309f 309d	6f22 309f 309f	1
+C	-	None	6f22 309f 309f	6f22 309f 6f22	-1
+C	-	None	309d 309d	309d 30fd	0
+C	-	None	309d 309d	309d 309e	0
+C	-	None	309d 309d	309d 30fe	0
+C	-	None	309d 309d	309d 3005	0
+C	-	None	309d 309d	309d 30fc	0
+C	-	None	309d 309d	30fd 30fd	0
+C	-	None	309d 309d	30fd 309e	0
+C	-	None	309d 309d	30fd 30fe	0
+C	-	None	309d 309d	30fd 3005	0
+C	-	None	309d 309d	30fd 30fc	0
+C	-	None	309d 309d	309e 30fd	0
+C	-	None	309d 309d	309e 309e	0
+C	-	None	309d 309d	309e 30fe	0
+C	-	None	309d 309d	309e 3005	0
+C	-	None	309d 309d	309e 30fc	0
+C	-	None	309d 309d	30fe 30fd	0
+C	-	None	309d 309d	30fe 309e	0
+C	-	None	309d 309d	30fe 30fe	0
+C	-	None	309d 309d	30fe 3005	0
+C	-	None	309d 309d	30fe 30fc	0
+C	-	None	309d 309d	3005 30fd	0
+C	-	None	309d 309d	3005 309e	0
+C	-	None	309d 309d	3005 30fe	0
+C	-	None	309d 309d	3005 3005	0
+C	-	None	309d 309d	3005 30fc	0
+C	-	None	309d 309d	30fc 30fd	0
+C	-	None	309d 309d	30fc 309e	0
+C	-	None	309d 309d	30fc 30fe	0
+C	-	None	309d 309d	30fc 3005	0
+C	-	None	309d 309d	30fc 30fc	0
+C	-	None	309d 30fd	309d 309e	0
+C	-	None	309d 30fd	309d 30fe	0
+C	-	None	309d 30fd	309d 3005	0
+C	-	None	309d 30fd	309d 30fc	0
+C	-	None	309d 30fd	30fd 309d	0
+C	-	None	309d 30fd	30fd 309e	0
+C	-	None	309d 30fd	30fd 30fe	0
+C	-	None	309d 30fd	30fd 3005	0
+C	-	None	309d 30fd	30fd 30fc	0
+C	-	None	309d 30fd	309e 309d	0
+C	-	None	309d 30fd	309e 309e	0
+C	-	None	309d 30fd	309e 30fe	0
+C	-	None	309d 30fd	309e 3005	0
+C	-	None	309d 30fd	309e 30fc	0
+C	-	None	309d 30fd	30fe 309d	0
+C	-	None	309d 30fd	30fe 309e	0
+C	-	None	309d 30fd	30fe 30fe	0
+C	-	None	309d 30fd	30fe 3005	0
+C	-	None	309d 30fd	30fe 30fc	0
+C	-	None	309d 30fd	3005 309d	0
+C	-	None	309d 30fd	3005 309e	0
+C	-	None	309d 30fd	3005 30fe	0
+C	-	None	309d 30fd	3005 3005	0
+C	-	None	309d 30fd	3005 30fc	0
+C	-	None	309d 30fd	30fc 309d	0
+C	-	None	309d 30fd	30fc 309e	0
+C	-	None	309d 30fd	30fc 30fe	0
+C	-	None	309d 30fd	30fc 3005	0
+C	-	None	309d 30fd	30fc 30fc	0
+C	-	None	309d 309e	309d 30fe	0
+C	-	None	309d 309e	309d 3005	0
+C	-	None	309d 309e	309d 30fc	0
+C	-	None	309d 309e	30fd 309d	0
+C	-	None	309d 309e	30fd 30fd	0
+C	-	None	309d 309e	30fd 30fe	0
+C	-	None	309d 309e	30fd 3005	0
+C	-	None	309d 309e	30fd 30fc	0
+C	-	None	309d 309e	309e 309d	0
+C	-	None	309d 309e	309e 30fd	0
+C	-	None	309d 309e	309e 30fe	0
+C	-	None	309d 309e	309e 3005	0
+C	-	None	309d 309e	309e 30fc	0
+C	-	None	309d 309e	30fe 309d	0
+C	-	None	309d 309e	30fe 30fd	0
+C	-	None	309d 309e	30fe 30fe	0
+C	-	None	309d 309e	30fe 3005	0
+C	-	None	309d 309e	30fe 30fc	0
+C	-	None	309d 309e	3005 309d	0
+C	-	None	309d 309e	3005 30fd	0
+C	-	None	309d 309e	3005 30fe	0
+C	-	None	309d 309e	3005 3005	0
+C	-	None	309d 309e	3005 30fc	0
+C	-	None	309d 309e	30fc 309d	0
+C	-	None	309d 309e	30fc 30fd	0
+C	-	None	309d 309e	30fc 30fe	0
+C	-	None	309d 309e	30fc 3005	0
+C	-	None	309d 309e	30fc 30fc	0
+C	-	None	309d 30fe	309d 3005	0
+C	-	None	309d 30fe	309d 30fc	0
+C	-	None	309d 30fe	30fd 309d	0
+C	-	None	309d 30fe	30fd 30fd	0
+C	-	None	309d 30fe	30fd 309e	0
+C	-	None	309d 30fe	30fd 3005	0
+C	-	None	309d 30fe	30fd 30fc	0
+C	-	None	309d 30fe	309e 309d	0
+C	-	None	309d 30fe	309e 30fd	0
+C	-	None	309d 30fe	309e 309e	0
+C	-	None	309d 30fe	309e 3005	0
+C	-	None	309d 30fe	309e 30fc	0
+C	-	None	309d 30fe	30fe 309d	0
+C	-	None	309d 30fe	30fe 30fd	0
+C	-	None	309d 30fe	30fe 309e	0
+C	-	None	309d 30fe	30fe 3005	0
+C	-	None	309d 30fe	30fe 30fc	0
+C	-	None	309d 30fe	3005 309d	0
+C	-	None	309d 30fe	3005 30fd	0
+C	-	None	309d 30fe	3005 309e	0
+C	-	None	309d 30fe	3005 3005	0
+C	-	None	309d 30fe	3005 30fc	0
+C	-	None	309d 30fe	30fc 309d	0
+C	-	None	309d 30fe	30fc 30fd	0
+C	-	None	309d 30fe	30fc 309e	0
+C	-	None	309d 30fe	30fc 3005	0
+C	-	None	309d 30fe	30fc 30fc	0
+C	-	None	309d 3005	309d 30fc	0
+C	-	None	309d 3005	30fd 309d	0
+C	-	None	309d 3005	30fd 30fd	0
+C	-	None	309d 3005	30fd 309e	0
+C	-	None	309d 3005	30fd 30fe	0
+C	-	None	309d 3005	30fd 30fc	0
+C	-	None	309d 3005	309e 309d	0
+C	-	None	309d 3005	309e 30fd	0
+C	-	None	309d 3005	309e 309e	0
+C	-	None	309d 3005	309e 30fe	0
+C	-	None	309d 3005	309e 30fc	0
+C	-	None	309d 3005	30fe 309d	0
+C	-	None	309d 3005	30fe 30fd	0
+C	-	None	309d 3005	30fe 309e	0
+C	-	None	309d 3005	30fe 30fe	0
+C	-	None	309d 3005	30fe 30fc	0
+C	-	None	309d 3005	3005 309d	0
+C	-	None	309d 3005	3005 30fd	0
+C	-	None	309d 3005	3005 309e	0
+C	-	None	309d 3005	3005 30fe	0
+C	-	None	309d 3005	3005 30fc	0
+C	-	None	309d 3005	30fc 309d	0
+C	-	None	309d 3005	30fc 30fd	0
+C	-	None	309d 3005	30fc 309e	0
+C	-	None	309d 3005	30fc 30fe	0
+C	-	None	309d 3005	30fc 30fc	0
+C	-	None	309d 30fc	30fd 309d	0
+C	-	None	309d 30fc	30fd 30fd	0
+C	-	None	309d 30fc	30fd 309e	0
+C	-	None	309d 30fc	30fd 30fe	0
+C	-	None	309d 30fc	30fd 3005	0
+C	-	None	309d 30fc	309e 309d	0
+C	-	None	309d 30fc	309e 30fd	0
+C	-	None	309d 30fc	309e 309e	0
+C	-	None	309d 30fc	309e 30fe	0
+C	-	None	309d 30fc	309e 3005	0
+C	-	None	309d 30fc	30fe 309d	0
+C	-	None	309d 30fc	30fe 30fd	0
+C	-	None	309d 30fc	30fe 309e	0
+C	-	None	309d 30fc	30fe 30fe	0
+C	-	None	309d 30fc	30fe 3005	0
+C	-	None	309d 30fc	3005 309d	0
+C	-	None	309d 30fc	3005 30fd	0
+C	-	None	309d 30fc	3005 309e	0
+C	-	None	309d 30fc	3005 30fe	0
+C	-	None	309d 30fc	3005 3005	0
+C	-	None	309d 30fc	30fc 309d	0
+C	-	None	309d 30fc	30fc 30fd	0
+C	-	None	309d 30fc	30fc 309e	0
+C	-	None	309d 30fc	30fc 30fe	0
+C	-	None	309d 30fc	30fc 3005	0
+C	-	None	30fd 309d	30fd 30fd	0
+C	-	None	30fd 309d	30fd 309e	0
+C	-	None	30fd 309d	30fd 30fe	0
+C	-	None	30fd 309d	30fd 3005	0
+C	-	None	30fd 309d	30fd 30fc	0
+C	-	None	30fd 309d	309e 30fd	0
+C	-	None	30fd 309d	309e 309e	0
+C	-	None	30fd 309d	309e 30fe	0
+C	-	None	30fd 309d	309e 3005	0
+C	-	None	30fd 309d	309e 30fc	0
+C	-	None	30fd 309d	30fe 30fd	0
+C	-	None	30fd 309d	30fe 309e	0
+C	-	None	30fd 309d	30fe 30fe	0
+C	-	None	30fd 309d	30fe 3005	0
+C	-	None	30fd 309d	30fe 30fc	0
+C	-	None	30fd 309d	3005 30fd	0
+C	-	None	30fd 309d	3005 309e	0
+C	-	None	30fd 309d	3005 30fe	0
+C	-	None	30fd 309d	3005 3005	0
+C	-	None	30fd 309d	3005 30fc	0
+C	-	None	30fd 309d	30fc 30fd	0
+C	-	None	30fd 309d	30fc 309e	0
+C	-	None	30fd 309d	30fc 30fe	0
+C	-	None	30fd 309d	30fc 3005	0
+C	-	None	30fd 309d	30fc 30fc	0
+C	-	None	30fd 30fd	30fd 309e	0
+C	-	None	30fd 30fd	30fd 30fe	0
+C	-	None	30fd 30fd	30fd 3005	0
+C	-	None	30fd 30fd	30fd 30fc	0
+C	-	None	30fd 30fd	309e 309d	0
+C	-	None	30fd 30fd	309e 309e	0
+C	-	None	30fd 30fd	309e 30fe	0
+C	-	None	30fd 30fd	309e 3005	0
+C	-	None	30fd 30fd	309e 30fc	0
+C	-	None	30fd 30fd	30fe 309d	0
+C	-	None	30fd 30fd	30fe 309e	0
+C	-	None	30fd 30fd	30fe 30fe	0
+C	-	None	30fd 30fd	30fe 3005	0
+C	-	None	30fd 30fd	30fe 30fc	0
+C	-	None	30fd 30fd	3005 309d	0
+C	-	None	30fd 30fd	3005 309e	0
+C	-	None	30fd 30fd	3005 30fe	0
+C	-	None	30fd 30fd	3005 3005	0
+C	-	None	30fd 30fd	3005 30fc	0
+C	-	None	30fd 30fd	30fc 309d	0
+C	-	None	30fd 30fd	30fc 309e	0
+C	-	None	30fd 30fd	30fc 30fe	0
+C	-	None	30fd 30fd	30fc 3005	0
+C	-	None	30fd 30fd	30fc 30fc	0
+C	-	None	30fd 309e	30fd 30fe	0
+C	-	None	30fd 309e	30fd 3005	0
+C	-	None	30fd 309e	30fd 30fc	0
+C	-	None	30fd 309e	309e 309d	0
+C	-	None	30fd 309e	309e 30fd	0
+C	-	None	30fd 309e	309e 30fe	0
+C	-	None	30fd 309e	309e 3005	0
+C	-	None	30fd 309e	309e 30fc	0
+C	-	None	30fd 309e	30fe 309d	0
+C	-	None	30fd 309e	30fe 30fd	0
+C	-	None	30fd 309e	30fe 30fe	0
+C	-	None	30fd 309e	30fe 3005	0
+C	-	None	30fd 309e	30fe 30fc	0
+C	-	None	30fd 309e	3005 309d	0
+C	-	None	30fd 309e	3005 30fd	0
+C	-	None	30fd 309e	3005 30fe	0
+C	-	None	30fd 309e	3005 3005	0
+C	-	None	30fd 309e	3005 30fc	0
+C	-	None	30fd 309e	30fc 309d	0
+C	-	None	30fd 309e	30fc 30fd	0
+C	-	None	30fd 309e	30fc 30fe	0
+C	-	None	30fd 309e	30fc 3005	0
+C	-	None	30fd 309e	30fc 30fc	0
+C	-	None	30fd 30fe	30fd 3005	0
+C	-	None	30fd 30fe	30fd 30fc	0
+C	-	None	30fd 30fe	309e 309d	0
+C	-	None	30fd 30fe	309e 30fd	0
+C	-	None	30fd 30fe	309e 309e	0
+C	-	None	30fd 30fe	309e 3005	0
+C	-	None	30fd 30fe	309e 30fc	0
+C	-	None	30fd 30fe	30fe 309d	0
+C	-	None	30fd 30fe	30fe 30fd	0
+C	-	None	30fd 30fe	30fe 309e	0
+C	-	None	30fd 30fe	30fe 3005	0
+C	-	None	30fd 30fe	30fe 30fc	0
+C	-	None	30fd 30fe	3005 309d	0
+C	-	None	30fd 30fe	3005 30fd	0
+C	-	None	30fd 30fe	3005 309e	0
+C	-	None	30fd 30fe	3005 3005	0
+C	-	None	30fd 30fe	3005 30fc	0
+C	-	None	30fd 30fe	30fc 309d	0
+C	-	None	30fd 30fe	30fc 30fd	0
+C	-	None	30fd 30fe	30fc 309e	0
+C	-	None	30fd 30fe	30fc 3005	0
+C	-	None	30fd 30fe	30fc 30fc	0
+C	-	None	30fd 3005	30fd 30fc	0
+C	-	None	30fd 3005	309e 309d	0
+C	-	None	30fd 3005	309e 30fd	0
+C	-	None	30fd 3005	309e 309e	0
+C	-	None	30fd 3005	309e 30fe	0
+C	-	None	30fd 3005	309e 30fc	0
+C	-	None	30fd 3005	30fe 309d	0
+C	-	None	30fd 3005	30fe 30fd	0
+C	-	None	30fd 3005	30fe 309e	0
+C	-	None	30fd 3005	30fe 30fe	0
+C	-	None	30fd 3005	30fe 30fc	0
+C	-	None	30fd 3005	3005 309d	0
+C	-	None	30fd 3005	3005 30fd	0
+C	-	None	30fd 3005	3005 309e	0
+C	-	None	30fd 3005	3005 30fe	0
+C	-	None	30fd 3005	3005 30fc	0
+C	-	None	30fd 3005	30fc 309d	0
+C	-	None	30fd 3005	30fc 30fd	0
+C	-	None	30fd 3005	30fc 309e	0
+C	-	None	30fd 3005	30fc 30fe	0
+C	-	None	30fd 3005	30fc 30fc	0
+C	-	None	30fd 30fc	309e 309d	0
+C	-	None	30fd 30fc	309e 30fd	0
+C	-	None	30fd 30fc	309e 309e	0
+C	-	None	30fd 30fc	309e 30fe	0
+C	-	None	30fd 30fc	309e 3005	0
+C	-	None	30fd 30fc	30fe 309d	0
+C	-	None	30fd 30fc	30fe 30fd	0
+C	-	None	30fd 30fc	30fe 309e	0
+C	-	None	30fd 30fc	30fe 30fe	0
+C	-	None	30fd 30fc	30fe 3005	0
+C	-	None	30fd 30fc	3005 309d	0
+C	-	None	30fd 30fc	3005 30fd	0
+C	-	None	30fd 30fc	3005 309e	0
+C	-	None	30fd 30fc	3005 30fe	0
+C	-	None	30fd 30fc	3005 3005	0
+C	-	None	30fd 30fc	30fc 309d	0
+C	-	None	30fd 30fc	30fc 30fd	0
+C	-	None	30fd 30fc	30fc 309e	0
+C	-	None	30fd 30fc	30fc 30fe	0
+C	-	None	30fd 30fc	30fc 3005	0
+C	-	None	309e 309d	309e 30fd	0
+C	-	None	309e 309d	309e 309e	0
+C	-	None	309e 309d	309e 30fe	0
+C	-	None	309e 309d	309e 3005	0
+C	-	None	309e 309d	309e 30fc	0
+C	-	None	309e 309d	30fe 30fd	0
+C	-	None	309e 309d	30fe 309e	0
+C	-	None	309e 309d	30fe 30fe	0
+C	-	None	309e 309d	30fe 3005	0
+C	-	None	309e 309d	30fe 30fc	0
+C	-	None	309e 309d	3005 30fd	0
+C	-	None	309e 309d	3005 309e	0
+C	-	None	309e 309d	3005 30fe	0
+C	-	None	309e 309d	3005 3005	0
+C	-	None	309e 309d	3005 30fc	0
+C	-	None	309e 309d	30fc 30fd	0
+C	-	None	309e 309d	30fc 309e	0
+C	-	None	309e 309d	30fc 30fe	0
+C	-	None	309e 309d	30fc 3005	0
+C	-	None	309e 309d	30fc 30fc	0
+C	-	None	309e 30fd	309e 309e	0
+C	-	None	309e 30fd	309e 30fe	0
+C	-	None	309e 30fd	309e 3005	0
+C	-	None	309e 30fd	309e 30fc	0
+C	-	None	309e 30fd	30fe 309d	0
+C	-	None	309e 30fd	30fe 309e	0
+C	-	None	309e 30fd	30fe 30fe	0
+C	-	None	309e 30fd	30fe 3005	0
+C	-	None	309e 30fd	30fe 30fc	0
+C	-	None	309e 30fd	3005 309d	0
+C	-	None	309e 30fd	3005 309e	0
+C	-	None	309e 30fd	3005 30fe	0
+C	-	None	309e 30fd	3005 3005	0
+C	-	None	309e 30fd	3005 30fc	0
+C	-	None	309e 30fd	30fc 309d	0
+C	-	None	309e 30fd	30fc 309e	0
+C	-	None	309e 30fd	30fc 30fe	0
+C	-	None	309e 30fd	30fc 3005	0
+C	-	None	309e 30fd	30fc 30fc	0
+C	-	None	309e 309e	309e 30fe	0
+C	-	None	309e 309e	309e 3005	0
+C	-	None	309e 309e	309e 30fc	0
+C	-	None	309e 309e	30fe 309d	0
+C	-	None	309e 309e	30fe 30fd	0
+C	-	None	309e 309e	30fe 30fe	0
+C	-	None	309e 309e	30fe 3005	0
+C	-	None	309e 309e	30fe 30fc	0
+C	-	None	309e 309e	3005 309d	0
+C	-	None	309e 309e	3005 30fd	0
+C	-	None	309e 309e	3005 30fe	0
+C	-	None	309e 309e	3005 3005	0
+C	-	None	309e 309e	3005 30fc	0
+C	-	None	309e 309e	30fc 309d	0
+C	-	None	309e 309e	30fc 30fd	0
+C	-	None	309e 309e	30fc 30fe	0
+C	-	None	309e 309e	30fc 3005	0
+C	-	None	309e 309e	30fc 30fc	0
+C	-	None	309e 30fe	309e 3005	0
+C	-	None	309e 30fe	309e 30fc	0
+C	-	None	309e 30fe	30fe 309d	0
+C	-	None	309e 30fe	30fe 30fd	0
+C	-	None	309e 30fe	30fe 309e	0
+C	-	None	309e 30fe	30fe 3005	0
+C	-	None	309e 30fe	30fe 30fc	0
+C	-	None	309e 30fe	3005 309d	0
+C	-	None	309e 30fe	3005 30fd	0
+C	-	None	309e 30fe	3005 309e	0
+C	-	None	309e 30fe	3005 3005	0
+C	-	None	309e 30fe	3005 30fc	0
+C	-	None	309e 30fe	30fc 309d	0
+C	-	None	309e 30fe	30fc 30fd	0
+C	-	None	309e 30fe	30fc 309e	0
+C	-	None	309e 30fe	30fc 3005	0
+C	-	None	309e 30fe	30fc 30fc	0
+C	-	None	309e 3005	309e 30fc	0
+C	-	None	309e 3005	30fe 309d	0
+C	-	None	309e 3005	30fe 30fd	0
+C	-	None	309e 3005	30fe 309e	0
+C	-	None	309e 3005	30fe 30fe	0
+C	-	None	309e 3005	30fe 30fc	0
+C	-	None	309e 3005	3005 309d	0
+C	-	None	309e 3005	3005 30fd	0
+C	-	None	309e 3005	3005 309e	0
+C	-	None	309e 3005	3005 30fe	0
+C	-	None	309e 3005	3005 30fc	0
+C	-	None	309e 3005	30fc 309d	0
+C	-	None	309e 3005	30fc 30fd	0
+C	-	None	309e 3005	30fc 309e	0
+C	-	None	309e 3005	30fc 30fe	0
+C	-	None	309e 3005	30fc 30fc	0
+C	-	None	309e 30fc	30fe 309d	0
+C	-	None	309e 30fc	30fe 30fd	0
+C	-	None	309e 30fc	30fe 309e	0
+C	-	None	309e 30fc	30fe 30fe	0
+C	-	None	309e 30fc	30fe 3005	0
+C	-	None	309e 30fc	3005 309d	0
+C	-	None	309e 30fc	3005 30fd	0
+C	-	None	309e 30fc	3005 309e	0
+C	-	None	309e 30fc	3005 30fe	0
+C	-	None	309e 30fc	3005 3005	0
+C	-	None	309e 30fc	30fc 309d	0
+C	-	None	309e 30fc	30fc 30fd	0
+C	-	None	309e 30fc	30fc 309e	0
+C	-	None	309e 30fc	30fc 30fe	0
+C	-	None	309e 30fc	30fc 3005	0
+C	-	None	30fe 309d	30fe 30fd	0
+C	-	None	30fe 309d	30fe 309e	0
+C	-	None	30fe 309d	30fe 30fe	0
+C	-	None	30fe 309d	30fe 3005	0
+C	-	None	30fe 309d	30fe 30fc	0
+C	-	None	30fe 309d	3005 30fd	0
+C	-	None	30fe 309d	3005 309e	0
+C	-	None	30fe 309d	3005 30fe	0
+C	-	None	30fe 309d	3005 3005	0
+C	-	None	30fe 309d	3005 30fc	0
+C	-	None	30fe 309d	30fc 30fd	0
+C	-	None	30fe 309d	30fc 309e	0
+C	-	None	30fe 309d	30fc 30fe	0
+C	-	None	30fe 309d	30fc 3005	0
+C	-	None	30fe 309d	30fc 30fc	0
+C	-	None	30fe 30fd	30fe 309e	0
+C	-	None	30fe 30fd	30fe 30fe	0
+C	-	None	30fe 30fd	30fe 3005	0
+C	-	None	30fe 30fd	30fe 30fc	0
+C	-	None	30fe 30fd	3005 309d	0
+C	-	None	30fe 30fd	3005 309e	0
+C	-	None	30fe 30fd	3005 30fe	0
+C	-	None	30fe 30fd	3005 3005	0
+C	-	None	30fe 30fd	3005 30fc	0
+C	-	None	30fe 30fd	30fc 309d	0
+C	-	None	30fe 30fd	30fc 309e	0
+C	-	None	30fe 30fd	30fc 30fe	0
+C	-	None	30fe 30fd	30fc 3005	0
+C	-	None	30fe 30fd	30fc 30fc	0
+C	-	None	30fe 309e	30fe 30fe	0
+C	-	None	30fe 309e	30fe 3005	0
+C	-	None	30fe 309e	30fe 30fc	0
+C	-	None	30fe 309e	3005 309d	0
+C	-	None	30fe 309e	3005 30fd	0
+C	-	None	30fe 309e	3005 30fe	0
+C	-	None	30fe 309e	3005 3005	0
+C	-	None	30fe 309e	3005 30fc	0
+C	-	None	30fe 309e	30fc 309d	0
+C	-	None	30fe 309e	30fc 30fd	0
+C	-	None	30fe 309e	30fc 30fe	0
+C	-	None	30fe 309e	30fc 3005	0
+C	-	None	30fe 309e	30fc 30fc	0
+C	-	None	30fe 30fe	30fe 3005	0
+C	-	None	30fe 30fe	30fe 30fc	0
+C	-	None	30fe 30fe	3005 309d	0
+C	-	None	30fe 30fe	3005 30fd	0
+C	-	None	30fe 30fe	3005 309e	0
+C	-	None	30fe 30fe	3005 3005	0
+C	-	None	30fe 30fe	3005 30fc	0
+C	-	None	30fe 30fe	30fc 309d	0
+C	-	None	30fe 30fe	30fc 30fd	0
+C	-	None	30fe 30fe	30fc 309e	0
+C	-	None	30fe 30fe	30fc 3005	0
+C	-	None	30fe 30fe	30fc 30fc	0
+C	-	None	30fe 3005	30fe 30fc	0
+C	-	None	30fe 3005	3005 309d	0
+C	-	None	30fe 3005	3005 30fd	0
+C	-	None	30fe 3005	3005 309e	0
+C	-	None	30fe 3005	3005 30fe	0
+C	-	None	30fe 3005	3005 30fc	0
+C	-	None	30fe 3005	30fc 309d	0
+C	-	None	30fe 3005	30fc 30fd	0
+C	-	None	30fe 3005	30fc 309e	0
+C	-	None	30fe 3005	30fc 30fe	0
+C	-	None	30fe 3005	30fc 30fc	0
+C	-	None	30fe 30fc	3005 309d	0
+C	-	None	30fe 30fc	3005 30fd	0
+C	-	None	30fe 30fc	3005 309e	0
+C	-	None	30fe 30fc	3005 30fe	0
+C	-	None	30fe 30fc	3005 3005	0
+C	-	None	30fe 30fc	30fc 309d	0
+C	-	None	30fe 30fc	30fc 30fd	0
+C	-	None	30fe 30fc	30fc 309e	0
+C	-	None	30fe 30fc	30fc 30fe	0
+C	-	None	30fe 30fc	30fc 3005	0
+C	-	None	3005 309d	3005 30fd	0
+C	-	None	3005 309d	3005 309e	0
+C	-	None	3005 309d	3005 30fe	0
+C	-	None	3005 309d	3005 3005	0
+C	-	None	3005 309d	3005 30fc	0
+C	-	None	3005 309d	30fc 30fd	0
+C	-	None	3005 309d	30fc 309e	0
+C	-	None	3005 309d	30fc 30fe	0
+C	-	None	3005 309d	30fc 3005	0
+C	-	None	3005 309d	30fc 30fc	0
+C	-	None	3005 30fd	3005 309e	0
+C	-	None	3005 30fd	3005 30fe	0
+C	-	None	3005 30fd	3005 3005	0
+C	-	None	3005 30fd	3005 30fc	0
+C	-	None	3005 30fd	30fc 309d	0
+C	-	None	3005 30fd	30fc 309e	0
+C	-	None	3005 30fd	30fc 30fe	0
+C	-	None	3005 30fd	30fc 3005	0
+C	-	None	3005 30fd	30fc 30fc	0
+C	-	None	3005 309e	3005 30fe	0
+C	-	None	3005 309e	3005 3005	0
+C	-	None	3005 309e	3005 30fc	0
+C	-	None	3005 309e	30fc 309d	0
+C	-	None	3005 309e	30fc 30fd	0
+C	-	None	3005 309e	30fc 30fe	0
+C	-	None	3005 309e	30fc 3005	0
+C	-	None	3005 309e	30fc 30fc	0
+C	-	None	3005 30fe	3005 3005	0
+C	-	None	3005 30fe	3005 30fc	0
+C	-	None	3005 30fe	30fc 309d	0
+C	-	None	3005 30fe	30fc 30fd	0
+C	-	None	3005 30fe	30fc 309e	0
+C	-	None	3005 30fe	30fc 3005	0
+C	-	None	3005 30fe	30fc 30fc	0
+C	-	None	3005 3005	3005 30fc	0
+C	-	None	3005 3005	30fc 309d	0
+C	-	None	3005 3005	30fc 30fd	0
+C	-	None	3005 3005	30fc 309e	0
+C	-	None	3005 3005	30fc 30fe	0
+C	-	None	3005 3005	30fc 30fc	0
+C	-	None	3005 30fc	30fc 309d	0
+C	-	None	3005 30fc	30fc 30fd	0
+C	-	None	3005 30fc	30fc 309e	0
+C	-	None	3005 30fc	30fc 30fe	0
+C	-	None	3005 30fc	30fc 3005	0
+C	-	None	30fc 309d	30fc 30fd	0
+C	-	None	30fc 309d	30fc 309e	0
+C	-	None	30fc 309d	30fc 30fe	0
+C	-	None	30fc 309d	30fc 3005	0
+C	-	None	30fc 309d	30fc 30fc	0
+C	-	None	30fc 30fd	30fc 309e	0
+C	-	None	30fc 30fd	30fc 30fe	0
+C	-	None	30fc 30fd	30fc 3005	0
+C	-	None	30fc 30fd	30fc 30fc	0
+C	-	None	30fc 309e	30fc 30fe	0
+C	-	None	30fc 309e	30fc 3005	0
+C	-	None	30fc 309e	30fc 30fc	0
+C	-	None	30fc 30fe	30fc 3005	0
+C	-	None	30fc 30fe	30fc 30fc	0
+C	-	None	30fc 3005	30fc 30fc	0
+C	-	None	3042 309d	3042 30fd	0
+C	-	None	3042 309e	3042 30fe	0
+C	-	None	3042 309d 309d	3042 309d 30fd	0
+C	-	None	3042 309d 309d	3042 30fd 309d	0
+C	-	None	3042 309d 309d	3042 30fd 30fd	0
+C	-	None	3042 309d 30fd	3042 30fd 309d	0
+C	-	None	3042 309d 30fd	3042 30fd 30fd	0
+C	-	None	3042 309d 309e	3042 309d 30fe	0
+C	-	None	3042 309d 309e	3042 309d 30fc	1
+C	-	None	3042 309d 309e	3042 30fd 309e	0
+C	-	None	3042 309d 309e	3042 30fd 30fe	0
+C	-	None	3042 309d 309e	3042 30fd 30fc	1
+C	-	None	3042 309d 309e	3042 30fc 309d	1
+C	-	None	3042 309d 309e	3042 30fc 30fd	1
+C	-	None	3042 309d 309e	3042 30fc 30fc	1
+C	-	None	3042 309d 30fe	3042 309d 30fc	1
+C	-	None	3042 309d 30fe	3042 30fd 309e	0
+C	-	None	3042 309d 30fe	3042 30fd 30fe	0
+C	-	None	3042 309d 30fe	3042 30fd 30fc	1
+C	-	None	3042 309d 30fe	3042 30fc 309d	1
+C	-	None	3042 309d 30fe	3042 30fc 30fd	1
+C	-	None	3042 309d 30fe	3042 30fc 30fc	1
+C	-	None	3042 309d 3005	3042 309d 30fc	1
+C	-	None	3042 309d 3005	3042 30fd 3005	0
+C	-	None	3042 309d 3005	3042 30fd 30fc	1
+C	-	None	3042 309d 3005	3042 30fc 309d	1
+C	-	None	3042 309d 3005	3042 30fc 30fd	1
+C	-	None	3042 309d 3005	3042 30fc 309e	1
+C	-	None	3042 309d 3005	3042 30fc 30fe	1
+C	-	None	3042 309d 3005	3042 30fc 30fc	1
+C	-	None	3042 309d 30fc	3042 30fd 309e	-1
+C	-	None	3042 309d 30fc	3042 30fd 30fe	-1
+C	-	None	3042 309d 30fc	3042 30fd 3005	-1
+C	-	None	3042 309d 30fc	3042 30fd 30fc	0
+C	-	None	3042 30fd 309d	3042 30fd 30fd	0
+C	-	None	3042 30fd 309e	3042 30fd 30fe	0
+C	-	None	3042 30fd 309e	3042 30fd 30fc	1
+C	-	None	3042 30fd 309e	3042 30fc 309d	1
+C	-	None	3042 30fd 309e	3042 30fc 30fd	1
+C	-	None	3042 30fd 309e	3042 30fc 30fc	1
+C	-	None	3042 30fd 30fe	3042 30fd 30fc	1
+C	-	None	3042 30fd 30fe	3042 30fc 309d	1
+C	-	None	3042 30fd 30fe	3042 30fc 30fd	1
+C	-	None	3042 30fd 30fe	3042 30fc 30fc	1
+C	-	None	3042 30fd 3005	3042 30fd 30fc	1
+C	-	None	3042 30fd 3005	3042 30fc 309d	1
+C	-	None	3042 30fd 3005	3042 30fc 30fd	1
+C	-	None	3042 30fd 3005	3042 30fc 309e	1
+C	-	None	3042 30fd 3005	3042 30fc 30fe	1
+C	-	None	3042 30fd 3005	3042 30fc 30fc	1
+C	-	None	3042 309e 309d	3042 309e 30fd	0
+C	-	None	3042 309e 309d	3042 30fe 309d	0
+C	-	None	3042 309e 309d	3042 30fe 30fd	0
+C	-	None	3042 309e 30fd	3042 30fe 309d	0
+C	-	None	3042 309e 30fd	3042 30fe 30fd	0
+C	-	None	3042 309e 309e	3042 309e 30fe	0
+C	-	None	3042 309e 309e	3042 309e 30fc	1
+C	-	None	3042 309e 309e	3042 30fe 309e	0
+C	-	None	3042 309e 309e	3042 30fe 30fe	0
+C	-	None	3042 309e 309e	3042 30fe 30fc	1
+C	-	None	3042 309e 30fe	3042 309e 30fc	1
+C	-	None	3042 309e 30fe	3042 30fe 309e	0
+C	-	None	3042 309e 30fe	3042 30fe 30fe	0
+C	-	None	3042 309e 30fe	3042 30fe 30fc	1
+C	-	None	3042 309e 3005	3042 309e 30fc	1
+C	-	None	3042 309e 3005	3042 30fe 3005	0
+C	-	None	3042 309e 3005	3042 30fe 30fc	1
+C	-	None	3042 309e 30fc	3042 30fe 309e	-1
+C	-	None	3042 309e 30fc	3042 30fe 30fe	-1
+C	-	None	3042 309e 30fc	3042 30fe 3005	-1
+C	-	None	3042 309e 30fc	3042 30fe 30fc	0
+C	-	None	3042 30fe 309d	3042 30fe 30fd	0
+C	-	None	3042 30fe 309e	3042 30fe 30fe	0
+C	-	None	3042 30fe 309e	3042 30fe 30fc	1
+C	-	None	3042 30fe 30fe	3042 30fe 30fc	1
+C	-	None	3042 30fe 3005	3042 30fe 30fc	1
+C	-	None	3042 3005 309d	3042 3005 30fd	0
+C	-	None	3042 3005 309e	3042 3005 30fe	0
+C	-	None	3042 3005 309e	3042 3005 30fc	1
+C	-	None	3042 3005 30fe	3042 3005 30fc	1
+C	-	None	3042 3005 3005	3042 3005 30fc	1
+C	-	None	3042 30fc 309d	3042 30fc 30fd	0
+C	-	None	3042 30fc 309e	3042 30fc 30fe	0
+C	-	None	3042 30fc 309e	3042 30fc 30fc	1
+C	-	None	3042 30fc 30fe	3042 30fc 30fc	1
+C	-	None	3042 30fc 3005	3042 30fc 30fc	1
+C	-	None	30a2 309d	30a2 30fd	0
+C	-	None	30a2 309e	30a2 30fe	0
+C	-	None	30a2 309d 309d	30a2 309d 30fd	0
+C	-	None	30a2 309d 309d	30a2 30fd 309d	0
+C	-	None	30a2 309d 309d	30a2 30fd 30fd	0
+C	-	None	30a2 309d 30fd	30a2 30fd 309d	0
+C	-	None	30a2 309d 30fd	30a2 30fd 30fd	0
+C	-	None	30a2 309d 309e	30a2 309d 30fe	0
+C	-	None	30a2 309d 309e	30a2 309d 30fc	1
+C	-	None	30a2 309d 309e	30a2 30fd 309e	0
+C	-	None	30a2 309d 309e	30a2 30fd 30fe	0
+C	-	None	30a2 309d 309e	30a2 30fd 30fc	1
+C	-	None	30a2 309d 309e	30a2 30fc 309d	1
+C	-	None	30a2 309d 309e	30a2 30fc 30fd	1
+C	-	None	30a2 309d 309e	30a2 30fc 30fc	1
+C	-	None	30a2 309d 30fe	30a2 309d 30fc	1
+C	-	None	30a2 309d 30fe	30a2 30fd 309e	0
+C	-	None	30a2 309d 30fe	30a2 30fd 30fe	0
+C	-	None	30a2 309d 30fe	30a2 30fd 30fc	1
+C	-	None	30a2 309d 30fe	30a2 30fc 309d	1
+C	-	None	30a2 309d 30fe	30a2 30fc 30fd	1
+C	-	None	30a2 309d 30fe	30a2 30fc 30fc	1
+C	-	None	30a2 309d 3005	30a2 309d 30fc	1
+C	-	None	30a2 309d 3005	30a2 30fd 3005	0
+C	-	None	30a2 309d 3005	30a2 30fd 30fc	1
+C	-	None	30a2 309d 3005	30a2 30fc 309d	1
+C	-	None	30a2 309d 3005	30a2 30fc 30fd	1
+C	-	None	30a2 309d 3005	30a2 30fc 309e	1
+C	-	None	30a2 309d 3005	30a2 30fc 30fe	1
+C	-	None	30a2 309d 3005	30a2 30fc 30fc	1
+C	-	None	30a2 309d 30fc	30a2 30fd 309e	-1
+C	-	None	30a2 309d 30fc	30a2 30fd 30fe	-1
+C	-	None	30a2 309d 30fc	30a2 30fd 3005	-1
+C	-	None	30a2 309d 30fc	30a2 30fd 30fc	0
+C	-	None	30a2 30fd 309d	30a2 30fd 30fd	0
+C	-	None	30a2 30fd 309e	30a2 30fd 30fe	0
+C	-	None	30a2 30fd 309e	30a2 30fd 30fc	1
+C	-	None	30a2 30fd 309e	30a2 30fc 309d	1
+C	-	None	30a2 30fd 309e	30a2 30fc 30fd	1
+C	-	None	30a2 30fd 309e	30a2 30fc 30fc	1
+C	-	None	30a2 30fd 30fe	30a2 30fd 30fc	1
+C	-	None	30a2 30fd 30fe	30a2 30fc 309d	1
+C	-	None	30a2 30fd 30fe	30a2 30fc 30fd	1
+C	-	None	30a2 30fd 30fe	30a2 30fc 30fc	1
+C	-	None	30a2 30fd 3005	30a2 30fd 30fc	1
+C	-	None	30a2 30fd 3005	30a2 30fc 309d	1
+C	-	None	30a2 30fd 3005	30a2 30fc 30fd	1
+C	-	None	30a2 30fd 3005	30a2 30fc 309e	1
+C	-	None	30a2 30fd 3005	30a2 30fc 30fe	1
+C	-	None	30a2 30fd 3005	30a2 30fc 30fc	1
+C	-	None	30a2 309e 309d	30a2 309e 30fd	0
+C	-	None	30a2 309e 309d	30a2 30fe 309d	0
+C	-	None	30a2 309e 309d	30a2 30fe 30fd	0
+C	-	None	30a2 309e 30fd	30a2 30fe 309d	0
+C	-	None	30a2 309e 30fd	30a2 30fe 30fd	0
+C	-	None	30a2 309e 309e	30a2 309e 30fe	0
+C	-	None	30a2 309e 309e	30a2 309e 30fc	1
+C	-	None	30a2 309e 309e	30a2 30fe 309e	0
+C	-	None	30a2 309e 309e	30a2 30fe 30fe	0
+C	-	None	30a2 309e 309e	30a2 30fe 30fc	1
+C	-	None	30a2 309e 30fe	30a2 309e 30fc	1
+C	-	None	30a2 309e 30fe	30a2 30fe 309e	0
+C	-	None	30a2 309e 30fe	30a2 30fe 30fe	0
+C	-	None	30a2 309e 30fe	30a2 30fe 30fc	1
+C	-	None	30a2 309e 3005	30a2 309e 30fc	1
+C	-	None	30a2 309e 3005	30a2 30fe 3005	0
+C	-	None	30a2 309e 3005	30a2 30fe 30fc	1
+C	-	None	30a2 309e 30fc	30a2 30fe 309e	-1
+C	-	None	30a2 309e 30fc	30a2 30fe 30fe	-1
+C	-	None	30a2 309e 30fc	30a2 30fe 3005	-1
+C	-	None	30a2 309e 30fc	30a2 30fe 30fc	0
+C	-	None	30a2 30fe 309d	30a2 30fe 30fd	0
+C	-	None	30a2 30fe 309e	30a2 30fe 30fe	0
+C	-	None	30a2 30fe 309e	30a2 30fe 30fc	1
+C	-	None	30a2 30fe 30fe	30a2 30fe 30fc	1
+C	-	None	30a2 30fe 3005	30a2 30fe 30fc	1
+C	-	None	30a2 3005 309d	30a2 3005 30fd	0
+C	-	None	30a2 3005 309e	30a2 3005 30fe	0
+C	-	None	30a2 3005 309e	30a2 3005 30fc	1
+C	-	None	30a2 3005 30fe	30a2 3005 30fc	1
+C	-	None	30a2 3005 3005	30a2 3005 30fc	1
+C	-	None	30a2 30fc 309d	30a2 30fc 30fd	0
+C	-	None	30a2 30fc 309e	30a2 30fc 30fe	0
+C	-	None	30a2 30fc 309e	30a2 30fc 30fc	1
+C	-	None	30a2 30fc 30fe	30a2 30fc 30fc	1
+C	-	None	30a2 30fc 3005	30a2 30fc 30fc	1
+C	-	None	0061 309d	0061 30fd	0
+C	-	None	0061 309d	0061 30fc	0
+C	-	None	0061 30fd	0061 30fc	0
+C	-	None	0061 309e	0061 30fe	0
+C	-	None	0061 309d 309d	0061 309d 30fd	0
+C	-	None	0061 309d 309d	0061 309d 30fc	0
+C	-	None	0061 309d 309d	0061 30fd 309d	0
+C	-	None	0061 309d 309d	0061 30fd 30fd	0
+C	-	None	0061 309d 309d	0061 30fd 30fc	0
+C	-	None	0061 309d 309d	0061 30fc 309d	0
+C	-	None	0061 309d 309d	0061 30fc 30fd	0
+C	-	None	0061 309d 309d	0061 30fc 30fc	0
+C	-	None	0061 309d 30fd	0061 309d 30fc	0
+C	-	None	0061 309d 30fd	0061 30fd 309d	0
+C	-	None	0061 309d 30fd	0061 30fd 30fd	0
+C	-	None	0061 309d 30fd	0061 30fd 30fc	0
+C	-	None	0061 309d 30fd	0061 30fc 309d	0
+C	-	None	0061 309d 30fd	0061 30fc 30fd	0
+C	-	None	0061 309d 30fd	0061 30fc 30fc	0
+C	-	None	0061 309d 309e	0061 309d 30fe	0
+C	-	None	0061 309d 309e	0061 309d 30fc	1
+C	-	None	0061 309d 309e	0061 30fd 309e	0
+C	-	None	0061 309d 309e	0061 30fd 30fe	0
+C	-	None	0061 309d 309e	0061 30fd 30fc	1
+C	-	None	0061 309d 309e	0061 30fc 309d	1
+C	-	None	0061 309d 309e	0061 30fc 30fd	1
+C	-	None	0061 309d 309e	0061 30fc 309e	0
+C	-	None	0061 309d 309e	0061 30fc 30fe	0
+C	-	None	0061 309d 309e	0061 30fc 30fc	1
+C	-	None	0061 309d 30fe	0061 309d 30fc	1
+C	-	None	0061 309d 30fe	0061 30fd 309e	0
+C	-	None	0061 309d 30fe	0061 30fd 30fe	0
+C	-	None	0061 309d 30fe	0061 30fd 30fc	1
+C	-	None	0061 309d 30fe	0061 30fc 309d	1
+C	-	None	0061 309d 30fe	0061 30fc 30fd	1
+C	-	None	0061 309d 30fe	0061 30fc 309e	0
+C	-	None	0061 309d 30fe	0061 30fc 30fe	0
+C	-	None	0061 309d 30fe	0061 30fc 30fc	1
+C	-	None	0061 309d 3005	0061 309d 30fc	1
+C	-	None	0061 309d 3005	0061 30fd 3005	0
+C	-	None	0061 309d 3005	0061 30fd 30fc	1
+C	-	None	0061 309d 3005	0061 30fc 309d	1
+C	-	None	0061 309d 3005	0061 30fc 30fd	1
+C	-	None	0061 309d 3005	0061 30fc 309e	1
+C	-	None	0061 309d 3005	0061 30fc 30fe	1
+C	-	None	0061 309d 3005	0061 30fc 3005	0
+C	-	None	0061 309d 3005	0061 30fc 30fc	1
+C	-	None	0061 309d 30fc	0061 30fd 309d	0
+C	-	None	0061 309d 30fc	0061 30fd 30fd	0
+C	-	None	0061 309d 30fc	0061 30fd 309e	-1
+C	-	None	0061 309d 30fc	0061 30fd 30fe	-1
+C	-	None	0061 309d 30fc	0061 30fd 3005	-1
+C	-	None	0061 309d 30fc	0061 30fd 30fc	0
+C	-	None	0061 309d 30fc	0061 30fc 309d	0
+C	-	None	0061 309d 30fc	0061 30fc 30fd	0
+C	-	None	0061 309d 30fc	0061 30fc 30fc	0
+C	-	None	0061 30fd 309d	0061 30fd 30fd	0
+C	-	None	0061 30fd 309d	0061 30fd 30fc	0
+C	-	None	0061 30fd 309d	0061 30fc 309d	0
+C	-	None	0061 30fd 309d	0061 30fc 30fd	0
+C	-	None	0061 30fd 309d	0061 30fc 30fc	0
+C	-	None	0061 30fd 30fd	0061 30fd 30fc	0
+C	-	None	0061 30fd 30fd	0061 30fc 309d	0
+C	-	None	0061 30fd 30fd	0061 30fc 30fd	0
+C	-	None	0061 30fd 30fd	0061 30fc 30fc	0
+C	-	None	0061 30fd 309e	0061 30fd 30fe	0
+C	-	None	0061 30fd 309e	0061 30fd 30fc	1
+C	-	None	0061 30fd 309e	0061 30fc 309d	1
+C	-	None	0061 30fd 309e	0061 30fc 30fd	1
+C	-	None	0061 30fd 309e	0061 30fc 309e	0
+C	-	None	0061 30fd 309e	0061 30fc 30fe	0
+C	-	None	0061 30fd 309e	0061 30fc 30fc	1
+C	-	None	0061 30fd 30fe	0061 30fd 30fc	1
+C	-	None	0061 30fd 30fe	0061 30fc 309d	1
+C	-	None	0061 30fd 30fe	0061 30fc 30fd	1
+C	-	None	0061 30fd 30fe	0061 30fc 309e	0
+C	-	None	0061 30fd 30fe	0061 30fc 30fe	0
+C	-	None	0061 30fd 30fe	0061 30fc 30fc	1
+C	-	None	0061 30fd 3005	0061 30fd 30fc	1
+C	-	None	0061 30fd 3005	0061 30fc 309d	1
+C	-	None	0061 30fd 3005	0061 30fc 30fd	1
+C	-	None	0061 30fd 3005	0061 30fc 309e	1
+C	-	None	0061 30fd 3005	0061 30fc 30fe	1
+C	-	None	0061 30fd 3005	0061 30fc 3005	0
+C	-	None	0061 30fd 3005	0061 30fc 30fc	1
+C	-	None	0061 30fd 30fc	0061 30fc 309d	0
+C	-	None	0061 30fd 30fc	0061 30fc 30fd	0
+C	-	None	0061 30fd 30fc	0061 30fc 30fc	0
+C	-	None	0061 309e 309d	0061 309e 30fd	0
+C	-	None	0061 309e 309d	0061 309e 30fc	0
+C	-	None	0061 309e 309d	0061 30fe 309d	0
+C	-	None	0061 309e 309d	0061 30fe 30fd	0
+C	-	None	0061 309e 309d	0061 30fe 30fc	0
+C	-	None	0061 309e 30fd	0061 309e 30fc	0
+C	-	None	0061 309e 30fd	0061 30fe 309d	0
+C	-	None	0061 309e 30fd	0061 30fe 30fd	0
+C	-	None	0061 309e 30fd	0061 30fe 30fc	0
+C	-	None	0061 309e 309e	0061 309e 30fe	0
+C	-	None	0061 309e 309e	0061 309e 30fc	1
+C	-	None	0061 309e 309e	0061 30fe 309e	0
+C	-	None	0061 309e 309e	0061 30fe 30fe	0
+C	-	None	0061 309e 309e	0061 30fe 30fc	1
+C	-	None	0061 309e 30fe	0061 309e 30fc	1
+C	-	None	0061 309e 30fe	0061 30fe 309e	0
+C	-	None	0061 309e 30fe	0061 30fe 30fe	0
+C	-	None	0061 309e 30fe	0061 30fe 30fc	1
+C	-	None	0061 309e 3005	0061 309e 30fc	1
+C	-	None	0061 309e 3005	0061 30fe 3005	0
+C	-	None	0061 309e 3005	0061 30fe 30fc	1
+C	-	None	0061 309e 30fc	0061 30fe 309d	0
+C	-	None	0061 309e 30fc	0061 30fe 30fd	0
+C	-	None	0061 309e 30fc	0061 30fe 309e	-1
+C	-	None	0061 309e 30fc	0061 30fe 30fe	-1
+C	-	None	0061 309e 30fc	0061 30fe 3005	-1
+C	-	None	0061 309e 30fc	0061 30fe 30fc	0
+C	-	None	0061 30fe 309d	0061 30fe 30fd	0
+C	-	None	0061 30fe 309d	0061 30fe 30fc	0
+C	-	None	0061 30fe 30fd	0061 30fe 30fc	0
+C	-	None	0061 30fe 309e	0061 30fe 30fe	0
+C	-	None	0061 30fe 309e	0061 30fe 30fc	1
+C	-	None	0061 30fe 30fe	0061 30fe 30fc	1
+C	-	None	0061 30fe 3005	0061 30fe 30fc	1
+C	-	None	0061 3005 309d	0061 3005 30fd	0
+C	-	None	0061 3005 309d	0061 3005 30fc	0
+C	-	None	0061 3005 30fd	0061 3005 30fc	0
+C	-	None	0061 3005 309e	0061 3005 30fe	0
+C	-	None	0061 3005 309e	0061 3005 30fc	1
+C	-	None	0061 3005 30fe	0061 3005 30fc	1
+C	-	None	0061 3005 3005	0061 3005 30fc	1
+C	-	None	0061 30fc 309d	0061 30fc 30fd	0
+C	-	None	0061 30fc 309d	0061 30fc 30fc	0
+C	-	None	0061 30fc 30fd	0061 30fc 30fc	0
+C	-	None	0061 30fc 309e	0061 30fc 30fe	0
+C	-	None	0061 30fc 309e	0061 30fc 30fc	1
+C	-	None	0061 30fc 30fe	0061 30fc 30fc	1
+C	-	None	0061 30fc 3005	0061 30fc 30fc	1
+C	-	None	6f22 309d	6f22 30fd	0
+C	-	None	6f22 309d	6f22 30fc	0
+C	-	None	6f22 30fd	6f22 30fc	0
+C	-	None	6f22 309e	6f22 30fe	0
+C	-	None	6f22 309e	6f22 30fc	1
+C	-	None	6f22 30fe	6f22 30fc	1
+C	-	None	6f22 3005	6f22 30fc	1
+C	-	None	6f22 30fc	6f22 309d 309d	-1
+C	-	None	6f22 30fc	6f22 309d 30fd	-1
+C	-	None	6f22 30fc	6f22 309d 309e	-1
+C	-	None	6f22 30fc	6f22 309d 30fe	-1
+C	-	None	6f22 30fc	6f22 309d 3005	-1
+C	-	None	6f22 30fc	6f22 309d 30fc	-1
+C	-	None	6f22 30fc	6f22 30fd 309d	-1
+C	-	None	6f22 30fc	6f22 30fd 30fd	-1
+C	-	None	6f22 30fc	6f22 30fd 309e	-1
+C	-	None	6f22 30fc	6f22 30fd 30fe	-1
+C	-	None	6f22 30fc	6f22 30fd 3005	-1
+C	-	None	6f22 30fc	6f22 30fd 30fc	-1
+C	-	None	6f22 30fc	6f22 309e 309d	-1
+C	-	None	6f22 30fc	6f22 309e 30fd	-1
+C	-	None	6f22 30fc	6f22 309e 309e	-1
+C	-	None	6f22 30fc	6f22 309e 30fe	-1
+C	-	None	6f22 30fc	6f22 309e 3005	-1
+C	-	None	6f22 30fc	6f22 309e 30fc	-1
+C	-	None	6f22 30fc	6f22 30fe 309d	-1
+C	-	None	6f22 30fc	6f22 30fe 30fd	-1
+C	-	None	6f22 30fc	6f22 30fe 309e	-1
+C	-	None	6f22 30fc	6f22 30fe 30fe	-1
+C	-	None	6f22 30fc	6f22 30fe 3005	-1
+C	-	None	6f22 30fc	6f22 30fe 30fc	-1
+C	-	None	6f22 30fc	6f22 3005 309d	-1
+C	-	None	6f22 30fc	6f22 3005 30fd	-1
+C	-	None	6f22 30fc	6f22 3005 309e	-1
+C	-	None	6f22 30fc	6f22 3005 30fe	-1
+C	-	None	6f22 30fc	6f22 3005 3005	-1
+C	-	None	6f22 30fc	6f22 3005 30fc	-1
+C	-	None	6f22 309d 309d	6f22 309d 30fd	0
+C	-	None	6f22 309d 309d	6f22 309d 30fc	0
+C	-	None	6f22 309d 309d	6f22 30fd 309d	0
+C	-	None	6f22 309d 309d	6f22 30fd 30fd	0
+C	-	None	6f22 309d 309d	6f22 30fd 30fc	0
+C	-	None	6f22 309d 309d	6f22 30fc 309d	0
+C	-	None	6f22 309d 309d	6f22 30fc 30fd	0
+C	-	None	6f22 309d 309d	6f22 30fc 30fc	0
+C	-	None	6f22 309d 30fd	6f22 309d 30fc	0
+C	-	None	6f22 309d 30fd	6f22 30fd 309d	0
+C	-	None	6f22 309d 30fd	6f22 30fd 30fd	0
+C	-	None	6f22 309d 30fd	6f22 30fd 30fc	0
+C	-	None	6f22 309d 30fd	6f22 30fc 309d	0
+C	-	None	6f22 309d 30fd	6f22 30fc 30fd	0
+C	-	None	6f22 309d 30fd	6f22 30fc 30fc	0
+C	-	None	6f22 309d 309e	6f22 309d 30fe	0
+C	-	None	6f22 309d 309e	6f22 309d 30fc	1
+C	-	None	6f22 309d 309e	6f22 30fd 309e	0
+C	-	None	6f22 309d 309e	6f22 30fd 30fe	0
+C	-	None	6f22 309d 309e	6f22 30fd 30fc	1
+C	-	None	6f22 309d 309e	6f22 30fc 309d	1
+C	-	None	6f22 309d 309e	6f22 30fc 30fd	1
+C	-	None	6f22 309d 309e	6f22 30fc 309e	0
+C	-	None	6f22 309d 309e	6f22 30fc 30fe	0
+C	-	None	6f22 309d 309e	6f22 30fc 30fc	1
+C	-	None	6f22 309d 30fe	6f22 309d 30fc	1
+C	-	None	6f22 309d 30fe	6f22 30fd 309e	0
+C	-	None	6f22 309d 30fe	6f22 30fd 30fe	0
+C	-	None	6f22 309d 30fe	6f22 30fd 30fc	1
+C	-	None	6f22 309d 30fe	6f22 30fc 309d	1
+C	-	None	6f22 309d 30fe	6f22 30fc 30fd	1
+C	-	None	6f22 309d 30fe	6f22 30fc 309e	0
+C	-	None	6f22 309d 30fe	6f22 30fc 30fe	0
+C	-	None	6f22 309d 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 309d 3005	6f22 309d 30fc	1
+C	-	None	6f22 309d 3005	6f22 30fd 3005	0
+C	-	None	6f22 309d 3005	6f22 30fd 30fc	1
+C	-	None	6f22 309d 3005	6f22 30fc 309d	1
+C	-	None	6f22 309d 3005	6f22 30fc 30fd	1
+C	-	None	6f22 309d 3005	6f22 30fc 309e	1
+C	-	None	6f22 309d 3005	6f22 30fc 30fe	1
+C	-	None	6f22 309d 3005	6f22 30fc 3005	0
+C	-	None	6f22 309d 3005	6f22 30fc 30fc	1
+C	-	None	6f22 309d 30fc	6f22 30fd 309d	0
+C	-	None	6f22 309d 30fc	6f22 30fd 30fd	0
+C	-	None	6f22 309d 30fc	6f22 30fd 309e	-1
+C	-	None	6f22 309d 30fc	6f22 30fd 30fe	-1
+C	-	None	6f22 309d 30fc	6f22 30fd 3005	-1
+C	-	None	6f22 309d 30fc	6f22 30fd 30fc	0
+C	-	None	6f22 309d 30fc	6f22 30fc 309d	0
+C	-	None	6f22 309d 30fc	6f22 30fc 30fd	0
+C	-	None	6f22 309d 30fc	6f22 30fc 30fc	0
+C	-	None	6f22 30fd 309d	6f22 30fd 30fd	0
+C	-	None	6f22 30fd 309d	6f22 30fd 30fc	0
+C	-	None	6f22 30fd 309d	6f22 30fc 309d	0
+C	-	None	6f22 30fd 309d	6f22 30fc 30fd	0
+C	-	None	6f22 30fd 309d	6f22 30fc 30fc	0
+C	-	None	6f22 30fd 30fd	6f22 30fd 30fc	0
+C	-	None	6f22 30fd 30fd	6f22 30fc 309d	0
+C	-	None	6f22 30fd 30fd	6f22 30fc 30fd	0
+C	-	None	6f22 30fd 30fd	6f22 30fc 30fc	0
+C	-	None	6f22 30fd 309e	6f22 30fd 30fe	0
+C	-	None	6f22 30fd 309e	6f22 30fd 30fc	1
+C	-	None	6f22 30fd 309e	6f22 30fc 309d	1
+C	-	None	6f22 30fd 309e	6f22 30fc 30fd	1
+C	-	None	6f22 30fd 309e	6f22 30fc 309e	0
+C	-	None	6f22 30fd 309e	6f22 30fc 30fe	0
+C	-	None	6f22 30fd 309e	6f22 30fc 30fc	1
+C	-	None	6f22 30fd 30fe	6f22 30fd 30fc	1
+C	-	None	6f22 30fd 30fe	6f22 30fc 309d	1
+C	-	None	6f22 30fd 30fe	6f22 30fc 30fd	1
+C	-	None	6f22 30fd 30fe	6f22 30fc 309e	0
+C	-	None	6f22 30fd 30fe	6f22 30fc 30fe	0
+C	-	None	6f22 30fd 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 30fd 3005	6f22 30fd 30fc	1
+C	-	None	6f22 30fd 3005	6f22 30fc 309d	1
+C	-	None	6f22 30fd 3005	6f22 30fc 30fd	1
+C	-	None	6f22 30fd 3005	6f22 30fc 309e	1
+C	-	None	6f22 30fd 3005	6f22 30fc 30fe	1
+C	-	None	6f22 30fd 3005	6f22 30fc 3005	0
+C	-	None	6f22 30fd 3005	6f22 30fc 30fc	1
+C	-	None	6f22 30fd 30fc	6f22 30fc 309d	0
+C	-	None	6f22 30fd 30fc	6f22 30fc 30fd	0
+C	-	None	6f22 30fd 30fc	6f22 30fc 30fc	0
+C	-	None	6f22 309e 309d	6f22 309e 30fd	0
+C	-	None	6f22 309e 309d	6f22 309e 30fc	0
+C	-	None	6f22 309e 309d	6f22 30fe 309d	0
+C	-	None	6f22 309e 309d	6f22 30fe 30fd	0
+C	-	None	6f22 309e 309d	6f22 30fe 30fc	0
+C	-	None	6f22 309e 309d	6f22 30fc 309d	1
+C	-	None	6f22 309e 309d	6f22 30fc 30fd	1
+C	-	None	6f22 309e 309d	6f22 30fc 309e	1
+C	-	None	6f22 309e 309d	6f22 30fc 30fe	1
+C	-	None	6f22 309e 309d	6f22 30fc 3005	1
+C	-	None	6f22 309e 309d	6f22 30fc 30fc	1
+C	-	None	6f22 309e 30fd	6f22 309e 30fc	0
+C	-	None	6f22 309e 30fd	6f22 30fe 309d	0
+C	-	None	6f22 309e 30fd	6f22 30fe 30fd	0
+C	-	None	6f22 309e 30fd	6f22 30fe 30fc	0
+C	-	None	6f22 309e 30fd	6f22 30fc 309d	1
+C	-	None	6f22 309e 30fd	6f22 30fc 30fd	1
+C	-	None	6f22 309e 30fd	6f22 30fc 309e	1
+C	-	None	6f22 309e 30fd	6f22 30fc 30fe	1
+C	-	None	6f22 309e 30fd	6f22 30fc 3005	1
+C	-	None	6f22 309e 30fd	6f22 30fc 30fc	1
+C	-	None	6f22 309e 309e	6f22 309e 30fe	0
+C	-	None	6f22 309e 309e	6f22 309e 30fc	1
+C	-	None	6f22 309e 309e	6f22 30fe 309e	0
+C	-	None	6f22 309e 309e	6f22 30fe 30fe	0
+C	-	None	6f22 309e 309e	6f22 30fe 30fc	1
+C	-	None	6f22 309e 309e	6f22 30fc 309d	1
+C	-	None	6f22 309e 309e	6f22 30fc 30fd	1
+C	-	None	6f22 309e 309e	6f22 30fc 309e	1
+C	-	None	6f22 309e 309e	6f22 30fc 30fe	1
+C	-	None	6f22 309e 309e	6f22 30fc 3005	1
+C	-	None	6f22 309e 309e	6f22 30fc 30fc	1
+C	-	None	6f22 309e 30fe	6f22 309e 30fc	1
+C	-	None	6f22 309e 30fe	6f22 30fe 309e	0
+C	-	None	6f22 309e 30fe	6f22 30fe 30fe	0
+C	-	None	6f22 309e 30fe	6f22 30fe 30fc	1
+C	-	None	6f22 309e 30fe	6f22 30fc 309d	1
+C	-	None	6f22 309e 30fe	6f22 30fc 30fd	1
+C	-	None	6f22 309e 30fe	6f22 30fc 309e	1
+C	-	None	6f22 309e 30fe	6f22 30fc 30fe	1
+C	-	None	6f22 309e 30fe	6f22 30fc 3005	1
+C	-	None	6f22 309e 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 309e 3005	6f22 309e 30fc	1
+C	-	None	6f22 309e 3005	6f22 30fe 3005	0
+C	-	None	6f22 309e 3005	6f22 30fe 30fc	1
+C	-	None	6f22 309e 3005	6f22 30fc 309d	1
+C	-	None	6f22 309e 3005	6f22 30fc 30fd	1
+C	-	None	6f22 309e 3005	6f22 30fc 309e	1
+C	-	None	6f22 309e 3005	6f22 30fc 30fe	1
+C	-	None	6f22 309e 3005	6f22 30fc 3005	1
+C	-	None	6f22 309e 3005	6f22 30fc 30fc	1
+C	-	None	6f22 309e 30fc	6f22 30fe 309d	0
+C	-	None	6f22 309e 30fc	6f22 30fe 30fd	0
+C	-	None	6f22 309e 30fc	6f22 30fe 309e	-1
+C	-	None	6f22 309e 30fc	6f22 30fe 30fe	-1
+C	-	None	6f22 309e 30fc	6f22 30fe 3005	-1
+C	-	None	6f22 309e 30fc	6f22 30fe 30fc	0
+C	-	None	6f22 309e 30fc	6f22 30fc 309d	1
+C	-	None	6f22 309e 30fc	6f22 30fc 30fd	1
+C	-	None	6f22 309e 30fc	6f22 30fc 309e	1
+C	-	None	6f22 309e 30fc	6f22 30fc 30fe	1
+C	-	None	6f22 309e 30fc	6f22 30fc 3005	1
+C	-	None	6f22 309e 30fc	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 309d	6f22 30fe 30fd	0
+C	-	None	6f22 30fe 309d	6f22 30fe 30fc	0
+C	-	None	6f22 30fe 309d	6f22 30fc 309d	1
+C	-	None	6f22 30fe 309d	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 309d	6f22 30fc 309e	1
+C	-	None	6f22 30fe 309d	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 309d	6f22 30fc 3005	1
+C	-	None	6f22 30fe 309d	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 30fd	6f22 30fe 30fc	0
+C	-	None	6f22 30fe 30fd	6f22 30fc 309d	1
+C	-	None	6f22 30fe 30fd	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 30fd	6f22 30fc 309e	1
+C	-	None	6f22 30fe 30fd	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 30fd	6f22 30fc 3005	1
+C	-	None	6f22 30fe 30fd	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 309e	6f22 30fe 30fe	0
+C	-	None	6f22 30fe 309e	6f22 30fe 30fc	1
+C	-	None	6f22 30fe 309e	6f22 30fc 309d	1
+C	-	None	6f22 30fe 309e	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 309e	6f22 30fc 309e	1
+C	-	None	6f22 30fe 309e	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 309e	6f22 30fc 3005	1
+C	-	None	6f22 30fe 309e	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 30fe	6f22 30fe 30fc	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 309d	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 309e	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 3005	1
+C	-	None	6f22 30fe 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 3005	6f22 30fe 30fc	1
+C	-	None	6f22 30fe 3005	6f22 30fc 309d	1
+C	-	None	6f22 30fe 3005	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 3005	6f22 30fc 309e	1
+C	-	None	6f22 30fe 3005	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 3005	6f22 30fc 3005	1
+C	-	None	6f22 30fe 3005	6f22 30fc 30fc	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 309d	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 30fd	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 309e	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 30fe	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 3005	1
+C	-	None	6f22 30fe 30fc	6f22 30fc 30fc	1
+C	-	None	6f22 3005 309d	6f22 3005 30fd	0
+C	-	None	6f22 3005 309d	6f22 3005 30fc	0
+C	-	None	6f22 3005 309d	6f22 30fc 309d	1
+C	-	None	6f22 3005 309d	6f22 30fc 30fd	1
+C	-	None	6f22 3005 309d	6f22 30fc 309e	1
+C	-	None	6f22 3005 309d	6f22 30fc 30fe	1
+C	-	None	6f22 3005 309d	6f22 30fc 3005	1
+C	-	None	6f22 3005 309d	6f22 30fc 30fc	1
+C	-	None	6f22 3005 30fd	6f22 3005 30fc	0
+C	-	None	6f22 3005 30fd	6f22 30fc 309d	1
+C	-	None	6f22 3005 30fd	6f22 30fc 30fd	1
+C	-	None	6f22 3005 30fd	6f22 30fc 309e	1
+C	-	None	6f22 3005 30fd	6f22 30fc 30fe	1
+C	-	None	6f22 3005 30fd	6f22 30fc 3005	1
+C	-	None	6f22 3005 30fd	6f22 30fc 30fc	1
+C	-	None	6f22 3005 309e	6f22 3005 30fe	0
+C	-	None	6f22 3005 309e	6f22 3005 30fc	1
+C	-	None	6f22 3005 309e	6f22 30fc 309d	1
+C	-	None	6f22 3005 309e	6f22 30fc 30fd	1
+C	-	None	6f22 3005 309e	6f22 30fc 309e	1
+C	-	None	6f22 3005 309e	6f22 30fc 30fe	1
+C	-	None	6f22 3005 309e	6f22 30fc 3005	1
+C	-	None	6f22 3005 309e	6f22 30fc 30fc	1
+C	-	None	6f22 3005 30fe	6f22 3005 30fc	1
+C	-	None	6f22 3005 30fe	6f22 30fc 309d	1
+C	-	None	6f22 3005 30fe	6f22 30fc 30fd	1
+C	-	None	6f22 3005 30fe	6f22 30fc 309e	1
+C	-	None	6f22 3005 30fe	6f22 30fc 30fe	1
+C	-	None	6f22 3005 30fe	6f22 30fc 3005	1
+C	-	None	6f22 3005 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 3005 3005	6f22 3005 30fc	1
+C	-	None	6f22 3005 3005	6f22 30fc 309d	1
+C	-	None	6f22 3005 3005	6f22 30fc 30fd	1
+C	-	None	6f22 3005 3005	6f22 30fc 309e	1
+C	-	None	6f22 3005 3005	6f22 30fc 30fe	1
+C	-	None	6f22 3005 3005	6f22 30fc 3005	1
+C	-	None	6f22 3005 3005	6f22 30fc 30fc	1
+C	-	None	6f22 3005 30fc	6f22 30fc 309d	1
+C	-	None	6f22 3005 30fc	6f22 30fc 30fd	1
+C	-	None	6f22 3005 30fc	6f22 30fc 309e	1
+C	-	None	6f22 3005 30fc	6f22 30fc 30fe	1
+C	-	None	6f22 3005 30fc	6f22 30fc 3005	1
+C	-	None	6f22 3005 30fc	6f22 30fc 30fc	1
+C	-	None	6f22 30fc 309d	6f22 30fc 30fd	0
+C	-	None	6f22 30fc 309d	6f22 30fc 30fc	0
+C	-	None	6f22 30fc 30fd	6f22 30fc 30fc	0
+C	-	None	6f22 30fc 309e	6f22 30fc 30fe	0
+C	-	None	6f22 30fc 309e	6f22 30fc 30fc	1
+C	-	None	6f22 30fc 30fe	6f22 30fc 30fc	1
+C	-	None	6f22 30fc 3005	6f22 30fc 30fc	1
+C	-	None	309f 309e 309e	3005	-1
+C	-	IgnoreCase	309f 309e 309e	3005	-1
+C	en-US	None	309f 309e 309e	3005	-1
+C	en-US	IgnoreCase	309f 309e 309e	3005	-1
+C	-	None	30fc 3042 30fc	309f ff9e ff71 30a1	1
+C	-	IgnoreCase	30fc 3042 30fc	309f ff9e ff71 30a1	1
+C	-	IgnoreCase	30fd 30fd	30fc 30fc	0
+C	-	None	309d 30a4 3041	ff9e 309f 309e	1
+C	-	IgnoreCase	309d 30a4 3041	ff9e 309f 309e	1
+C	-	None	3041 304b 30fd	ff71 309f 309d	-1
+C	-	IgnoreCase	3041 304b 30fd	ff71 309f 309d	-1
+C	-	None	309f 309e 304c ff71	309d 30fc	-1
+C	-	IgnoreCase	309f 309e 304c ff71	309d 30fc	-1
+C	en-US	IgnoreCase	309f 309e 304c ff71	309d 30fc	-1
+C	-	None	309f ff9e 309f	30fc 30ab 3041	-1
+C	-	IgnoreCase	309f ff9e 309f	30fc 30ab 3041	-1
+C	en-US	None	309f ff9e 309f	30fc 30ab 3041	-1
+C	-	None	309d	309f 304b 3044	1
+C	-	IgnoreCase	309d	309f 304b 3044	1
+C	-	None	ff71 30a4 3044	30a2 309f 30ac 3041	-1
+C	-	IgnoreCase	ff71 30a4 3044	30a2 309f 30ac 3041	-1
+C	en-US	IgnoreCase	ff71 30a4 3044	30a2 309f 30ac 3041	-1
+C	-	None	ff9e 30fc	309f 3041	1
+C	-	IgnoreCase	ff9e 30fc	309f 3041	1
+C	en-US	IgnoreCase	ff9e 30fc	309f 3041	1
+C	-	None	309f	309e	-1
+C	-	IgnoreCase	309f	309e	-1
+C	en-US	None	309f	309e	-1
+C	en-US	IgnoreCase	309f	309e	-1
+C	-	None	30fd 30a1	309f 30a2	1
+C	-	IgnoreCase	30fd 30a1	309f 30a2	1
+C	-	IgnoreCase	0061 30fc 304b	0061 0061 304b	0
+C	-	IgnoreCase	309f 30a2 0061 30fc 6f22	6f22 3042 309d 4e00	-1
+C	-	IgnoreCase	6f22 30ab 30fe 4e00	6f22 30ab 30ac 4e00	1
+C	-	IgnoreCase	3005 ff9e	309f 4e00 304b	1
+C	-	None	0061 30fd 30fc 309d	0061 30fd 3005 309d	-1
+C	-	None	304b 30fe	304b 304c	1
+C	-	IgnoreCase	309d 30ab 30fe 30fc	309d 30ab 30fe 4e00	-1
+C	-	None	304b 309f 002d 30fc	304b 30ac 002d 30fc	1
+C	-	IgnoreCase	6f22	309f 002d 30fe	1
+C	-	None	0027 002d 304c 309f ff71	304b 30ac 4e00 304c	1
+C	-	IgnoreCase	304c 30ac 304c	304c 30fe 304c	-1
+C	-	None	309f 3005 3005 6f22	0027 6f22	-1
+C	-	IgnoreCase	304b 3005	0027 309f ff71	-1
+C	-	IgnoreCase	309d	309f	1
+C	-	IgnoreCase	309e ff9e	309f 30ab	1
+C	-	IgnoreCase	3005 30fc	309f 30fc	1
+C	-	None	4e00	309f	1
+C	-	None	309d	309f	1
+C	-	IgnoreCase	309d 30a2 309e 30fe	309d 30a2 309e 6f22	-1
+C	-	IgnoreCase	309f	309d	-1
+C	-	IgnoreCase	ff9e 30fd	309f 30fd	1
+C	-	IgnoreCase	309f ff9e 3042 309f 3005	309f ff9e 3042 309e 3005	1
+C	-	None	304c 309d 30fe 30fe 0061	304c 3005 6f22	-1
+C	-	None	30fc	309f	1
+C	-	IgnoreCase	309f 304b 0027	6f22	-1
+C	-	None	30fd 309f ff71	309d 6f22 6f22	-1
+C	-	None	30fe	309f 3005	1
+C	-	None	309f 30fd ff71 0027	3005 4e00 304b	-1
+C	-	IgnoreCase	3005 30a2 3005 309d	309f 30fe 30fd 30ab 6f22	1
+C	-	IgnoreCase	309f 30fd 30ab 30ab 30fe	ff9e 30fe	-1
+C	-	None	309f 30ac	4e00 ff9e	-1
+C	-	None	309e 6f22	309e 309f	1
+C	-	None	309f 3005 309f	4e00 3005	-1
+C	-	IgnoreCase	30fd	309f 002d	1
+C	-	IgnoreCase	4e00 30fc 002d	309f 6f22 30fd 6f22	1
+C	-	IgnoreCase	4e00 30a2 30ab 309f ff9e	309f 30a2 3005 304c 30fe	1
+C	-	IgnoreCase	30ab 3005 30fd ff71	30ab 3005 4e00 ff71	-1
+C	-	IgnoreCase	309e 6f22 30fc	309e 6f22 304b	-1
+C	-	None	309f 30fd	4e00	-1
+C	-	None	30ab 309d 4e00 30fd 3005	30ab 309d 309f 30fd 3005	1
+C	-	IgnoreCase	30fd	309f	1
+C	-	IgnoreCase	309d	309f 6f22 ff9e	1
+C	-	None	30fe 30ac 3042	309f 30ac 3042	1
+C	-	IgnoreCase	309f 304c 30fe 309d	6f22	-1
+C	-	None	4e00 ff71 6f22 30ab	309f ff71 6f22 30ab	1
+C	-	IgnoreCase	ff71 3005	3042 309f 002d	-1
+C	-	None	309f 30fe 30fe 309d	309e 002d 0027 309d 309d	-1
+C	-	IgnoreCase	309f	6f22 4e00	-1
+C	-	None	309f 0061	002d 4e00 309f	-1
+C	-	IgnoreCase	309f	30fe	-1
+C	-	None	30fe 0027 30fc	309f 309d 3005	1
+C	-	None	30fc	309f 3005 30fd 6f22	1
+C	-	None	309f 30fc 3005 30ac 309e	30fe 30fd 309e 0027	-1
+C	-	IgnoreCase	30a2 309f 4e00 30a2 30fe	0027 309f 4e00 30a2 30fe	-1
+C	-	None	30fc 309d 4e00	3005 30fd 309f 0027 ff71	1
+C	-	None	ff9e 309f	ff9e 30fd	-1
+C	-	IgnoreCase	3005 0027 002d	ff9e 309f	1
+C	-	IgnoreCase	309d 002d 30a2	ff9e 309f ff71 30fe ff71	1
+C	-	None	30fe 304b 30fe	30fe 304b 304c	1
+C	-	None	6f22 3042 3005 309e	309f 304b 309e 304c 002d	1
+C	-	IgnoreCase	309f	4e00 30fd 309d	-1
+C	-	None	309e 30fc	309f 30fc	1
+C	-	None	6f22	309f 3005 0061 0027 309e	1
+C	-	None	30fc	309f 30fd ff71	1
+C	-	IgnoreCase	304c 304c 30fd	002d 304b 309f 30a2	-1
+C	-	IgnoreCase	309e	309f 309f ff9e 30ac	1
+C	-	None	309f 4e00 30fc 3005 309d	ff9e 4e00 30a2 309e	-1
+C	-	None	309f 4e00	30fd 304b 4e00 30ac 30fc	-1
+C	-	None	4e00 4e00 0061	309f 30fe 002d	1
+C	-	None	309f	6f22	-1
+C	-	None	309d 30a2 30a2 6f22 4e00	309d 30a2 30a2 6f22 309f	1
+C	-	None	ff9e 4e00 ff71 002d	309f	1
+C	-	IgnoreCase	ff9e 4e00	309f 304b 6f22	1
+C	-	None	30fc 30fd 30fe 3005 4e00	30fc 309d 30fe 3005 4e00	0
+C	-	None	30fd ff71 30ab 3042	309f 304b	1
+C	-	None	ff71 3042 309f ff9e	002d 3042 3042 304c	1
+C	-	None	002d 30ac 0027	002d 309f 0027	-1
+C	-	None	30fd ff71 309d 30fd	309f 30fc 309d 30fd	1
+C	-	None	30ab 3005 ff9e 309e 3005	30ab 309f ff9e 309e 3005	-1
+C	-	IgnoreCase	309e 30fc 30fc 30fe	309e 30fc 30fc 30fc	0
+C	-	IgnoreCase	30fe 0061	309f 0061	1
+C	-	None	309f ff71 309f 304b 309f	6f22 30ac 002d 30a2	-1
+C	-	None	4e00 309d 3005 002d	309f ff71 ff71 30fe 30fe	1
+C	-	None	3042 30a2 309f	3042 30a2 30fc	1
+C	-	IgnoreCase	002d ff71 309f	002d ff9e 309f	-1
+C	-	None	002d 304b	002d 309f	-1
+C	-	IgnoreCase	4e00 30ab 30fd 30a2	4e00 30fc 30fd 30a2	1
+C	-	None	3005 309e 0061 3005 309f	3005 309e 0061 3005 4e00	-1
+C	-	IgnoreCase	309f 30fe 309f ff71 309f	3005 30fe 309f ff71 309f	-1
+C	-	IgnoreCase	30fd 30fe	30fd 309f	1
+C	-	None	0027 304c 30fc 6f22	0027 304c 30fc 3005	1
+C	-	IgnoreCase	3042 30ac 3005	0027 309f 30fd 0027	-1
+C	-	None	0027 309f 30fe 304b	30ac 6f22 3042	1
+C	-	None	30ab 309e 0061 30a2	30ab 309e 0061 309f	-1
+C	-	IgnoreCase	309f 30fc	30fe 30fc	-1
+C	-	IgnoreCase	304b ff9e 30fd 30fd 30fc	30ac 304c 4e00 4e00	-1
+C	-	None	3042 309f 4e00 309f	3042 304b 4e00 309f	1
+C	-	None	309f 4e00	4e00 30fc	-1
+C	-	None	3005 309d 0061 309f	3005 3005 0061 309f	0
+C	-	IgnoreCase	309e	309f 4e00 30a2	1
+C	-	None	309d 309d 4e00 30ab 30ab	309d 30fe 4e00 30ab 30ab	0
+C	-	IgnoreCase	ff9e 30fe	ff9e 309f	1
+C	-	IgnoreCase	6f22 309f 30fd 309f	6f22 309f 30fd 4e00	-1
+C	-	IgnoreCase	309f	6f22 3042 30a2 002d 304c	-1
+C	-	IgnoreCase	309f	6f22	-1
+C	-	None	002d 309f 304b 0027	30ab 002d 309e	1
+C	-	IgnoreCase	30a2 30a2 30fd 309e	30a2 30a2 30fd 30ac	-1
+C	-	IgnoreCase	0061 3005 6f22	0061 3005 3005	1
+C	-	None	30fd	309f	1
+C	-	IgnoreCase	4e00 0027 304b 30ac 304b	4e00 0027 309f 30ac 304b	-1
+C	-	IgnoreCase	4e00 30fd	309f 30fd	1
+C	-	None	0061 30fe 30a2 309e	0061 30fe 309d 309e	1
+C	-	None	304c 309f 0061	304c 309e 0027 3042 3005	1
+C	-	IgnoreCase	309f 309d	30fe 002d 304b 309e ff71	-1
+C	-	None	0027 309f 30fd 309e 4e00	30ab 30ac 30fe 4e00 30fd	1
+C	-	None	304c 30fd 30ac	304c 30fd 30fc	1
+C	-	None	30fd	309f 304b ff71 4e00 0061	1
+C	-	IgnoreCase	0061 30fc 6f22 30fc 4e00	0061 30fc 6f22 30ac 4e00	-1
+C	-	None	3005 30fd ff9e 30fd	3005 309e ff9e 30fd	0
+C	-	IgnoreCase	30fe 30fd	30fe 30fe	0
+C	-	IgnoreCase	309f	4e00 3042 3042	-1
+C	-	IgnoreCase	309e 309d	309e 309f	1
+C	-	IgnoreCase	309f ff9e 30fe	30fd 304b 3042 30ac	-1
+C	-	None	6f22 0027 30fd 0061	309f 002d 309d	1
+C	-	IgnoreCase	309f 309d ff71	ff9e 309e	-1
+C	-	None	0027 309f ff9e 309e 002d	ff71 309f ff9e 309e 002d	1
+C	-	IgnoreCase	309f 30fd	30fe ff71 4e00 304b 30fe	-1
+C	-	None	3005 0027 002d 309f 30fc	3005 30a2	1
+C	-	None	309f	4e00 002d 3042	-1
+C	-	IgnoreCase	309f 309f 309e 309e	30fc	-1
+C	-	None	ff9e 3042 309e 0061	ff9e 3042 30fe 0061	0
+C	-	None	002d 309f	002d ff9e 30fc 304b	1
+C	-	IgnoreCase	4e00 3005 6f22	4e00 30fd 3005	1
+C	-	IgnoreCase	6f22 6f22	309f 309d 30ab	1
+C	-	IgnoreCase	3005 002d 002d	309f 002d 002d	1
+C	-	None	0027 304b 6f22 30ac	0027 304b 6f22 30fc	1
+C	-	None	002d 309f 002d	002d 309e 002d	1
+C	-	None	30ab 30fe	30ab 304c	1
+C	-	IgnoreCase	309f 304c 304b 309e	6f22 6f22	-1
+C	-	None	30fd ff9e	ff9e 309f 002d 309f 0027	1
+C	-	None	30fc 3005 ff71 30fe	ff9e 309f 30fc 4e00 30fe	1
+C	-	IgnoreCase	309e 30fd	3005 309f 3042 30fe ff9e	1
+C	-	IgnoreCase	30fe ff71	309f 309e 30fd 4e00 30ab	1
+C	-	IgnoreCase	30fe 30fd 0061 30a2	ff9e 309f 3005 30ac 0061	1
+C	-	IgnoreCase	ff9e 30ac 309f 30ac 3042	30ab 30fe 3005	1
+C	-	IgnoreCase	309e 3005 309e ff9e	309e 3005 30fe ff9e	0
+C	-	IgnoreCase	30fd	309f 002d 30ab 4e00	1
+C	-	None	3005 3005 30fd 3005 309f	30fd 30fd 30fe 3005 6f22	-1
+C	-	IgnoreCase	309d 0061 0027 30fe 309d	309d 0061 0027 309e 309d	0
+C	-	None	6f22 304b 309f	6f22 304b 30fe	1
+C	-	None	30fd 3005 30ab	30fd 30fc 30ab	0
+C	-	None	4e00	309f 0061 30fc 304b 309e	1
+C	-	None	309f 309e 30fc 309e	309d 304c 304b	-1
+C	-	IgnoreCase	3005	309f	1
+C	-	IgnoreCase	309f 6f22 309d 0027 304c	6f22 4e00 309e 3042 309d	-1
+C	-	None	0027 309f	30a2 309f	1
+C	-	None	30fd 30fe 309d 309e	30fd 3005 309d 309e	0
+C	-	IgnoreCase	309f	6f22 0027 30ab ff9e 0061	-1
+C	-	IgnoreCase	309f 30fc 002d 002d 304c	30fe 6f22 30fc	-1
+C	-	None	0061 309f 30ab 304b	0061 0027 30ab 304b	1
+C	-	None	6f22 ff71 30ab 309e	309f ff9e 309f	1
+C	-	None	3005 30fe 0061 30fe 3005	3005 30fe 0061 30fe ff71	-1
+C	-	IgnoreCase	ff9e 309f 30a2	4e00 4e00 0027 30ac	-1
+C	-	IgnoreCase	ff71 0027 304c 304c	ff71 0027 309f 304c	-1
+C	-	None	30ab 309d 309f 30fd	30ab 309d 309f 309d	0
+C	-	None	309f 4e00	309d 3042	-1
+C	-	IgnoreCase	4e00 6f22 309d 3042 0027	4e00 30fc 309d 3042 0027	1
+C	-	IgnoreCase	309e 304c ff71 30fd	309f 309e	1
+C	-	IgnoreCase	002d 002d 0061 309f	002d 002d 0061 3005	1
+C	-	IgnoreCase	ff9e 309f 30fe 0027	30fc	-1
+C	-	None	30a2 309e 002d 6f22 6f22	ff71 30fe 30fc 309d	1
+C	-	None	3005	309f	1
+C	-	None	309f	ff9e 002d 6f22 309f	-1
+C	-	IgnoreCase	4e00 002d 30a2 30fe 30ac	309f 309e 3042	1
+C	-	IgnoreCase	3005 309d ff9e 309f 309e	3005 309d ff9e 309f 309f	1
+C	-	IgnoreCase	309f 30ac 30fe 0061 ff71	ff9e 30fd 002d	-1
+C	-	IgnoreCase	ff71	0027 309f 3042 309e 30fe	-1
+C	-	None	0027 309f ff71 309e	002d 30ab 30ac 0061	1
+C	-	None	6f22	309f	1
+C	-	None	3005	309f 0061 30fd 6f22 0027	1
+C	-	None	0061 304b 30ab 309e 30fe	0027 309f 309f 6f22	-1
+C	-	None	3005 309d 309d 304b 304b	3005 309d 3005 304b 304b	0
+C	-	None	30a2 0061 309e 30ac 30ac	30a2 0061 309e 30ac 309e	-1
+C	-	IgnoreCase	30fe	309f	1
+C	-	IgnoreCase	30fd 0061 3005 ff9e 4e00	30fd 0061 3005 309e 4e00	1
+C	-	IgnoreCase	309e 4e00 0061 309f ff71	309e 4e00 0061 30fe ff71	1
+C	-	None	ff9e 30fc 6f22	ff9e 309f 6f22	1
+C	-	None	6f22 ff71 30a2	309f 304c 3042 304c	1
+C	-	None	002d 3005 3005 ff71 309d	002d 3005 3005 309d 309d	1
+C	-	IgnoreCase	309f 30fc	30fe 30ab	-1
+C	-	None	4e00 30fc 30fe 0061 309f	4e00 30a2 30fe 0061 309f	-1
+C	-	None	30fc 30fe 309f	30fc 30fe 4e00	-1
+C	-	IgnoreCase	ff9e 30fd 0027	ff9e 309f 0027	1
+C	-	None	0027 309f 30a2	304b 30fc 30fd 0027	1
+C	-	IgnoreCase	309f 309e 309e 30ab 309e	309d ff71 309e	-1
+C	-	IgnoreCase	4e00 30fe 304b 309d	4e00 30fe 309d 309d	1
+C	-	IgnoreCase	6f22 309d 304b 309e 6f22	6f22 309d 304b 309e 3005	1
+C	-	None	0061 3005 30fd 30fe	0061 3005 30fc 30fe	0
+C	-	None	309f 309f 002d 30fe 30a2	30fc ff71 304c 304b	-1
+C	-	None	309d 002d 309f 309d 30ab	309d 002d 309f 30fe 30ab	0
+C	-	None	ff71 30fe 6f22	ff71 30fe 30fe	1
+C	-	IgnoreCase	4e00 304c 309d 30ac ff9e	4e00 304c 309d 30fc ff9e	1
+C	-	None	0027 30fd ff71 30ac 309e	0027 30fd ff71 30ac 30fe	0
+C	-	None	30fc 30fd	30fc 309d	0
+C	-	IgnoreCase	309f 3005 0061	30fe 30ab 30ac ff9e 30fc	-1
+C	-	None	6f22 4e00 30fd 6f22 309d	6f22 309f 30fd 6f22 309d	1
+C	-	IgnoreCase	ff71 30a2 30ac 0027 3042	30a2 002d 309f 30a2 4e00	-1
+C	-	IgnoreCase	30fc 002d 3005 309d	30fc 002d 309f 309d	-1
+C	-	None	309d 30a2 002d 0027	309f 30a2 002d 0027	1
+C	-	None	30fc 309d 304c 30fd	309f 30fd 30fd 304b 3042	1
+C	-	None	6f22 ff9e 309d 30fe 30fd	6f22 ff9e 30fd 30fe 30fd	0
+C	-	IgnoreCase	6f22 30a2	309f	1
+C	-	IgnoreCase	309f 309f	309f 6f22	-1
+C	-	None	304b 0027 4e00 30fc 309e	304b 0027 4e00 30fc 6f22	-1
+C	-	None	30fc 30ab 6f22	309f 30fd ff9e 304b	1
+C	-	IgnoreCase	0061 304b 309f	0061 304b 30fe	1
+C	-	None	3042 0061 30fe 30ac	3042 0061 30fe 30fd	1
+C	-	None	30fd 30ab ff9e	309f 30fe	1
+C	-	IgnoreCase	309f 30fc	4e00 30fc	-1
+C	-	IgnoreCase	4e00 30ac	309f	1
+C	-	IgnoreCase	30a2 30a2 309f ff71 ff71	30a2 002d 309f ff71 ff71	-1
+C	-	None	4e00 4e00 30fe 309f	309f ff9e 309e 309f	1
+C	-	IgnoreCase	30fd	309f 309f 304c 6f22 30fe	1
+C	-	None	309f	4e00	-1
+C	-	None	304b 30ab 309f 0027	304b ff9e 309f 0027	-1
+C	-	None	309f 309f 4e00	3005 3005 304b 002d	-1
+C	-	None	6f22 309f 309e	6f22 309f 309d	0
+C	-	IgnoreCase	309f 30a2 30fc	4e00 6f22 30ab	-1
+C	-	None	309e 30fd 30fc	309e 3005 30fc	0
+C	-	IgnoreCase	309f 30fc ff71	309f 309d ff71	0
+C	-	None	30fe	309f 304c	1
+C	-	None	ff71 30ab	0027 309f	-1
+C	-	None	002d 309d	002d 30fd	0
+C	-	None	002d 309d	002d 30fc	0
+C	-	None	002d 30fd	002d 30fc	0
+C	-	None	002d 309e	002d 30fe	0
+C	-	None	002d 309d 309d	002d 309d 30fd	0
+C	-	None	002d 309d 309d	002d 309d 30fc	0
+C	-	None	002d 309d 309d	002d 30fd 309d	0
+C	-	None	002d 309d 309d	002d 30fd 30fd	0
+C	-	None	002d 309d 309d	002d 30fd 30fc	0
+C	-	None	002d 309d 309d	002d 30fc 309d	0
+C	-	None	002d 309d 309d	002d 30fc 30fd	0
+C	-	None	002d 309d 309d	002d 30fc 30fc	0
+C	-	None	002d 309d 309d	002d 309d 0061	-1
+C	-	None	002d 309d 309d	002d 30fd 0061	-1
+C	-	None	002d 309d 309d	002d 309e 0061	-1
+C	-	None	002d 309d 309d	002d 30fe 0061	-1
+C	-	None	002d 309d 309d	002d 3005 0061	-1
+C	-	None	002d 309d 309d	002d 30fc 0061	-1
+C	-	None	002d 309d 30fd	002d 309d 30fc	0
+C	-	None	002d 309d 30fd	002d 30fd 309d	0
+C	-	None	002d 309d 30fd	002d 30fd 30fd	0
+C	-	None	002d 309d 30fd	002d 30fd 30fc	0
+C	-	None	002d 309d 30fd	002d 30fc 309d	0
+C	-	None	002d 309d 30fd	002d 30fc 30fd	0
+C	-	None	002d 309d 30fd	002d 30fc 30fc	0
+C	-	None	002d 309d 30fd	002d 309d 0061	-1
+C	-	None	002d 309d 30fd	002d 30fd 0061	-1
+C	-	None	002d 309d 30fd	002d 309e 0061	-1
+C	-	None	002d 309d 30fd	002d 30fe 0061	-1
+C	-	None	002d 309d 30fd	002d 3005 0061	-1
+C	-	None	002d 309d 30fd	002d 30fc 0061	-1
+C	-	None	002d 309d 309e	002d 309d 30fe	0
+C	-	None	002d 309d 309e	002d 309d 30fc	1
+C	-	None	002d 309d 309e	002d 30fd 309e	0
+C	-	None	002d 309d 309e	002d 30fd 30fe	0
+C	-	None	002d 309d 309e	002d 30fd 30fc	1
+C	-	None	002d 309d 309e	002d 30fc 309d	1
+C	-	None	002d 309d 309e	002d 30fc 30fd	1
+C	-	None	002d 309d 309e	002d 30fc 309e	0
+C	-	None	002d 309d 309e	002d 30fc 30fe	0
+C	-	None	002d 309d 309e	002d 30fc 30fc	1
+C	-	None	002d 309d 309e	002d 309d 0061	-1
+C	-	None	002d 309d 309e	002d 30fd 0061	-1
+C	-	None	002d 309d 309e	002d 309e 0061	-1
+C	-	None	002d 309d 309e	002d 30fe 0061	-1
+C	-	None	002d 309d 309e	002d 3005 0061	-1
+C	-	None	002d 309d 309e	002d 30fc 0061	-1
+C	-	None	002d 309d 30fe	002d 309d 30fc	1
+C	-	None	002d 309d 30fe	002d 30fd 309e	0
+C	-	None	002d 309d 30fe	002d 30fd 30fe	0
+C	-	None	002d 309d 30fe	002d 30fd 30fc	1
+C	-	None	002d 309d 30fe	002d 30fc 309d	1
+C	-	None	002d 309d 30fe	002d 30fc 30fd	1
+C	-	None	002d 309d 30fe	002d 30fc 309e	0
+C	-	None	002d 309d 30fe	002d 30fc 30fe	0
+C	-	None	002d 309d 30fe	002d 30fc 30fc	1
+C	-	None	002d 309d 30fe	002d 309d 0061	-1
+C	-	None	002d 309d 30fe	002d 30fd 0061	-1
+C	-	None	002d 309d 30fe	002d 309e 0061	-1
+C	-	None	002d 309d 30fe	002d 30fe 0061	-1
+C	-	None	002d 309d 30fe	002d 3005 0061	-1
+C	-	None	002d 309d 30fe	002d 30fc 0061	-1
+C	-	None	002d 309d 3005	002d 309d 30fc	1
+C	-	None	002d 309d 3005	002d 30fd 3005	0
+C	-	None	002d 309d 3005	002d 30fd 30fc	1
+C	-	None	002d 309d 3005	002d 30fc 309d	1
+C	-	None	002d 309d 3005	002d 30fc 30fd	1
+C	-	None	002d 309d 3005	002d 30fc 309e	1
+C	-	None	002d 309d 3005	002d 30fc 30fe	1
+C	-	None	002d 309d 3005	002d 30fc 3005	0
+C	-	None	002d 309d 3005	002d 30fc 30fc	1
+C	-	None	002d 309d 3005	002d 309d 0061	-1
+C	-	None	002d 309d 3005	002d 30fd 0061	-1
+C	-	None	002d 309d 3005	002d 309e 0061	-1
+C	-	None	002d 309d 3005	002d 30fe 0061	-1
+C	-	None	002d 309d 3005	002d 3005 0061	-1
+C	-	None	002d 309d 3005	002d 30fc 0061	-1
+C	-	None	002d 309d 30fc	002d 30fd 309d	0
+C	-	None	002d 309d 30fc	002d 30fd 30fd	0
+C	-	None	002d 309d 30fc	002d 30fd 309e	-1
+C	-	None	002d 309d 30fc	002d 30fd 30fe	-1
+C	-	None	002d 309d 30fc	002d 30fd 3005	-1
+C	-	None	002d 309d 30fc	002d 30fd 30fc	0
+C	-	None	002d 309d 30fc	002d 30fc 309d	0
+C	-	None	002d 309d 30fc	002d 30fc 30fd	0
+C	-	None	002d 309d 30fc	002d 30fc 30fc	0
+C	-	None	002d 309d 30fc	002d 309d 0061	-1
+C	-	None	002d 309d 30fc	002d 30fd 0061	-1
+C	-	None	002d 309d 30fc	002d 309e 0061	-1
+C	-	None	002d 309d 30fc	002d 30fe 0061	-1
+C	-	None	002d 309d 30fc	002d 3005 0061	-1
+C	-	None	002d 309d 30fc	002d 30fc 0061	-1
+C	-	None	002d 30fd 309d	002d 30fd 30fd	0
+C	-	None	002d 30fd 309d	002d 30fd 30fc	0
+C	-	None	002d 30fd 309d	002d 30fc 309d	0
+C	-	None	002d 30fd 309d	002d 30fc 30fd	0
+C	-	None	002d 30fd 309d	002d 30fc 30fc	0
+C	-	None	002d 30fd 309d	002d 309d 0061	-1
+C	-	None	002d 30fd 309d	002d 30fd 0061	-1
+C	-	None	002d 30fd 309d	002d 309e 0061	-1
+C	-	None	002d 30fd 309d	002d 30fe 0061	-1
+C	-	None	002d 30fd 309d	002d 3005 0061	-1
+C	-	None	002d 30fd 309d	002d 30fc 0061	-1
+C	-	None	002d 30fd 30fd	002d 30fd 30fc	0
+C	-	None	002d 30fd 30fd	002d 30fc 309d	0
+C	-	None	002d 30fd 30fd	002d 30fc 30fd	0
+C	-	None	002d 30fd 30fd	002d 30fc 30fc	0
+C	-	None	002d 30fd 30fd	002d 309d 0061	-1
+C	-	None	002d 30fd 30fd	002d 30fd 0061	-1
+C	-	None	002d 30fd 30fd	002d 309e 0061	-1
+C	-	None	002d 30fd 30fd	002d 30fe 0061	-1
+C	-	None	002d 30fd 30fd	002d 3005 0061	-1
+C	-	None	002d 30fd 30fd	002d 30fc 0061	-1
+C	-	None	002d 30fd 309e	002d 30fd 30fe	0
+C	-	None	002d 30fd 309e	002d 30fd 30fc	1
+C	-	None	002d 30fd 309e	002d 30fc 309d	1
+C	-	None	002d 30fd 309e	002d 30fc 30fd	1
+C	-	None	002d 30fd 309e	002d 30fc 309e	0
+C	-	None	002d 30fd 309e	002d 30fc 30fe	0
+C	-	None	002d 30fd 309e	002d 30fc 30fc	1
+C	-	None	002d 30fd 309e	002d 309d 0061	-1
+C	-	None	002d 30fd 309e	002d 30fd 0061	-1
+C	-	None	002d 30fd 309e	002d 309e 0061	-1
+C	-	None	002d 30fd 309e	002d 30fe 0061	-1
+C	-	None	002d 30fd 309e	002d 3005 0061	-1
+C	-	None	002d 30fd 309e	002d 30fc 0061	-1
+C	-	None	002d 30fd 30fe	002d 30fd 30fc	1
+C	-	None	002d 30fd 30fe	002d 30fc 309d	1
+C	-	None	002d 30fd 30fe	002d 30fc 30fd	1
+C	-	None	002d 30fd 30fe	002d 30fc 309e	0
+C	-	None	002d 30fd 30fe	002d 30fc 30fe	0
+C	-	None	002d 30fd 30fe	002d 30fc 30fc	1
+C	-	None	002d 30fd 30fe	002d 309d 0061	-1
+C	-	None	002d 30fd 30fe	002d 30fd 0061	-1
+C	-	None	002d 30fd 30fe	002d 309e 0061	-1
+C	-	None	002d 30fd 30fe	002d 30fe 0061	-1
+C	-	None	002d 30fd 30fe	002d 3005 0061	-1
+C	-	None	002d 30fd 30fe	002d 30fc 0061	-1
+C	-	None	002d 30fd 3005	002d 30fd 30fc	1
+C	-	None	002d 30fd 3005	002d 30fc 309d	1
+C	-	None	002d 30fd 3005	002d 30fc 30fd	1
+C	-	None	002d 30fd 3005	002d 30fc 309e	1
+C	-	None	002d 30fd 3005	002d 30fc 30fe	1
+C	-	None	002d 30fd 3005	002d 30fc 3005	0
+C	-	None	002d 30fd 3005	002d 30fc 30fc	1
+C	-	None	002d 30fd 3005	002d 309d 0061	-1
+C	-	None	002d 30fd 3005	002d 30fd 0061	-1
+C	-	None	002d 30fd 3005	002d 309e 0061	-1
+C	-	None	002d 30fd 3005	002d 30fe 0061	-1
+C	-	None	002d 30fd 3005	002d 3005 0061	-1
+C	-	None	002d 30fd 3005	002d 30fc 0061	-1
+C	-	None	002d 30fd 30fc	002d 30fc 309d	0
+C	-	None	002d 30fd 30fc	002d 30fc 30fd	0
+C	-	None	002d 30fd 30fc	002d 30fc 30fc	0
+C	-	None	002d 30fd 30fc	002d 309d 0061	-1
+C	-	None	002d 30fd 30fc	002d 30fd 0061	-1
+C	-	None	002d 30fd 30fc	002d 309e 0061	-1
+C	-	None	002d 30fd 30fc	002d 30fe 0061	-1
+C	-	None	002d 30fd 30fc	002d 3005 0061	-1
+C	-	None	002d 30fd 30fc	002d 30fc 0061	-1
+C	-	None	002d 309e 309d	002d 309e 30fd	0
+C	-	None	002d 309e 309d	002d 309e 30fc	0
+C	-	None	002d 309e 309d	002d 30fe 309d	0
+C	-	None	002d 309e 309d	002d 30fe 30fd	0
+C	-	None	002d 309e 309d	002d 30fe 30fc	0
+C	-	None	002d 309e 309d	002d 309d 0061	-1
+C	-	None	002d 309e 309d	002d 30fd 0061	-1
+C	-	None	002d 309e 309d	002d 309e 0061	-1
+C	-	None	002d 309e 309d	002d 30fe 0061	-1
+C	-	None	002d 309e 309d	002d 3005 0061	-1
+C	-	None	002d 309e 309d	002d 30fc 0061	-1
+C	-	None	002d 309e 30fd	002d 309e 30fc	0
+C	-	None	002d 309e 30fd	002d 30fe 309d	0
+C	-	None	002d 309e 30fd	002d 30fe 30fd	0
+C	-	None	002d 309e 30fd	002d 30fe 30fc	0
+C	-	None	002d 309e 30fd	002d 309d 0061	-1
+C	-	None	002d 309e 30fd	002d 30fd 0061	-1
+C	-	None	002d 309e 30fd	002d 309e 0061	-1
+C	-	None	002d 309e 30fd	002d 30fe 0061	-1
+C	-	None	002d 309e 30fd	002d 3005 0061	-1
+C	-	None	002d 309e 30fd	002d 30fc 0061	-1
+C	-	None	002d 309e 309e	002d 309e 30fe	0
+C	-	None	002d 309e 309e	002d 309e 30fc	1
+C	-	None	002d 309e 309e	002d 30fe 309e	0
+C	-	None	002d 309e 309e	002d 30fe 30fe	0
+C	-	None	002d 309e 309e	002d 30fe 30fc	1
+C	-	None	002d 309e 309e	002d 309d 0061	-1
+C	-	None	002d 309e 309e	002d 30fd 0061	-1
+C	-	None	002d 309e 309e	002d 309e 0061	-1
+C	-	None	002d 309e 309e	002d 30fe 0061	-1
+C	-	None	002d 309e 309e	002d 3005 0061	-1
+C	-	None	002d 309e 309e	002d 30fc 0061	-1
+C	-	None	002d 309e 30fe	002d 309e 30fc	1
+C	-	None	002d 309e 30fe	002d 30fe 309e	0
+C	-	None	002d 309e 30fe	002d 30fe 30fe	0
+C	-	None	002d 309e 30fe	002d 30fe 30fc	1
+C	-	None	002d 309e 30fe	002d 309d 0061	-1
+C	-	None	002d 309e 30fe	002d 30fd 0061	-1
+C	-	None	002d 309e 30fe	002d 309e 0061	-1
+C	-	None	002d 309e 30fe	002d 30fe 0061	-1
+C	-	None	002d 309e 30fe	002d 3005 0061	-1
+C	-	None	002d 309e 30fe	002d 30fc 0061	-1
+C	-	None	002d 309e 3005	002d 309e 30fc	1
+C	-	None	002d 309e 3005	002d 30fe 3005	0
+C	-	None	002d 309e 3005	002d 30fe 30fc	1
+C	-	None	002d 309e 3005	002d 309d 0061	-1
+C	-	None	002d 309e 3005	002d 30fd 0061	-1
+C	-	None	002d 309e 3005	002d 309e 0061	-1
+C	-	None	002d 309e 3005	002d 30fe 0061	-1
+C	-	None	002d 309e 3005	002d 3005 0061	-1
+C	-	None	002d 309e 3005	002d 30fc 0061	-1
+C	-	None	002d 309e 30fc	002d 30fe 309d	0
+C	-	None	002d 309e 30fc	002d 30fe 30fd	0
+C	-	None	002d 309e 30fc	002d 30fe 309e	-1
+C	-	None	002d 309e 30fc	002d 30fe 30fe	-1
+C	-	None	002d 309e 30fc	002d 30fe 3005	-1
+C	-	None	002d 309e 30fc	002d 30fe 30fc	0
+C	-	None	002d 309e 30fc	002d 309d 0061	-1
+C	-	None	002d 309e 30fc	002d 30fd 0061	-1
+C	-	None	002d 309e 30fc	002d 309e 0061	-1
+C	-	None	002d 309e 30fc	002d 30fe 0061	-1
+C	-	None	002d 309e 30fc	002d 3005 0061	-1
+C	-	None	002d 309e 30fc	002d 30fc 0061	-1
+C	-	None	002d 30fe 309d	002d 30fe 30fd	0
+C	-	None	002d 30fe 309d	002d 30fe 30fc	0
+C	-	None	002d 30fe 309d	002d 309d 0061	-1
+C	-	None	002d 30fe 309d	002d 30fd 0061	-1
+C	-	None	002d 30fe 309d	002d 309e 0061	-1
+C	-	None	002d 30fe 309d	002d 30fe 0061	-1
+C	-	None	002d 30fe 309d	002d 3005 0061	-1
+C	-	None	002d 30fe 309d	002d 30fc 0061	-1
+C	-	None	002d 30fe 30fd	002d 30fe 30fc	0
+C	-	None	002d 30fe 30fd	002d 309d 0061	-1
+C	-	None	002d 30fe 30fd	002d 30fd 0061	-1
+C	-	None	002d 30fe 30fd	002d 309e 0061	-1
+C	-	None	002d 30fe 30fd	002d 30fe 0061	-1
+C	-	None	002d 30fe 30fd	002d 3005 0061	-1
+C	-	None	002d 30fe 30fd	002d 30fc 0061	-1
+C	-	None	002d 30fe 309e	002d 30fe 30fe	0
+C	-	None	002d 30fe 309e	002d 30fe 30fc	1
+C	-	None	002d 30fe 309e	002d 309d 0061	-1
+C	-	None	002d 30fe 309e	002d 30fd 0061	-1
+C	-	None	002d 30fe 309e	002d 309e 0061	-1
+C	-	None	002d 30fe 309e	002d 30fe 0061	-1
+C	-	None	002d 30fe 309e	002d 3005 0061	-1
+C	-	None	002d 30fe 309e	002d 30fc 0061	-1
+C	-	None	002d 30fe 30fe	002d 30fe 30fc	1
+C	-	None	002d 30fe 30fe	002d 309d 0061	-1
+C	-	None	002d 30fe 30fe	002d 30fd 0061	-1
+C	-	None	002d 30fe 30fe	002d 309e 0061	-1
+C	-	None	002d 30fe 30fe	002d 30fe 0061	-1
+C	-	None	002d 30fe 30fe	002d 3005 0061	-1
+C	-	None	002d 30fe 30fe	002d 30fc 0061	-1
+C	-	None	002d 30fe 3005	002d 30fe 30fc	1
+C	-	None	002d 30fe 3005	002d 309d 0061	-1
+C	-	None	002d 30fe 3005	002d 30fd 0061	-1
+C	-	None	002d 30fe 3005	002d 309e 0061	-1
+C	-	None	002d 30fe 3005	002d 30fe 0061	-1
+C	-	None	002d 30fe 3005	002d 3005 0061	-1
+C	-	None	002d 30fe 3005	002d 30fc 0061	-1
+C	-	None	002d 30fe 30fc	002d 309d 0061	-1
+C	-	None	002d 30fe 30fc	002d 30fd 0061	-1
+C	-	None	002d 30fe 30fc	002d 309e 0061	-1
+C	-	None	002d 30fe 30fc	002d 30fe 0061	-1
+C	-	None	002d 30fe 30fc	002d 3005 0061	-1
+C	-	None	002d 30fe 30fc	002d 30fc 0061	-1
+C	-	None	002d 3005 309d	002d 3005 30fd	0
+C	-	None	002d 3005 309d	002d 3005 30fc	0
+C	-	None	002d 3005 309d	002d 309d 0061	-1
+C	-	None	002d 3005 309d	002d 30fd 0061	-1
+C	-	None	002d 3005 309d	002d 309e 0061	-1
+C	-	None	002d 3005 309d	002d 30fe 0061	-1
+C	-	None	002d 3005 309d	002d 3005 0061	-1
+C	-	None	002d 3005 309d	002d 30fc 0061	-1
+C	-	None	002d 3005 30fd	002d 3005 30fc	0
+C	-	None	002d 3005 30fd	002d 309d 0061	-1
+C	-	None	002d 3005 30fd	002d 30fd 0061	-1
+C	-	None	002d 3005 30fd	002d 309e 0061	-1
+C	-	None	002d 3005 30fd	002d 30fe 0061	-1
+C	-	None	002d 3005 30fd	002d 3005 0061	-1
+C	-	None	002d 3005 30fd	002d 30fc 0061	-1
+C	-	None	002d 3005 309e	002d 3005 30fe	0
+C	-	None	002d 3005 309e	002d 3005 30fc	1
+C	-	None	002d 3005 309e	002d 309d 0061	-1
+C	-	None	002d 3005 309e	002d 30fd 0061	-1
+C	-	None	002d 3005 309e	002d 309e 0061	-1
+C	-	None	002d 3005 309e	002d 30fe 0061	-1
+C	-	None	002d 3005 309e	002d 3005 0061	-1
+C	-	None	002d 3005 309e	002d 30fc 0061	-1
+C	-	None	002d 3005 30fe	002d 3005 30fc	1
+C	-	None	002d 3005 30fe	002d 309d 0061	-1
+C	-	None	002d 3005 30fe	002d 30fd 0061	-1
+C	-	None	002d 3005 30fe	002d 309e 0061	-1
+C	-	None	002d 3005 30fe	002d 30fe 0061	-1
+C	-	None	002d 3005 30fe	002d 3005 0061	-1
+C	-	None	002d 3005 30fe	002d 30fc 0061	-1
+C	-	None	002d 3005 3005	002d 3005 30fc	1
+C	-	None	002d 3005 3005	002d 309d 0061	-1
+C	-	None	002d 3005 3005	002d 30fd 0061	-1
+C	-	None	002d 3005 3005	002d 309e 0061	-1
+C	-	None	002d 3005 3005	002d 30fe 0061	-1
+C	-	None	002d 3005 3005	002d 3005 0061	-1
+C	-	None	002d 3005 3005	002d 30fc 0061	-1
+C	-	None	002d 3005 30fc	002d 309d 0061	-1
+C	-	None	002d 3005 30fc	002d 30fd 0061	-1
+C	-	None	002d 3005 30fc	002d 309e 0061	-1
+C	-	None	002d 3005 30fc	002d 30fe 0061	-1
+C	-	None	002d 3005 30fc	002d 3005 0061	-1
+C	-	None	002d 3005 30fc	002d 30fc 0061	-1
+C	-	None	002d 30fc 309d	002d 30fc 30fd	0
+C	-	None	002d 30fc 309d	002d 30fc 30fc	0
+C	-	None	002d 30fc 309d	002d 309d 0061	-1
+C	-	None	002d 30fc 309d	002d 30fd 0061	-1
+C	-	None	002d 30fc 309d	002d 309e 0061	-1
+C	-	None	002d 30fc 309d	002d 30fe 0061	-1
+C	-	None	002d 30fc 309d	002d 3005 0061	-1
+C	-	None	002d 30fc 309d	002d 30fc 0061	-1
+C	-	None	002d 30fc 30fd	002d 30fc 30fc	0
+C	-	None	002d 30fc 30fd	002d 309d 0061	-1
+C	-	None	002d 30fc 30fd	002d 30fd 0061	-1
+C	-	None	002d 30fc 30fd	002d 309e 0061	-1
+C	-	None	002d 30fc 30fd	002d 30fe 0061	-1
+C	-	None	002d 30fc 30fd	002d 3005 0061	-1
+C	-	None	002d 30fc 30fd	002d 30fc 0061	-1
+C	-	None	002d 30fc 309e	002d 30fc 30fe	0
+C	-	None	002d 30fc 309e	002d 30fc 30fc	1
+C	-	None	002d 30fc 309e	002d 309d 0061	-1
+C	-	None	002d 30fc 309e	002d 30fd 0061	-1
+C	-	None	002d 30fc 309e	002d 309e 0061	-1
+C	-	None	002d 30fc 309e	002d 30fe 0061	-1
+C	-	None	002d 30fc 309e	002d 3005 0061	-1
+C	-	None	002d 30fc 309e	002d 30fc 0061	-1
+C	-	None	002d 30fc 30fe	002d 30fc 30fc	1
+C	-	None	002d 30fc 30fe	002d 309d 0061	-1
+C	-	None	002d 30fc 30fe	002d 30fd 0061	-1
+C	-	None	002d 30fc 30fe	002d 309e 0061	-1
+C	-	None	002d 30fc 30fe	002d 30fe 0061	-1
+C	-	None	002d 30fc 30fe	002d 3005 0061	-1
+C	-	None	002d 30fc 30fe	002d 30fc 0061	-1
+C	-	None	002d 30fc 3005	002d 30fc 30fc	1
+C	-	None	002d 30fc 3005	002d 309d 0061	-1
+C	-	None	002d 30fc 3005	002d 30fd 0061	-1
+C	-	None	002d 30fc 3005	002d 309e 0061	-1
+C	-	None	002d 30fc 3005	002d 30fe 0061	-1
+C	-	None	002d 30fc 3005	002d 3005 0061	-1
+C	-	None	002d 30fc 3005	002d 30fc 0061	-1
+C	-	None	002d 30fc 30fc	002d 309d 0061	-1
+C	-	None	002d 30fc 30fc	002d 30fd 0061	-1
+C	-	None	002d 30fc 30fc	002d 309e 0061	-1
+C	-	None	002d 30fc 30fc	002d 30fe 0061	-1
+C	-	None	002d 30fc 30fc	002d 3005 0061	-1
+C	-	None	002d 30fc 30fc	002d 30fc 0061	-1
+C	-	None	002d 309d 0061	002d 30fd 0061	0
+C	-	None	002d 309d 0061	002d 30fc 0061	0
+C	-	None	002d 30fd 0061	002d 30fc 0061	0
+C	-	None	002d 309e 0061	002d 30fe 0061	0
+C	-	None	0027 309d	0027 30fd	0
+C	-	None	0027 309d	0027 30fc	0
+C	-	None	0027 30fd	0027 30fc	0
+C	-	None	0027 309e	0027 30fe	0
+C	-	None	0027 309d 309d	0027 309d 30fd	0
+C	-	None	0027 309d 309d	0027 309d 30fc	0
+C	-	None	0027 309d 309d	0027 30fd 309d	0
+C	-	None	0027 309d 309d	0027 30fd 30fd	0
+C	-	None	0027 309d 309d	0027 30fd 30fc	0
+C	-	None	0027 309d 309d	0027 30fc 309d	0
+C	-	None	0027 309d 309d	0027 30fc 30fd	0
+C	-	None	0027 309d 309d	0027 30fc 30fc	0
+C	-	None	0027 309d 309d	0027 309d 0061	-1
+C	-	None	0027 309d 309d	0027 30fd 0061	-1
+C	-	None	0027 309d 309d	0027 309e 0061	-1
+C	-	None	0027 309d 309d	0027 30fe 0061	-1
+C	-	None	0027 309d 309d	0027 3005 0061	-1
+C	-	None	0027 309d 309d	0027 30fc 0061	-1
+C	-	None	0027 309d 30fd	0027 309d 30fc	0
+C	-	None	0027 309d 30fd	0027 30fd 309d	0
+C	-	None	0027 309d 30fd	0027 30fd 30fd	0
+C	-	None	0027 309d 30fd	0027 30fd 30fc	0
+C	-	None	0027 309d 30fd	0027 30fc 309d	0
+C	-	None	0027 309d 30fd	0027 30fc 30fd	0
+C	-	None	0027 309d 30fd	0027 30fc 30fc	0
+C	-	None	0027 309d 30fd	0027 309d 0061	-1
+C	-	None	0027 309d 30fd	0027 30fd 0061	-1
+C	-	None	0027 309d 30fd	0027 309e 0061	-1
+C	-	None	0027 309d 30fd	0027 30fe 0061	-1
+C	-	None	0027 309d 30fd	0027 3005 0061	-1
+C	-	None	0027 309d 30fd	0027 30fc 0061	-1
+C	-	None	0027 309d 309e	0027 309d 30fe	0
+C	-	None	0027 309d 309e	0027 309d 30fc	1
+C	-	None	0027 309d 309e	0027 30fd 309e	0
+C	-	None	0027 309d 309e	0027 30fd 30fe	0
+C	-	None	0027 309d 309e	0027 30fd 30fc	1
+C	-	None	0027 309d 309e	0027 30fc 309d	1
+C	-	None	0027 309d 309e	0027 30fc 30fd	1
+C	-	None	0027 309d 309e	0027 30fc 309e	0
+C	-	None	0027 309d 309e	0027 30fc 30fe	0
+C	-	None	0027 309d 309e	0027 30fc 30fc	1
+C	-	None	0027 309d 309e	0027 309d 0061	-1
+C	-	None	0027 309d 309e	0027 30fd 0061	-1
+C	-	None	0027 309d 309e	0027 309e 0061	-1
+C	-	None	0027 309d 309e	0027 30fe 0061	-1
+C	-	None	0027 309d 309e	0027 3005 0061	-1
+C	-	None	0027 309d 309e	0027 30fc 0061	-1
+C	-	None	0027 309d 30fe	0027 309d 30fc	1
+C	-	None	0027 309d 30fe	0027 30fd 309e	0
+C	-	None	0027 309d 30fe	0027 30fd 30fe	0
+C	-	None	0027 309d 30fe	0027 30fd 30fc	1
+C	-	None	0027 309d 30fe	0027 30fc 309d	1
+C	-	None	0027 309d 30fe	0027 30fc 30fd	1
+C	-	None	0027 309d 30fe	0027 30fc 309e	0
+C	-	None	0027 309d 30fe	0027 30fc 30fe	0
+C	-	None	0027 309d 30fe	0027 30fc 30fc	1
+C	-	None	0027 309d 30fe	0027 309d 0061	-1
+C	-	None	0027 309d 30fe	0027 30fd 0061	-1
+C	-	None	0027 309d 30fe	0027 309e 0061	-1
+C	-	None	0027 309d 30fe	0027 30fe 0061	-1
+C	-	None	0027 309d 30fe	0027 3005 0061	-1
+C	-	None	0027 309d 30fe	0027 30fc 0061	-1
+C	-	None	0027 309d 3005	0027 309d 30fc	1
+C	-	None	0027 309d 3005	0027 30fd 3005	0
+C	-	None	0027 309d 3005	0027 30fd 30fc	1
+C	-	None	0027 309d 3005	0027 30fc 309d	1
+C	-	None	0027 309d 3005	0027 30fc 30fd	1
+C	-	None	0027 309d 3005	0027 30fc 309e	1
+C	-	None	0027 309d 3005	0027 30fc 30fe	1
+C	-	None	0027 309d 3005	0027 30fc 3005	0
+C	-	None	0027 309d 3005	0027 30fc 30fc	1
+C	-	None	0027 309d 3005	0027 309d 0061	-1
+C	-	None	0027 309d 3005	0027 30fd 0061	-1
+C	-	None	0027 309d 3005	0027 309e 0061	-1
+C	-	None	0027 309d 3005	0027 30fe 0061	-1
+C	-	None	0027 309d 3005	0027 3005 0061	-1
+C	-	None	0027 309d 3005	0027 30fc 0061	-1
+C	-	None	0027 309d 30fc	0027 30fd 309d	0
+C	-	None	0027 309d 30fc	0027 30fd 30fd	0
+C	-	None	0027 309d 30fc	0027 30fd 309e	-1
+C	-	None	0027 309d 30fc	0027 30fd 30fe	-1
+C	-	None	0027 309d 30fc	0027 30fd 3005	-1
+C	-	None	0027 309d 30fc	0027 30fd 30fc	0
+C	-	None	0027 309d 30fc	0027 30fc 309d	0
+C	-	None	0027 309d 30fc	0027 30fc 30fd	0
+C	-	None	0027 309d 30fc	0027 30fc 30fc	0
+C	-	None	0027 309d 30fc	0027 309d 0061	-1
+C	-	None	0027 309d 30fc	0027 30fd 0061	-1
+C	-	None	0027 309d 30fc	0027 309e 0061	-1
+C	-	None	0027 309d 30fc	0027 30fe 0061	-1
+C	-	None	0027 309d 30fc	0027 3005 0061	-1
+C	-	None	0027 309d 30fc	0027 30fc 0061	-1
+C	-	None	0027 30fd 309d	0027 30fd 30fd	0
+C	-	None	0027 30fd 309d	0027 30fd 30fc	0
+C	-	None	0027 30fd 309d	0027 30fc 309d	0
+C	-	None	0027 30fd 309d	0027 30fc 30fd	0
+C	-	None	0027 30fd 309d	0027 30fc 30fc	0
+C	-	None	0027 30fd 309d	0027 309d 0061	-1
+C	-	None	0027 30fd 309d	0027 30fd 0061	-1
+C	-	None	0027 30fd 309d	0027 309e 0061	-1
+C	-	None	0027 30fd 309d	0027 30fe 0061	-1
+C	-	None	0027 30fd 309d	0027 3005 0061	-1
+C	-	None	0027 30fd 309d	0027 30fc 0061	-1
+C	-	None	0027 30fd 30fd	0027 30fd 30fc	0
+C	-	None	0027 30fd 30fd	0027 30fc 309d	0
+C	-	None	0027 30fd 30fd	0027 30fc 30fd	0
+C	-	None	0027 30fd 30fd	0027 30fc 30fc	0
+C	-	None	0027 30fd 30fd	0027 309d 0061	-1
+C	-	None	0027 30fd 30fd	0027 30fd 0061	-1
+C	-	None	0027 30fd 30fd	0027 309e 0061	-1
+C	-	None	0027 30fd 30fd	0027 30fe 0061	-1
+C	-	None	0027 30fd 30fd	0027 3005 0061	-1
+C	-	None	0027 30fd 30fd	0027 30fc 0061	-1
+C	-	None	0027 30fd 309e	0027 30fd 30fe	0
+C	-	None	0027 30fd 309e	0027 30fd 30fc	1
+C	-	None	0027 30fd 309e	0027 30fc 309d	1
+C	-	None	0027 30fd 309e	0027 30fc 30fd	1
+C	-	None	0027 30fd 309e	0027 30fc 309e	0
+C	-	None	0027 30fd 309e	0027 30fc 30fe	0
+C	-	None	0027 30fd 309e	0027 30fc 30fc	1
+C	-	None	0027 30fd 309e	0027 309d 0061	-1
+C	-	None	0027 30fd 309e	0027 30fd 0061	-1
+C	-	None	0027 30fd 309e	0027 309e 0061	-1
+C	-	None	0027 30fd 309e	0027 30fe 0061	-1
+C	-	None	0027 30fd 309e	0027 3005 0061	-1
+C	-	None	0027 30fd 309e	0027 30fc 0061	-1
+C	-	None	0027 30fd 30fe	0027 30fd 30fc	1
+C	-	None	0027 30fd 30fe	0027 30fc 309d	1
+C	-	None	0027 30fd 30fe	0027 30fc 30fd	1
+C	-	None	0027 30fd 30fe	0027 30fc 309e	0
+C	-	None	0027 30fd 30fe	0027 30fc 30fe	0
+C	-	None	0027 30fd 30fe	0027 30fc 30fc	1
+C	-	None	0027 30fd 30fe	0027 309d 0061	-1
+C	-	None	0027 30fd 30fe	0027 30fd 0061	-1
+C	-	None	0027 30fd 30fe	0027 309e 0061	-1
+C	-	None	0027 30fd 30fe	0027 30fe 0061	-1
+C	-	None	0027 30fd 30fe	0027 3005 0061	-1
+C	-	None	0027 30fd 30fe	0027 30fc 0061	-1
+C	-	None	0027 30fd 3005	0027 30fd 30fc	1
+C	-	None	0027 30fd 3005	0027 30fc 309d	1
+C	-	None	0027 30fd 3005	0027 30fc 30fd	1
+C	-	None	0027 30fd 3005	0027 30fc 309e	1
+C	-	None	0027 30fd 3005	0027 30fc 30fe	1
+C	-	None	0027 30fd 3005	0027 30fc 3005	0
+C	-	None	0027 30fd 3005	0027 30fc 30fc	1
+C	-	None	0027 30fd 3005	0027 309d 0061	-1
+C	-	None	0027 30fd 3005	0027 30fd 0061	-1
+C	-	None	0027 30fd 3005	0027 309e 0061	-1
+C	-	None	0027 30fd 3005	0027 30fe 0061	-1
+C	-	None	0027 30fd 3005	0027 3005 0061	-1
+C	-	None	0027 30fd 3005	0027 30fc 0061	-1
+C	-	None	0027 30fd 30fc	0027 30fc 309d	0
+C	-	None	0027 30fd 30fc	0027 30fc 30fd	0
+C	-	None	0027 30fd 30fc	0027 30fc 30fc	0
+C	-	None	0027 30fd 30fc	0027 309d 0061	-1
+C	-	None	0027 30fd 30fc	0027 30fd 0061	-1
+C	-	None	0027 30fd 30fc	0027 309e 0061	-1
+C	-	None	0027 30fd 30fc	0027 30fe 0061	-1
+C	-	None	0027 30fd 30fc	0027 3005 0061	-1
+C	-	None	0027 30fd 30fc	0027 30fc 0061	-1
+C	-	None	0027 309e 309d	0027 309e 30fd	0
+C	-	None	0027 309e 309d	0027 309e 30fc	0
+C	-	None	0027 309e 309d	0027 30fe 309d	0
+C	-	None	0027 309e 309d	0027 30fe 30fd	0
+C	-	None	0027 309e 309d	0027 30fe 30fc	0
+C	-	None	0027 309e 309d	0027 309d 0061	-1
+C	-	None	0027 309e 309d	0027 30fd 0061	-1
+C	-	None	0027 309e 309d	0027 309e 0061	-1
+C	-	None	0027 309e 309d	0027 30fe 0061	-1
+C	-	None	0027 309e 309d	0027 3005 0061	-1
+C	-	None	0027 309e 309d	0027 30fc 0061	-1
+C	-	None	0027 309e 30fd	0027 309e 30fc	0
+C	-	None	0027 309e 30fd	0027 30fe 309d	0
+C	-	None	0027 309e 30fd	0027 30fe 30fd	0
+C	-	None	0027 309e 30fd	0027 30fe 30fc	0
+C	-	None	0027 309e 30fd	0027 309d 0061	-1
+C	-	None	0027 309e 30fd	0027 30fd 0061	-1
+C	-	None	0027 309e 30fd	0027 309e 0061	-1
+C	-	None	0027 309e 30fd	0027 30fe 0061	-1
+C	-	None	0027 309e 30fd	0027 3005 0061	-1
+C	-	None	0027 309e 30fd	0027 30fc 0061	-1
+C	-	None	0027 309e 309e	0027 309e 30fe	0
+C	-	None	0027 309e 309e	0027 309e 30fc	1
+C	-	None	0027 309e 309e	0027 30fe 309e	0
+C	-	None	0027 309e 309e	0027 30fe 30fe	0
+C	-	None	0027 309e 309e	0027 30fe 30fc	1
+C	-	None	0027 309e 309e	0027 309d 0061	-1
+C	-	None	0027 309e 309e	0027 30fd 0061	-1
+C	-	None	0027 309e 309e	0027 309e 0061	-1
+C	-	None	0027 309e 309e	0027 30fe 0061	-1
+C	-	None	0027 309e 309e	0027 3005 0061	-1
+C	-	None	0027 309e 309e	0027 30fc 0061	-1
+C	-	None	0027 309e 30fe	0027 309e 30fc	1
+C	-	None	0027 309e 30fe	0027 30fe 309e	0
+C	-	None	0027 309e 30fe	0027 30fe 30fe	0
+C	-	None	0027 309e 30fe	0027 30fe 30fc	1
+C	-	None	0027 309e 30fe	0027 309d 0061	-1
+C	-	None	0027 309e 30fe	0027 30fd 0061	-1
+C	-	None	0027 309e 30fe	0027 309e 0061	-1
+C	-	None	0027 309e 30fe	0027 30fe 0061	-1
+C	-	None	0027 309e 30fe	0027 3005 0061	-1
+C	-	None	0027 309e 30fe	0027 30fc 0061	-1
+C	-	None	0027 309e 3005	0027 309e 30fc	1
+C	-	None	0027 309e 3005	0027 30fe 3005	0
+C	-	None	0027 309e 3005	0027 30fe 30fc	1
+C	-	None	0027 309e 3005	0027 309d 0061	-1
+C	-	None	0027 309e 3005	0027 30fd 0061	-1
+C	-	None	0027 309e 3005	0027 309e 0061	-1
+C	-	None	0027 309e 3005	0027 30fe 0061	-1
+C	-	None	0027 309e 3005	0027 3005 0061	-1
+C	-	None	0027 309e 3005	0027 30fc 0061	-1
+C	-	None	0027 309e 30fc	0027 30fe 309d	0
+C	-	None	0027 309e 30fc	0027 30fe 30fd	0
+C	-	None	0027 309e 30fc	0027 30fe 309e	-1
+C	-	None	0027 309e 30fc	0027 30fe 30fe	-1
+C	-	None	0027 309e 30fc	0027 30fe 3005	-1
+C	-	None	0027 309e 30fc	0027 30fe 30fc	0
+C	-	None	0027 309e 30fc	0027 309d 0061	-1
+C	-	None	0027 309e 30fc	0027 30fd 0061	-1
+C	-	None	0027 309e 30fc	0027 309e 0061	-1
+C	-	None	0027 309e 30fc	0027 30fe 0061	-1
+C	-	None	0027 309e 30fc	0027 3005 0061	-1
+C	-	None	0027 309e 30fc	0027 30fc 0061	-1
+C	-	None	0027 30fe 309d	0027 30fe 30fd	0
+C	-	None	0027 30fe 309d	0027 30fe 30fc	0
+C	-	None	0027 30fe 309d	0027 309d 0061	-1
+C	-	None	0027 30fe 309d	0027 30fd 0061	-1
+C	-	None	0027 30fe 309d	0027 309e 0061	-1
+C	-	None	0027 30fe 309d	0027 30fe 0061	-1
+C	-	None	0027 30fe 309d	0027 3005 0061	-1
+C	-	None	0027 30fe 309d	0027 30fc 0061	-1
+C	-	None	0027 30fe 30fd	0027 30fe 30fc	0
+C	-	None	0027 30fe 30fd	0027 309d 0061	-1
+C	-	None	0027 30fe 30fd	0027 30fd 0061	-1
+C	-	None	0027 30fe 30fd	0027 309e 0061	-1
+C	-	None	0027 30fe 30fd	0027 30fe 0061	-1
+C	-	None	0027 30fe 30fd	0027 3005 0061	-1
+C	-	None	0027 30fe 30fd	0027 30fc 0061	-1
+C	-	None	0027 30fe 309e	0027 30fe 30fe	0
+C	-	None	0027 30fe 309e	0027 30fe 30fc	1
+C	-	None	0027 30fe 309e	0027 309d 0061	-1
+C	-	None	0027 30fe 309e	0027 30fd 0061	-1
+C	-	None	0027 30fe 309e	0027 309e 0061	-1
+C	-	None	0027 30fe 309e	0027 30fe 0061	-1
+C	-	None	0027 30fe 309e	0027 3005 0061	-1
+C	-	None	0027 30fe 309e	0027 30fc 0061	-1
+C	-	None	0027 30fe 30fe	0027 30fe 30fc	1
+C	-	None	0027 30fe 30fe	0027 309d 0061	-1
+C	-	None	0027 30fe 30fe	0027 30fd 0061	-1
+C	-	None	0027 30fe 30fe	0027 309e 0061	-1
+C	-	None	0027 30fe 30fe	0027 30fe 0061	-1
+C	-	None	0027 30fe 30fe	0027 3005 0061	-1
+C	-	None	0027 30fe 30fe	0027 30fc 0061	-1
+C	-	None	0027 30fe 3005	0027 30fe 30fc	1
+C	-	None	0027 30fe 3005	0027 309d 0061	-1
+C	-	None	0027 30fe 3005	0027 30fd 0061	-1
+C	-	None	0027 30fe 3005	0027 309e 0061	-1
+C	-	None	0027 30fe 3005	0027 30fe 0061	-1
+C	-	None	0027 30fe 3005	0027 3005 0061	-1
+C	-	None	0027 30fe 3005	0027 30fc 0061	-1
+C	-	None	0027 30fe 30fc	0027 309d 0061	-1
+C	-	None	0027 30fe 30fc	0027 30fd 0061	-1
+C	-	None	0027 30fe 30fc	0027 309e 0061	-1
+C	-	None	0027 30fe 30fc	0027 30fe 0061	-1
+C	-	None	0027 30fe 30fc	0027 3005 0061	-1
+C	-	None	0027 30fe 30fc	0027 30fc 0061	-1
+C	-	None	0027 3005 309d	0027 3005 30fd	0
+C	-	None	0027 3005 309d	0027 3005 30fc	0
+C	-	None	0027 3005 309d	0027 309d 0061	-1
+C	-	None	0027 3005 309d	0027 30fd 0061	-1
+C	-	None	0027 3005 309d	0027 309e 0061	-1
+C	-	None	0027 3005 309d	0027 30fe 0061	-1
+C	-	None	0027 3005 309d	0027 3005 0061	-1
+C	-	None	0027 3005 309d	0027 30fc 0061	-1
+C	-	None	0027 3005 30fd	0027 3005 30fc	0
+C	-	None	0027 3005 30fd	0027 309d 0061	-1
+C	-	None	0027 3005 30fd	0027 30fd 0061	-1
+C	-	None	0027 3005 30fd	0027 309e 0061	-1
+C	-	None	0027 3005 30fd	0027 30fe 0061	-1
+C	-	None	0027 3005 30fd	0027 3005 0061	-1
+C	-	None	0027 3005 30fd	0027 30fc 0061	-1
+C	-	None	0027 3005 309e	0027 3005 30fe	0
+C	-	None	0027 3005 309e	0027 3005 30fc	1
+C	-	None	0027 3005 309e	0027 309d 0061	-1
+C	-	None	0027 3005 309e	0027 30fd 0061	-1
+C	-	None	0027 3005 309e	0027 309e 0061	-1
+C	-	None	0027 3005 309e	0027 30fe 0061	-1
+C	-	None	0027 3005 309e	0027 3005 0061	-1
+C	-	None	0027 3005 309e	0027 30fc 0061	-1
+C	-	None	0027 3005 30fe	0027 3005 30fc	1
+C	-	None	0027 3005 30fe	0027 309d 0061	-1
+C	-	None	0027 3005 30fe	0027 30fd 0061	-1
+C	-	None	0027 3005 30fe	0027 309e 0061	-1
+C	-	None	0027 3005 30fe	0027 30fe 0061	-1
+C	-	None	0027 3005 30fe	0027 3005 0061	-1
+C	-	None	0027 3005 30fe	0027 30fc 0061	-1
+C	-	None	0027 3005 3005	0027 3005 30fc	1
+C	-	None	0027 3005 3005	0027 309d 0061	-1
+C	-	None	0027 3005 3005	0027 30fd 0061	-1
+C	-	None	0027 3005 3005	0027 309e 0061	-1
+C	-	None	0027 3005 3005	0027 30fe 0061	-1
+C	-	None	0027 3005 3005	0027 3005 0061	-1
+C	-	None	0027 3005 3005	0027 30fc 0061	-1
+C	-	None	0027 3005 30fc	0027 309d 0061	-1
+C	-	None	0027 3005 30fc	0027 30fd 0061	-1
+C	-	None	0027 3005 30fc	0027 309e 0061	-1
+C	-	None	0027 3005 30fc	0027 30fe 0061	-1
+C	-	None	0027 3005 30fc	0027 3005 0061	-1
+C	-	None	0027 3005 30fc	0027 30fc 0061	-1
+C	-	None	0027 30fc 309d	0027 30fc 30fd	0
+C	-	None	0027 30fc 309d	0027 30fc 30fc	0
+C	-	None	0027 30fc 309d	0027 309d 0061	-1
+C	-	None	0027 30fc 309d	0027 30fd 0061	-1
+C	-	None	0027 30fc 309d	0027 309e 0061	-1
+C	-	None	0027 30fc 309d	0027 30fe 0061	-1
+C	-	None	0027 30fc 309d	0027 3005 0061	-1
+C	-	None	0027 30fc 309d	0027 30fc 0061	-1
+C	-	None	0027 30fc 30fd	0027 30fc 30fc	0
+C	-	None	0027 30fc 30fd	0027 309d 0061	-1
+C	-	None	0027 30fc 30fd	0027 30fd 0061	-1
+C	-	None	0027 30fc 30fd	0027 309e 0061	-1
+C	-	None	0027 30fc 30fd	0027 30fe 0061	-1
+C	-	None	0027 30fc 30fd	0027 3005 0061	-1
+C	-	None	0027 30fc 30fd	0027 30fc 0061	-1
+C	-	None	0027 30fc 309e	0027 30fc 30fe	0
+C	-	None	0027 30fc 309e	0027 30fc 30fc	1
+C	-	None	0027 30fc 309e	0027 309d 0061	-1
+C	-	None	0027 30fc 309e	0027 30fd 0061	-1
+C	-	None	0027 30fc 309e	0027 309e 0061	-1
+C	-	None	0027 30fc 309e	0027 30fe 0061	-1
+C	-	None	0027 30fc 309e	0027 3005 0061	-1
+C	-	None	0027 30fc 309e	0027 30fc 0061	-1
+C	-	None	0027 30fc 30fe	0027 30fc 30fc	1
+C	-	None	0027 30fc 30fe	0027 309d 0061	-1
+C	-	None	0027 30fc 30fe	0027 30fd 0061	-1
+C	-	None	0027 30fc 30fe	0027 309e 0061	-1
+C	-	None	0027 30fc 30fe	0027 30fe 0061	-1
+C	-	None	0027 30fc 30fe	0027 3005 0061	-1
+C	-	None	0027 30fc 30fe	0027 30fc 0061	-1
+C	-	None	0027 30fc 3005	0027 30fc 30fc	1
+C	-	None	0027 30fc 3005	0027 309d 0061	-1
+C	-	None	0027 30fc 3005	0027 30fd 0061	-1
+C	-	None	0027 30fc 3005	0027 309e 0061	-1
+C	-	None	0027 30fc 3005	0027 30fe 0061	-1
+C	-	None	0027 30fc 3005	0027 3005 0061	-1
+C	-	None	0027 30fc 3005	0027 30fc 0061	-1
+C	-	None	0027 30fc 30fc	0027 309d 0061	-1
+C	-	None	0027 30fc 30fc	0027 30fd 0061	-1
+C	-	None	0027 30fc 30fc	0027 309e 0061	-1
+C	-	None	0027 30fc 30fc	0027 30fe 0061	-1
+C	-	None	0027 30fc 30fc	0027 3005 0061	-1
+C	-	None	0027 30fc 30fc	0027 30fc 0061	-1
+C	-	None	0027 309d 0061	0027 30fd 0061	0
+C	-	None	0027 309d 0061	0027 30fc 0061	0
+C	-	None	0027 30fd 0061	0027 30fc 0061	0
+C	-	None	0027 309e 0061	0027 30fe 0061	0
+C	-	None	002d 0061 309d	002d 0061 30fd	0
+C	-	None	002d 0061 309d	002d 0061 30fc	0
+C	-	None	002d 0061 30fd	002d 0061 30fc	0
+C	-	None	002d 0061 309e	002d 0061 30fe	0
+C	-	None	002d 0061 309d 309d	002d 0061 309d 30fd	0
+C	-	None	002d 0061 309d 309d	002d 0061 309d 30fc	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fd 309d	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fd 30fd	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fd 30fc	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fc 309d	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 309d 309d	002d 0061 309d 0061	0
+C	-	None	002d 0061 309d 309d	002d 0061 30fd 0061	0
+C	-	None	002d 0061 309d 309d	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 309d	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 309d	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 309d	002d 0061 30fc 0061	0
+C	-	None	002d 0061 309d 30fd	002d 0061 309d 30fc	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fd 309d	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fd 30fd	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fd 30fc	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fc 309d	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 309d 30fd	002d 0061 309d 0061	0
+C	-	None	002d 0061 309d 30fd	002d 0061 30fd 0061	0
+C	-	None	002d 0061 309d 30fd	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 30fd	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 30fd	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 30fd	002d 0061 30fc 0061	0
+C	-	None	002d 0061 309d 309e	002d 0061 309d 30fe	0
+C	-	None	002d 0061 309d 309e	002d 0061 309d 30fc	1
+C	-	None	002d 0061 309d 309e	002d 0061 30fd 309e	0
+C	-	None	002d 0061 309d 309e	002d 0061 30fd 30fe	0
+C	-	None	002d 0061 309d 309e	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 309d 309e	002d 0061 30fc 309d	1
+C	-	None	002d 0061 309d 309e	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 309d 309e	002d 0061 30fc 309e	0
+C	-	None	002d 0061 309d 309e	002d 0061 30fc 30fe	0
+C	-	None	002d 0061 309d 309e	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 309d 309e	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 309e	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 309e	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 30fe	002d 0061 309d 30fc	1
+C	-	None	002d 0061 309d 30fe	002d 0061 30fd 309e	0
+C	-	None	002d 0061 309d 30fe	002d 0061 30fd 30fe	0
+C	-	None	002d 0061 309d 30fe	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 309d 30fe	002d 0061 30fc 309d	1
+C	-	None	002d 0061 309d 30fe	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 309d 30fe	002d 0061 30fc 309e	0
+C	-	None	002d 0061 309d 30fe	002d 0061 30fc 30fe	0
+C	-	None	002d 0061 309d 30fe	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 309d 30fe	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 30fe	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 30fe	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 3005	002d 0061 309d 30fc	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fd 3005	0
+C	-	None	002d 0061 309d 3005	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 309d	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 309e	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 30fe	1
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 3005	0
+C	-	None	002d 0061 309d 3005	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 309d 3005	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 3005	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 3005	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 309d	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 30fd	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 309e	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 30fe	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 3005	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 30fc	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fc 309d	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 309d 30fc	002d 0061 309d 0061	0
+C	-	None	002d 0061 309d 30fc	002d 0061 30fd 0061	0
+C	-	None	002d 0061 309d 30fc	002d 0061 309e 0061	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309d 30fc	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fd 30fd	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fd 30fc	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fc 309d	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 30fd 309d	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fd 309d	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fd 309d	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 309d	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 309d	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 309d	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fd 30fc	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fc 309d	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fd 30fd	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 30fd	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 30fd	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fd 309e	002d 0061 30fd 30fe	0
+C	-	None	002d 0061 30fd 309e	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 30fd 309e	002d 0061 30fc 309d	1
+C	-	None	002d 0061 30fd 309e	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 30fd 309e	002d 0061 30fc 309e	0
+C	-	None	002d 0061 30fd 309e	002d 0061 30fc 30fe	0
+C	-	None	002d 0061 30fd 309e	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fd 309e	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 309e	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 309e	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fc 309d	1
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fc 309e	0
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fc 30fe	0
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fd 30fe	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 30fe	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 30fe	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fd 30fc	1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 309d	1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 30fd	1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 309e	1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 30fe	1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 3005	0
+C	-	None	002d 0061 30fd 3005	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fd 3005	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 3005	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 3005	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fc 309d	0
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 30fd 30fc	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fd 30fc	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fd 30fc	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fd 30fc	002d 0061 30fc 0061	0
+C	-	None	002d 0061 309e 309d	002d 0061 309e 30fd	0
+C	-	None	002d 0061 309e 309d	002d 0061 309e 30fc	0
+C	-	None	002d 0061 309e 309d	002d 0061 30fe 309d	0
+C	-	None	002d 0061 309e 309d	002d 0061 30fe 30fd	0
+C	-	None	002d 0061 309e 309d	002d 0061 30fe 30fc	0
+C	-	None	002d 0061 309e 309d	002d 0061 309e 0061	0
+C	-	None	002d 0061 309e 309d	002d 0061 30fe 0061	0
+C	-	None	002d 0061 309e 309d	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309e 30fd	002d 0061 309e 30fc	0
+C	-	None	002d 0061 309e 30fd	002d 0061 30fe 309d	0
+C	-	None	002d 0061 309e 30fd	002d 0061 30fe 30fd	0
+C	-	None	002d 0061 309e 30fd	002d 0061 30fe 30fc	0
+C	-	None	002d 0061 309e 30fd	002d 0061 309e 0061	0
+C	-	None	002d 0061 309e 30fd	002d 0061 30fe 0061	0
+C	-	None	002d 0061 309e 30fd	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309e 309e	002d 0061 309e 30fe	0
+C	-	None	002d 0061 309e 309e	002d 0061 309e 30fc	1
+C	-	None	002d 0061 309e 309e	002d 0061 30fe 309e	0
+C	-	None	002d 0061 309e 309e	002d 0061 30fe 30fe	0
+C	-	None	002d 0061 309e 309e	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 309e 309e	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309e 30fe	002d 0061 309e 30fc	1
+C	-	None	002d 0061 309e 30fe	002d 0061 30fe 309e	0
+C	-	None	002d 0061 309e 30fe	002d 0061 30fe 30fe	0
+C	-	None	002d 0061 309e 30fe	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 309e 30fe	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309e 3005	002d 0061 309e 30fc	1
+C	-	None	002d 0061 309e 3005	002d 0061 30fe 3005	0
+C	-	None	002d 0061 309e 3005	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 309e 3005	002d 0061 3005 0061	-1
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 309d	0
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 30fd	0
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 309e	-1
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 30fe	-1
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 3005	-1
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 30fc	0
+C	-	None	002d 0061 309e 30fc	002d 0061 309e 0061	0
+C	-	None	002d 0061 309e 30fc	002d 0061 30fe 0061	0
+C	-	None	002d 0061 309e 30fc	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 309d	002d 0061 30fe 30fd	0
+C	-	None	002d 0061 30fe 309d	002d 0061 30fe 30fc	0
+C	-	None	002d 0061 30fe 309d	002d 0061 309e 0061	0
+C	-	None	002d 0061 30fe 309d	002d 0061 30fe 0061	0
+C	-	None	002d 0061 30fe 309d	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 30fd	002d 0061 30fe 30fc	0
+C	-	None	002d 0061 30fe 30fd	002d 0061 309e 0061	0
+C	-	None	002d 0061 30fe 30fd	002d 0061 30fe 0061	0
+C	-	None	002d 0061 30fe 30fd	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 309e	002d 0061 30fe 30fe	0
+C	-	None	002d 0061 30fe 309e	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 30fe 309e	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 30fe	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 30fe 30fe	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 3005	002d 0061 30fe 30fc	1
+C	-	None	002d 0061 30fe 3005	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fe 30fc	002d 0061 309e 0061	0
+C	-	None	002d 0061 30fe 30fc	002d 0061 30fe 0061	0
+C	-	None	002d 0061 30fe 30fc	002d 0061 3005 0061	-1
+C	-	None	002d 0061 3005 309d	002d 0061 3005 30fd	0
+C	-	None	002d 0061 3005 309d	002d 0061 3005 30fc	0
+C	-	None	002d 0061 3005 309d	002d 0061 3005 0061	0
+C	-	None	002d 0061 3005 30fd	002d 0061 3005 30fc	0
+C	-	None	002d 0061 3005 30fd	002d 0061 3005 0061	0
+C	-	None	002d 0061 3005 309e	002d 0061 3005 30fe	0
+C	-	None	002d 0061 3005 309e	002d 0061 3005 30fc	1
+C	-	None	002d 0061 3005 30fe	002d 0061 3005 30fc	1
+C	-	None	002d 0061 3005 3005	002d 0061 3005 30fc	1
+C	-	None	002d 0061 3005 30fc	002d 0061 3005 0061	0
+C	-	None	002d 0061 30fc 309d	002d 0061 30fc 30fd	0
+C	-	None	002d 0061 30fc 309d	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 30fc 309d	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fc 309d	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fc 309d	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 309d	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 309d	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 309d	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fc 30fd	002d 0061 30fc 30fc	0
+C	-	None	002d 0061 30fc 30fd	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fc 30fd	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fc 30fd	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 30fd	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 30fd	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 30fd	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fc 309e	002d 0061 30fc 30fe	0
+C	-	None	002d 0061 30fc 309e	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fc 309e	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 309e	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 309e	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 30fe	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fc 30fe	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 30fe	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 30fe	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 3005	002d 0061 30fc 30fc	1
+C	-	None	002d 0061 30fc 3005	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 3005	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 3005	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 30fc	002d 0061 309d 0061	0
+C	-	None	002d 0061 30fc 30fc	002d 0061 30fd 0061	0
+C	-	None	002d 0061 30fc 30fc	002d 0061 309e 0061	-1
+C	-	None	002d 0061 30fc 30fc	002d 0061 30fe 0061	-1
+C	-	None	002d 0061 30fc 30fc	002d 0061 3005 0061	-1
+C	-	None	002d 0061 30fc 30fc	002d 0061 30fc 0061	0
+C	-	None	002d 0061 309d 0061	002d 0061 30fd 0061	0
+C	-	None	002d 0061 309d 0061	002d 0061 30fc 0061	0
+C	-	None	002d 0061 30fd 0061	002d 0061 30fc 0061	0
+C	-	None	002d 0061 309e 0061	002d 0061 30fe 0061	0
+C	-	None	0061 002d 309d	0061 002d 30fd	0
+C	-	None	0061 002d 309d	0061 002d 30fc	0
+C	-	None	0061 002d 30fd	0061 002d 30fc	0
+C	-	None	0061 002d 309e	0061 002d 30fe	0
+C	-	None	0061 002d 309d 309d	0061 002d 309d 30fd	0
+C	-	None	0061 002d 309d 309d	0061 002d 309d 30fc	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fd 309d	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fd 30fd	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fd 30fc	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fc 309d	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 309d 309d	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 309d 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 309d 30fc	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fd 309d	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fd 30fd	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fd 30fc	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fc 309d	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 309d 30fd	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 309d 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 309d 30fe	0
+C	-	None	0061 002d 309d 309e	0061 002d 309d 30fc	1
+C	-	None	0061 002d 309d 309e	0061 002d 30fd 309e	0
+C	-	None	0061 002d 309d 309e	0061 002d 30fd 30fe	0
+C	-	None	0061 002d 309d 309e	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 309d	1
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 309e	0
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 30fe	0
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 309d 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 309d 30fc	1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fd 309e	0
+C	-	None	0061 002d 309d 30fe	0061 002d 30fd 30fe	0
+C	-	None	0061 002d 309d 30fe	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 309d	1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 309e	0
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 30fe	0
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 309d 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 309d 30fc	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fd 3005	0
+C	-	None	0061 002d 309d 3005	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 309d	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 309e	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 30fe	1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 3005	0
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 309d 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 309d	0
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 30fd	0
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 309e	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 30fe	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 3005	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 30fc	0
+C	-	None	0061 002d 309d 30fc	0061 002d 30fc 309d	0
+C	-	None	0061 002d 309d 30fc	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 309d 30fc	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 309d 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309d 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 30fd 30fd	0
+C	-	None	0061 002d 30fd 309d	0061 002d 30fd 30fc	0
+C	-	None	0061 002d 30fd 309d	0061 002d 30fc 309d	0
+C	-	None	0061 002d 30fd 309d	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 30fd 309d	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 30fd 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fd 30fc	0
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fc 309d	0
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 30fd 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fd 30fe	0
+C	-	None	0061 002d 30fd 309e	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 309d	1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 309e	0
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 30fe	0
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fd 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 309d	1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 309e	0
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 30fe	0
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fd 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fd 30fc	1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 309d	1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 30fd	1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 309e	1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 30fe	1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 3005	0
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fd 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fc 309d	0
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 30fd 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fd 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 309e 30fd	0
+C	-	None	0061 002d 309e 309d	0061 002d 309e 30fc	0
+C	-	None	0061 002d 309e 309d	0061 002d 30fe 309d	0
+C	-	None	0061 002d 309e 309d	0061 002d 30fe 30fd	0
+C	-	None	0061 002d 309e 309d	0061 002d 30fe 30fc	0
+C	-	None	0061 002d 309e 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 309e 30fc	0
+C	-	None	0061 002d 309e 30fd	0061 002d 30fe 309d	0
+C	-	None	0061 002d 309e 30fd	0061 002d 30fe 30fd	0
+C	-	None	0061 002d 309e 30fd	0061 002d 30fe 30fc	0
+C	-	None	0061 002d 309e 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 309e 30fe	0
+C	-	None	0061 002d 309e 309e	0061 002d 309e 30fc	1
+C	-	None	0061 002d 309e 309e	0061 002d 30fe 309e	0
+C	-	None	0061 002d 309e 309e	0061 002d 30fe 30fe	0
+C	-	None	0061 002d 309e 309e	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 309e 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 309e 30fc	1
+C	-	None	0061 002d 309e 30fe	0061 002d 30fe 309e	0
+C	-	None	0061 002d 309e 30fe	0061 002d 30fe 30fe	0
+C	-	None	0061 002d 309e 30fe	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 309e 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 309e 30fc	1
+C	-	None	0061 002d 309e 3005	0061 002d 30fe 3005	0
+C	-	None	0061 002d 309e 3005	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 309e 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 309d	0
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 30fd	0
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 309e	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 30fe	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 3005	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 30fc	0
+C	-	None	0061 002d 309e 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 309e 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 30fe 30fd	0
+C	-	None	0061 002d 30fe 309d	0061 002d 30fe 30fc	0
+C	-	None	0061 002d 30fe 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 30fe 30fc	0
+C	-	None	0061 002d 30fe 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 30fe 30fe	0
+C	-	None	0061 002d 30fe 309e	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 30fe 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 30fe 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 30fe 30fc	1
+C	-	None	0061 002d 30fe 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fe 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 3005 30fd	0
+C	-	None	0061 002d 3005 309d	0061 002d 3005 30fc	0
+C	-	None	0061 002d 3005 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 3005 30fc	0
+C	-	None	0061 002d 3005 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 3005 30fe	0
+C	-	None	0061 002d 3005 309e	0061 002d 3005 30fc	1
+C	-	None	0061 002d 3005 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 3005 30fc	1
+C	-	None	0061 002d 3005 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 3005 30fc	1
+C	-	None	0061 002d 3005 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 3005 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 30fc 30fd	0
+C	-	None	0061 002d 30fc 309d	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 30fc 309d	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 309d	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 30fc 30fc	0
+C	-	None	0061 002d 30fc 30fd	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 30fd	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 30fc 30fe	0
+C	-	None	0061 002d 30fc 309e	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fc 309e	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 309e	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fc 30fe	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 30fe	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 30fc 30fc	1
+C	-	None	0061 002d 30fc 3005	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 3005	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 309d 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 30fd 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 309e 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 30fe 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 3005 0061	-1
+C	-	None	0061 002d 30fc 30fc	0061 002d 30fc 0061	-1
+C	-	None	0061 002d 309d 0061	0061 002d 30fd 0061	0
+C	-	None	0061 002d 309d 0061	0061 002d 30fc 0061	0
+C	-	None	0061 002d 30fd 0061	0061 002d 30fc 0061	0
+C	-	None	0061 002d 309e 0061	0061 002d 30fe 0061	0
+C	-	None	3042 002d 309d	3042 002d 30fd	0
+C	-	None	3042 002d 309d	3042 002d 30fc	0
+C	-	None	3042 002d 30fd	3042 002d 30fc	0
+C	-	None	3042 002d 309e	3042 002d 30fe	0
+C	-	None	3042 002d 309d 309d	3042 002d 309d 30fd	0
+C	-	None	3042 002d 309d 309d	3042 002d 309d 30fc	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fd 309d	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fd 30fd	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fd 30fc	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fc 309d	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 309d 309d	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 309d 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 309d 30fc	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fd 309d	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fd 30fd	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fd 30fc	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fc 309d	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 309d 30fd	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 309d 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 309d 30fe	0
+C	-	None	3042 002d 309d 309e	3042 002d 309d 30fc	1
+C	-	None	3042 002d 309d 309e	3042 002d 30fd 309e	0
+C	-	None	3042 002d 309d 309e	3042 002d 30fd 30fe	0
+C	-	None	3042 002d 309d 309e	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 309d	1
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 309e	0
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 30fe	0
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 309d 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 309d 30fc	1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fd 309e	0
+C	-	None	3042 002d 309d 30fe	3042 002d 30fd 30fe	0
+C	-	None	3042 002d 309d 30fe	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 309d	1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 309e	0
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 30fe	0
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 309d 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 309d 30fc	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fd 3005	0
+C	-	None	3042 002d 309d 3005	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 309d	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 309e	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 30fe	1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 3005	0
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 309d 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 309d	0
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 30fd	0
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 309e	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 30fe	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 3005	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 30fc	0
+C	-	None	3042 002d 309d 30fc	3042 002d 30fc 309d	0
+C	-	None	3042 002d 309d 30fc	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 309d 30fc	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 309d 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309d 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 30fd 30fd	0
+C	-	None	3042 002d 30fd 309d	3042 002d 30fd 30fc	0
+C	-	None	3042 002d 30fd 309d	3042 002d 30fc 309d	0
+C	-	None	3042 002d 30fd 309d	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 30fd 309d	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 30fd 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fd 30fc	0
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fc 309d	0
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 30fd 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fd 30fe	0
+C	-	None	3042 002d 30fd 309e	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 309d	1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 309e	0
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 30fe	0
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fd 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 309d	1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 309e	0
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 30fe	0
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fd 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fd 30fc	1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 309d	1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 30fd	1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 309e	1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 30fe	1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 3005	0
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fd 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fc 309d	0
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 30fd 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fd 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 309e 30fd	0
+C	-	None	3042 002d 309e 309d	3042 002d 309e 30fc	0
+C	-	None	3042 002d 309e 309d	3042 002d 30fe 309d	0
+C	-	None	3042 002d 309e 309d	3042 002d 30fe 30fd	0
+C	-	None	3042 002d 309e 309d	3042 002d 30fe 30fc	0
+C	-	None	3042 002d 309e 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 309e 30fc	0
+C	-	None	3042 002d 309e 30fd	3042 002d 30fe 309d	0
+C	-	None	3042 002d 309e 30fd	3042 002d 30fe 30fd	0
+C	-	None	3042 002d 309e 30fd	3042 002d 30fe 30fc	0
+C	-	None	3042 002d 309e 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 309e 30fe	0
+C	-	None	3042 002d 309e 309e	3042 002d 309e 30fc	1
+C	-	None	3042 002d 309e 309e	3042 002d 30fe 309e	0
+C	-	None	3042 002d 309e 309e	3042 002d 30fe 30fe	0
+C	-	None	3042 002d 309e 309e	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 309e 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 309e 30fc	1
+C	-	None	3042 002d 309e 30fe	3042 002d 30fe 309e	0
+C	-	None	3042 002d 309e 30fe	3042 002d 30fe 30fe	0
+C	-	None	3042 002d 309e 30fe	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 309e 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 309e 30fc	1
+C	-	None	3042 002d 309e 3005	3042 002d 30fe 3005	0
+C	-	None	3042 002d 309e 3005	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 309e 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 309d	0
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 30fd	0
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 309e	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 30fe	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 3005	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 30fc	0
+C	-	None	3042 002d 309e 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 309e 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 30fe 30fd	0
+C	-	None	3042 002d 30fe 309d	3042 002d 30fe 30fc	0
+C	-	None	3042 002d 30fe 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 30fe 30fc	0
+C	-	None	3042 002d 30fe 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 30fe 30fe	0
+C	-	None	3042 002d 30fe 309e	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 30fe 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 30fe 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 30fe 30fc	1
+C	-	None	3042 002d 30fe 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fe 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 3005 30fd	0
+C	-	None	3042 002d 3005 309d	3042 002d 3005 30fc	0
+C	-	None	3042 002d 3005 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 3005 30fc	0
+C	-	None	3042 002d 3005 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 3005 30fe	0
+C	-	None	3042 002d 3005 309e	3042 002d 3005 30fc	1
+C	-	None	3042 002d 3005 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 3005 30fc	1
+C	-	None	3042 002d 3005 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 3005 30fc	1
+C	-	None	3042 002d 3005 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 3005 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 30fc 30fd	0
+C	-	None	3042 002d 30fc 309d	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 30fc 309d	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 309d	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 30fc 30fc	0
+C	-	None	3042 002d 30fc 30fd	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 30fd	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 30fc 30fe	0
+C	-	None	3042 002d 30fc 309e	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fc 309e	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 309e	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fc 30fe	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 30fe	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 30fc 30fc	1
+C	-	None	3042 002d 30fc 3005	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 3005	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 309d 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 30fd 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 309e 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 30fe 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 3005 0061	-1
+C	-	None	3042 002d 30fc 30fc	3042 002d 30fc 0061	-1
+C	-	None	3042 002d 309d 0061	3042 002d 30fd 0061	0
+C	-	None	3042 002d 309d 0061	3042 002d 30fc 0061	0
+C	-	None	3042 002d 30fd 0061	3042 002d 30fc 0061	0
+C	-	None	3042 002d 309e 0061	3042 002d 30fe 0061	0

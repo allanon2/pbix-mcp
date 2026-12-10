@@ -7,10 +7,13 @@ the experiment's residue.py). Groups (the fixture's cause column):
   "a"; NUL's one-unit key equals U+00AD's and "a" + NUL has "a"'s key, so it's FindNLSString's search, not a weight.
 - IndexOf, "FindNLSString: a unit weighing nothing that does not end a letter" (4): U+206A and the unassigned U+3040
   don't end a letter before a mark, while U+200D and U+202B, with the very same key, do.
-- Compare, "U+309F's one-unit key has 01 inside a level" (30): the ligature ゟ's key can't be split into levels, so it
-  weighs as one opaque weight.
-- Compare, "runs of repeat / cho-on marks" (178): e.g. "ヽヽ" = "ーー" on Windows; 176 of them after punctuation or
-  another mark, from the review of 2026-12-01 (x3: the scratch differential's punctuation-before-repeat set).
+- Compare, "runs of repeat / cho-on marks" (14 left of 178; #376 ported the rest): after punctuation, where the run
+  repeats the punctuation's weight.
+- IndexOf, "a value ending in units that weigh nothing, before NUL or a mark" (535, #376): round 1 measured that such a
+  value isn't found before a NUL or a combining mark ("a" + NUL + "b" doesn't find "a" + U+00AD), uniform over the
+  2,533 weightless units (every 50th of its 5,066 cases pinned); round 2's fresh points refuted each rule fitted to it
+  (the experiment's variants.py: the best still misses 179), so it stays open (timeboxed, Ken 2026-12-10).
+- Compare, "the halfwidth voiced mark U+FF9E among repeat marks" (4, #376 round 2).
 """
 import os
 
@@ -41,8 +44,8 @@ CASES = _cases()
 
 
 def test_counts():
-    assert len(CASES) == 236
-    assert sum(1 for c in CASES if c.values[0] == "I") == 28
+    assert len(CASES) == 581          # 236 before #376, which fixed 194 and pinned 539 more
+    assert sum(1 for c in CASES if c.values[0] == "I") == 563
 
 
 @pytest.mark.parametrize("kind, culture, ignore_case, a, b, dotnet", CASES)

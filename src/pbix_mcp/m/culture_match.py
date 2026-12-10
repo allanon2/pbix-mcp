@@ -245,6 +245,11 @@ def _vowel(aw: int) -> int:
     return 2 + (aw - 2) % 8
 
 
+# #376: a repeat mark's diacritic weight where it repeats a unit: ゞ ヾ 05, 々 06, the others the minimum (its table
+# weight is 03 / 05; measured keys, .NET Framework 4.8 GetSortKey, 2026-12-10)
+_MARK_DW = {3: 5, 5: 6}
+
+
 def sort_key(s: str, culture: str, ignore_case: bool, _compare: bool = False) -> tuple:
     """Windows' sort key of ``s`` as its levels' bytes (primary, diacritic, case, East Asian, punctuation), which
     order as .NET Framework's ``CompareInfo.Compare`` does: primary weights concatenated; one diacritic and one case
@@ -255,9 +260,24 @@ def sort_key(s: str, culture: str, ignore_case: bool, _compare: bool = False) ->
     ic = bool(ignore_case)
     prim, dia, case, east, marks, spec = bytearray(), [], [], [], [], bytearray()
     last: Optional[tuple] = None        # the last unit's primary records, when it had weights
+    in_run = False                      # the last unit was a repeat or cho-on mark repeating a kana (#376)
     for ch in _units(s):
         recs = _records(ord(ch), ic)
         if not recs:
+            continue
+        if not (recs[0][0] == _EASTASIA_SPECIAL and recs[0][1] in (0, 1)):
+            in_run = False
+        if _compare and ch == "\u309f":
+            # #376: Compare weighs the ligature ゟ as よ り, and a repeat mark after it repeats nothing (GetSortKey keeps
+            # its own opaque key: measured, 2,278 + 67 cases, 2026-12-10)
+            for u in "\u3088\u308a":
+                for sm, aw, dw, cw, ex in _records(ord(u), ic):
+                    prim += bytes((sm, aw))
+                    dia.append(dw)
+                    case.append(cw)
+                    if ex:
+                        east.append(_east(ex))
+            last = None
             continue
         sm0 = recs[0][0]
         if sm0 == _NONSPACE_MARK:
@@ -275,17 +295,20 @@ def sort_key(s: str, culture: str, ignore_case: bool, _compare: bool = False) ->
                 spec += bytes((pos >> 8, pos & 0xFF, recs[0][1], recs[0][3]))
             last = recs         # a cho-on mark after it repeats it as a primary weight (measured: "‑ー" = 06 85)
             continue
-        if sm0 == _EASTASIA_SPECIAL:
+        if sm0 == _EASTASIA_SPECIAL and recs[0][1] in (0, 1):     # the repeat and cho-on marks (ゟ has weights)
             _sm, aw, dw, cw, _ex = recs[0]
-            if last is not None and len(last) == 1 and last[0][0] == 0xFD and aw == 0:
-                prim += bytes((0x05, last[0][1][2]))      # 々 after an ideograph FD FF hh ll: 05 hh (measured keys)
-                dia.append(dw)
+            dw = _MARK_DW.get(dw, _MIN_DW)
+            if last is not None and len(last) == 1 and last[0][0] == 0xFD:
+                prim += bytes((0x05, last[0][1][2]))      # a mark after an ideograph FD FF hh ll: 05 hh (measured
+                dia.append(dw)                            # keys; ー too, #376)
                 case.append(_MIN_CW)
+                continue                                  # #376: a run of marks repeats the same unit
             elif last is not None and len(last) == 1 and isinstance(last[0][1], int):
                 lsm, law = last[0][0], last[0][1]
                 if lsm == _KANA_SM:
                     w = (lsm, _vowel(law)) if aw == 1 else (lsm, law)
-                    marks.append(b"\x03\x05" if aw == 1 else b"\x03\x04")   # measured keys: 03 05 cho-on, 03 04 repeat
+                    code = b"\x05" if aw == 1 else b"\x04"   # measured keys: 03 05 cho-on, 03 04 repeat
+                    marks.append(code if in_run else b"\x03" + code)   # #376: 03 once per run of marks
                     prev = _east(last[0][4]) if last[0][4] else (b"", b"", b"")
                     east.append((b"", prev[1], prev[2]))      # it is katakana (and wide) as the kana before it
                 else:
@@ -293,6 +316,8 @@ def sort_key(s: str, culture: str, ignore_case: bool, _compare: bool = False) ->
                 prim += bytes(w)
                 dia.append(dw if aw != 1 else _MIN_DW)
                 case.append(_MIN_CW)
+                in_run = True
+                continue                                  # #376: a run of marks repeats the same unit
             else:
                 prim += b"\xff\xff"      # with nothing before it: FF FF, and no diacritic or case weight
             last = None
@@ -335,8 +360,7 @@ def compare(a: str, b: str, culture: str, ignore_case: bool) -> int:
     if x[:2] == y[:2] and x[2] != y[2]:
         return _case_order(_units(a), _units(b), culture, bool(ignore_case), x[2], y[2])
     if x == y:
-        x, y = _key(_units(a), bool(ignore_case)), _key(_units(b), bool(ignore_case))
-        x, y = repr(x), repr(y)
+        return 0        # #376: equal keys compare equal (4,515 of 4,515 measured, 2026-12-10)
     return -1 if x < y else 1
 
 
