@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run the differential's cases on the NUC (.NET Framework) and fetch the results.
 # Usage: nuc_run.sh CASES.tsv RESULTS.tsv   (each remote step has a hard time limit; set -e stops at the first failure)
+# Run it under fleet-job (its log and silence watch), one run at a time: the remote folder is fixed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cases="$1"; results="$2"

@@ -56,3 +56,24 @@ def test_every_measured_sort_key():
         if ours != key:
             bad.append((_dec(text), key, ours))
     assert bad == [], f"{len(bad)} of {len(rows)} keys differ, first {bad[:3]}"
+
+
+def test_equality_and_hash_follow_compare():
+    """StringComparer.Create's Equals is Compare = 0 and its hash is of GetSortKey (_ValueComparer's string
+    members): equal keys are equal, and ゟ = より compares equal but hashes apart (its key is its own)."""
+    rows = [r for r in _rows() if r[0] == "C" and int(r[5]) == 0]
+    assert rows
+    for kind, culture, options, a, b, dotnet in rows:
+        cul, ic = ("" if culture == "-" else culture), options == "IgnoreCase"
+        assert cm.equals(_dec(a), _dec(b), cul, ic), (_dec(a), _dec(b))
+        if "ゟ" not in _dec(a) + _dec(b):
+            assert cm.hash_key(_dec(a), cul, ic) == cm.hash_key(_dec(b), cul, ic), (_dec(a), _dec(b))
+    assert cm.equals("ヽヽ", "ーー", "", False) and cm.equals("あゝゝ", "あゝヽ", "", False)
+    assert cm.equals("ゟ", "より", "", False)
+    assert cm.hash_key("ゟ", "", False) != cm.hash_key("より", "", False)
+
+
+def test_the_m_comparer_agrees():
+    from pbix_mcp.m.evaluate import evaluate
+    assert evaluate('Comparer.Equals(Comparer.FromCulture(""), "あゝゝ", "あゝヽ")') is True
+    assert evaluate('List.Count(List.Distinct({"あゝゝ", "あゝヽ"}, Comparer.FromCulture("")))') == 1

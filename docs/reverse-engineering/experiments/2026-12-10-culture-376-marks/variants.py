@@ -4,9 +4,47 @@ from collections import Counter
 from pbix_mcp.m import culture_match as cm
 def dec(h): return "" if h == "-" else "".join(chr(int(x, 16)) for x in h.split())
 NUL = "\0"
-V0 = cm._stops
+
+
+def _stops(source, j):
+    """Round 1's candidate (reverted, README): past the source's weightless units from j, a NUL or a mark."""
+    while j < len(source) and source[j] != NUL and not cm._weighs(source[j]) and not cm._is_mark(source[j]):
+        j += 1
+    return j < len(source) and (source[j] == NUL or cm._is_mark(source[j]))
+
+
+def index_of(source, value, culture, ic, stops):
+    """culture_match.index_of with the candidate's hook ``stops`` (None: the module's own rule)."""
+    source, value = cm._units(source), cm._units(value)
+    if value == "":
+        return 0
+    if source == "":
+        return -1
+    target = cm._key(value, ic)
+    if target == ((), (), (), (), ()) and NUL not in value:
+        return 0
+    n_prim, n_spec, n = len(target[0]), len(target[4]), len(source)
+    trailing = value[-1] != NUL and not cm._weighs(value[-1])
+    for i in range(n):
+        if not cm._weighs(source[i]) and source[i] != NUL:
+            continue
+        for j in range(i + 1, n + 1):
+            piece = source[i:j]
+            k = cm._key(piece, ic)
+            if len(k[0]) > n_prim or len(k[4]) > n_spec:
+                break
+            if j < n and cm._is_mark(source[j]):
+                continue
+            if trailing and j < n and stops(source, j):
+                continue
+            if k == target and cm._nul_aligned(piece, value, ic):
+                return i
+    return -1
+
+
+V0 = _stops
 def v_none(s, j): return False
-def v_skip(s, j, _f=cm._stops):
+def v_skip(s, j, _f=_stops):
     return _f(s, j)
 def v_direct(s, j):                     # only a NUL or mark right at j
     return s[j] == NUL or cm._is_mark(s[j])
@@ -29,9 +67,6 @@ if __name__ == "__main__":
             k = cases[f[0]]
             if k[1] != "I": continue
             rows.append((cf[:5] + ":" + k[2], ("" if k[3] == "-" else k[3]), k[4] == "IgnoreCase", dec(k[5]), dec(k[6]), int(f[1])))
-    orig = cm._stops
     for name, fn in V.items():
-        cm._stops = fn
-        wrong = Counter(r[0].split(":")[0] for r in rows if cm.index_of(r[3], r[4], r[1], r[2]) != r[5])
+        wrong = Counter(r[0].split(":")[0] for r in rows if index_of(r[3], r[4], r[1], r[2], fn) != r[5])
         print(f"{name:22s} round1 wrong {wrong['cases']:5d}   round2 wrong {wrong['round']:5d}   of {len(rows)}")
-    cm._stops = orig

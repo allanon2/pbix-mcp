@@ -185,15 +185,18 @@ def _key(s: str, ignore_case: bool) -> tuple:
 
 
 def hash_key(s: str, culture: str, ignore_case: bool) -> tuple:
-    """A hashable whose equality is ``equals``': the text's sort key under ``culture`` and the option."""
+    """The text's hash under ``culture`` and the option, as StringComparer.Create's GetHashCode: a hash of
+    GetSortKey's bytes (_ValueComparer.GetHashCode(string) is textComparer.GetHashCode). Equal sort keys are
+    exactly Compare = 0 (27,667 measured pairs, #376), except that Compare weighs ゟ as より while its key stays
+    its own: such texts are equal but hash apart, as on Windows."""
     _check_culture(culture)
-    return _key(_units(s), bool(ignore_case))
+    return sort_key(s, culture, ignore_case)
 
 
 def equals(a: str, b: str, culture: str, ignore_case: bool) -> bool:
-    """``CompareInfo.Compare(a, b, ignore_case ? IgnoreCase : None) == 0`` for ``culture``."""
-    _check_culture(culture)
-    return a == b or _key(_units(a), bool(ignore_case)) == _key(_units(b), bool(ignore_case))
+    """``CompareInfo.Compare(a, b, ignore_case ? IgnoreCase : None) == 0`` for ``culture``: StringComparer.Create's
+    Equals (_ValueComparer.Equals(string))."""
+    return compare(a, b, culture, ignore_case) == 0
 
 
 def index_of(source: str, value: str, culture: str, ignore_case: bool) -> int:
@@ -352,9 +355,10 @@ def _east(ex: bytes) -> tuple:
 
 
 def compare(a: str, b: str, culture: str, ignore_case: bool) -> int:
-    """``Math.Sign(CompareInfo.Compare(a, b, ignore_case ? IgnoreCase : None))`` for ``culture``: 0 exactly when
-    ``equals``; otherwise by the sort keys' levels in order."""
-    if equals(a, b, culture, ignore_case):
+    """``Math.Sign(CompareInfo.Compare(a, b, ignore_case ? IgnoreCase : None))`` for ``culture``: by the sort keys'
+    levels in order, 0 when they're equal (#376)."""
+    _check_culture(culture)
+    if a == b:
         return 0
     x, y = sort_key(a, culture, ignore_case, True), sort_key(b, culture, ignore_case, True)
     if x[:2] == y[:2] and x[2] != y[2]:

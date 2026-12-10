@@ -59,6 +59,14 @@ def _stops(source, j):
     return j < len(source) and (source[j] == _NUL or _is_mark(source[j]))
 ```
 
+## Equality and hashing (the outside review, 2026-12-10)
+
+Desktop's text comparer is `StringComparer.Create(culture, ignoreCase)` (`_ValueComparer`'s string members): its
+Equals is Compare = 0 and its hash is of GetSortKey. `eqcheck`: equal sort keys agree with Compare = 0 on all 27,667
+measured pairs without ゟ (the older weights `_key` missed 1,279), so `equals` is now `compare == 0` and `hash_key` the
+sort key. With ゟ, Compare says equal where the keys differ (20 pairs), so such texts are equal but hash apart, as on
+Windows.
+
 ## What the tests hold
 
 `build_fixtures.py` writes `tests/fixtures/culture_376.tsv` (3,353 cases the original got wrong and the port gets

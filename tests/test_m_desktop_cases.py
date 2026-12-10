@@ -29,10 +29,8 @@ def _cell(v) -> list:
 
 def _same(ours: list, desktop: list) -> bool:
     if ours[0] == desktop[0] == "number":
-        a, b = ours[1], desktop[1]
-        if isinstance(a, int) and isinstance(b, int):
-            return a == b                   # exact beyond 2**53 (review of #105y)
-        return float(a) == float(b)
+        from decimal import Decimal
+        return Decimal(ours[1]) == Decimal(desktop[1])     # exact, int or float, beyond 2**53 too (review of #105y)
     return ours == desktop
 
 
