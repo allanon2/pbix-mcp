@@ -29,7 +29,10 @@ def _cell(v) -> list:
 
 def _same(ours: list, desktop: list) -> bool:
     if ours[0] == desktop[0] == "number":
-        return float(ours[1]) == float(desktop[1])
+        a, b = ours[1], desktop[1]
+        if isinstance(a, int) and isinstance(b, int):
+            return a == b                   # exact beyond 2**53 (review of #105y)
+        return float(a) == float(b)
     return ours == desktop
 
 
@@ -40,6 +43,7 @@ def test_case_as_desktop(name):
     ours = {}
     for row in t.rows:
         k = row[0].get() if hasattr(row[0], "get") else row[0]
+        assert k not in ours, f"key {k!r} twice"    # a repeated key would hide a row (review of #105y)
         ours[k] = _cell(row[1])
     assert sorted(ours) == sorted(case["cells"])
     bad = {k: (ours[k], d) for k, d in case["cells"].items() if not _same(ours[k], d)}

@@ -18,7 +18,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("fixture")
     ap.add_argument("--exclude", default="", help="the probe model's own queries, comma-separated")
-    ap.add_argument("--order", help="a fixture of Record.FieldNames(#shared) unsorted (pivot-studio #378, "
+    ap.add_argument("--order", required=True, help="a fixture of Record.FieldNames(#shared) unsorted (pivot-studio #378, "
                     "y378_shared_order.json): #shared's field order, the same names and the same --exclude")
     a = ap.parse_args()
     data = json.loads(Path(a.fixture).read_text("utf-8"))

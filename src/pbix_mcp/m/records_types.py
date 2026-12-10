@@ -164,11 +164,12 @@ def _field(record: Any, field: Any) -> Any:
 
 def _field_or_default(record: Any, field: Any, default: Any = None) -> Any:
     """Record.FieldOrDefault (FieldOrDefaultFunctionValue): a null record, or one without the field, gives the
-    default (null when omitted); else the field's object."""
+    default (null when omitted); else the field's object. The arguments convert in order, the record first
+    (NativeFunctionValue3.Invoke)."""
+    r = None if force(record) is None else _record_arg(record)
     name = _text_arg(field)
-    if force(record) is None:
+    if r is None:
         return default
-    r = _record_arg(record)
     return r.get_keep(name) if name in r else default
 
 

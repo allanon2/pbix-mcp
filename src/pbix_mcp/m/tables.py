@@ -360,7 +360,13 @@ def _cast(value: Any, type_name: str) -> MError:
 
 def _split_by_nothing() -> Function:
     """Splitter.SplitByNothing(): a splitter that keeps each value whole, as a one-item list (null too)."""
-    return Function("Splitter.SplitByNothing", lambda value: [value], 1, 1, keeps=True)   # the value as given (MD37)
+    f = Function("Splitter.SplitByNothing", lambda value: [value], 1, 1, keeps=True)   # the value as given (MD37)
+    # its own type, not the factory's signature: NothingSplitFunctionValue is NativeFunctionValue1("line"), so
+    # function (line as any) as any (LinesModule.cs; review of #105y)
+    from .records_types import function_type
+    from .values import ANY
+    object.__setattr__(f, "_own_type", function_type((("line", ANY),), 1, ANY))
+    return f
 
 
 def _read_quoted_text(text: str, end: int, line_end: int) -> int:

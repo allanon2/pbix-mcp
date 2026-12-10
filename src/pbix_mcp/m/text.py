@@ -278,7 +278,13 @@ def _from_culture(culture: Any, ignore_case: Any = None) -> Comparer:
         raise cast_error(ignore_case, "Logical")
     if not cultures.known(culture):       # C5: the CultureInfo is made when the comparer is built
         raise cultures.unsupported(culture)
-    return _comparer("Comparer.FromCulture", culture, bool(ignore_case), False)
+    c = _comparer("Comparer.FromCulture", culture, bool(ignore_case), False)
+    # its own type, not the factory's signature: ComparerFunctionValue is function (x as any, y as any) as number
+    # (Library.cs ComparerFunctionValue; review of #105y)
+    from .records_types import function_type
+    from .values import ANY, MType
+    object.__setattr__(c, "_own_type", function_type((("x", ANY), ("y", ANY)), 2, MType("number")))
+    return c
 
 
 def _comparer_equals(comparer: Any, x: Any, y: Any) -> bool:

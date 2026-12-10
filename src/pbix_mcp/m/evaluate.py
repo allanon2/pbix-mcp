@@ -108,6 +108,7 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
         scope = _Scope({}, None)
         for m in tree.members:
             scope.names[m.name] = ev.thunk(m.value, scope)
+        ev.section_doc = (tree.name or "Section1", scope, [m.name for m in tree.members if m.shared])
         return Record(dict(scope.names))
     try:
         return ev.eval(tree, _Scope({}, None))
@@ -212,11 +213,14 @@ class _Evaluator:
     def thunk(self, node: ast.Node, scope: _Scope) -> Thunk:
         return Thunk(lambda: self.eval(node, scope))
 
-    def lookup(self, name: str, scope: _Scope) -> Any:
+    def lookup(self, name: str, scope: _Scope, predefined: bool = False) -> Any:
+        """``predefined``: a #-keyword (#date, #infinity, …), which Desktop reads as a literal at parse time
+        (DocumentReader.ReadLiteralExpression, LiteralValue.TryGetPredefinedIdentifier), so no member or host name
+        hides it (review of #105y)."""
         t = scope.find(name)
         if t is not None:
             return t.get()
-        if self.resolve is not None and name in getattr(self, "members", ()):
+        if not predefined and self.resolve is not None and name in getattr(self, "members", ()):
             return ticks.of_py(self.resolve(name))     # the section's own export binds before the library (#378)
         if name in LIBRARY:
             value = LIBRARY[name]
@@ -231,7 +235,7 @@ class _Evaluator:
                     bound[name] = document_function(value(self), name)    # documented as an export (MD29)
                 return bound[name]
             return value
-        if self.resolve is not None:
+        if not predefined and self.resolve is not None:
             return ticks.of_py(self.resolve(name))     # a host's Python datetime is M's ticks (#407)
         raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
 
@@ -251,7 +255,7 @@ class _Evaluator:
     def _Identifier(self, n: ast.Identifier, scope: _Scope) -> Any:
         if n.predefined and n.name in ("#shared", "#sections"):     # ExportsExpression: the environment's record
             return self._exports(n.name)
-        return self.lookup(n.name, _Scope({}, None) if n.predefined else scope)
+        return self.lookup(n.name, _Scope({}, None) if n.predefined else scope, n.predefined)
 
     def _exports(self, name: str) -> Record:
         """#shared and #sections (#378), as Linker.Link makes them: lazy records, one object per evaluation.
@@ -264,8 +268,12 @@ class _Evaluator:
         if name in made:
             return made[name]
 
+        doc = getattr(self, "section_doc", None)     # a section document evaluated itself: (name, scope, shared)
+
         def member(m: str) -> Thunk:
             def read() -> Any:
+                if doc is not None:
+                    return doc[1].names[m].get()
                 if self.resolve is None:
                     raise MError("Expression.Error", f"The name '{m}' wasn't recognized.")
                 return ticks.of_py(self.resolve(m))
@@ -278,9 +286,14 @@ class _Evaluator:
                 return self.lookup(lib, _Scope({}, None))
             return Thunk(read)
 
-        section = {m: member(m) for m in getattr(self, "members", ())}
-        if name == "#sections":
-            out = Record({"Section1": Thunk.of(Record(section))})
+        if doc is not None:     # #sections holds every member, #shared the shared ones (the M specification)
+            section = {m: member(m) for m in doc[1].names}
+            shared = {m: section[m] for m in doc[2]}
+        else:
+            section = {m: member(m) for m in getattr(self, "members", ())}
+            shared = section
+        if name == "#sections":     # keyed by the section's name (Linker.SectionRecordValue)
+            out = Record({(doc[0] if doc is not None else "Section1"): Thunk.of(Record(section))})
         else:
             from ._desktop_names import DESKTOP_ORDER
 
@@ -288,7 +301,7 @@ class _Evaluator:
                 def read() -> Any:
                     raise MError("Expression.Error", f"The export {name} was exported multiple times.", None)
                 return Thunk(read)
-            fields = dict(section)
+            fields = dict(shared)
             for lib in DESKTOP_ORDER:
                 if lib in fields:                   # a member named like a library export keeps its place
                     fields[lib] = twice(lib)
