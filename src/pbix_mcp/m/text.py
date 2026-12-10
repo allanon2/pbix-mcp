@@ -198,8 +198,10 @@ def value_compare(x: Any, y: Any, strict: bool, ignore_case: bool, culture: Opti
         if ignore_case:
             a, b = _upper_units(a), _upper_units(b)
         return (a > b) - (a < b)
-    if kx == "binary":
-        return (x > y) - (x < y)
+    if kx == "binary":                               # BinaryValue.CompareTo, byte by byte
+        from .values import binary_bytes
+        bx, by = binary_bytes(x), binary_bytes(y)
+        return (bx > by) - (bx < by)
     return lax_compare(x, y)
 
 

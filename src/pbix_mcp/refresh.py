@@ -302,7 +302,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
             raise MError("Expression.Error", f"The name '{name}' wasn't recognized.")
         return section.member(name, name, lambda: _append(
             [evaluate(referenced_document(t), resolve=resolve, culture=meta.m_culture, files=files, web=web,
-                      python=python, count_runes=meta.count_runes) for t in texts], name))
+                      python=python, count_runes=meta.count_runes, members=list(meta.m)) for t in texts], name))
 
     try:
         members = {**meta.m, (query if query is not None else _PREVIEWED): [text]}
@@ -316,7 +316,7 @@ def preview_step(alias: str, text: str, step: Optional[str] = None, *, limit: in
         if missing:
             return StepPreview("unsupported", names=missing)
         value = evaluate(tree, resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
-                         count_runes=meta.count_runes)
+                         count_runes=meta.count_runes, members=list(meta.m))
         if query is not None and step is None:    # the edited member is made: its delayed items, read from here on,
             section.running.discard(query)        # read it as one finished, as Desktop's do (#403)
             section.local[query] = value
@@ -407,7 +407,7 @@ def _refresh(alias: str, names: list[str], files: Optional[Callable[[str], bytes
             read = referenced_document
         return section.member((name, own), name, lambda: _append(
             [evaluate(read(t), resolve=resolve, culture=meta.m_culture, files=files, web=web, python=python,
-                      count_runes=meta.count_runes) for t in texts], name))
+                      count_runes=meta.count_runes, members=list(meta.m)) for t in texts], name))
 
     graph = _partition_graph(meta.m) if _firewall_on(meta) else None
     for name in names:

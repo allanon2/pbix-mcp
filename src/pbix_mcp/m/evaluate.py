@@ -19,6 +19,7 @@ from typing import Any, Callable, Optional
 from . import ast, ticks
 from .check import compile_document
 from .library import LIBRARY
+from .values import EngineValue
 from .values import (
     ANY,
     CellError,
@@ -81,7 +82,7 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
              python: Optional[Callable[[str, dict[str, bytes]], dict[str, bytes]]] = None,
              now_utc: Optional[dt.datetime] = None, time_zone: Optional[dt.tzinfo] = None,
              throw_on_volatile_functions: bool = False, count_runes: bool = False,
-             known: Optional[Callable[[str], bool]] = None) -> Any:
+             known: Optional[Callable[[str], bool]] = None, members: Optional[list[str]] = None) -> Any:
     """The value of an M expression. A section document evaluates to a record of its members. ``files`` reads a
     file File.Contents names (the caller's mapping; it raises sources.UnmappedSource for one it doesn't map); ``web``
     is the host Web.Contents asks (web.WebHost: the caller's allowlist; none: every URL is unmapped).
@@ -91,10 +92,12 @@ def evaluate(source: str | ast.Node, *, resolve: Optional[Resolver] = None, cult
     and Date.From of a datetimezone read in (W6, W20-W23). ``throw_on_volatile_functions`` is the host's folding
     setting under which LocalNow and FixedLocalNow are errors (W24; a Desktop refresh leaves it off). ``known``
     (whether a name is one of the model's queries) checks a text source's free names before it runs, as a refresh of
-    it as a query does (``check.compile_document``, #369)."""
+    it as a query does (``check.compile_document``, #369). ``members`` names the section's members (the model's
+    queries, in the section's order) for #shared and #sections (#378); each is read through ``resolve``."""
     tree = compile_document(source, known=known) if isinstance(source, str) else source
     ev = _Evaluator(resolve, culture, files=files, web=web, python=python, now_utc=now_utc, time_zone=time_zone,
                     throw_on_volatile_functions=throw_on_volatile_functions)
+    ev.members = list(members or ())
     # Text counts UTF-16 units unless the document says [CountSupplementaryCodePoints = true] (rune mode; audit K2)
     ev.count_runes = count_runes
     if isinstance(tree, ast.Section):
@@ -213,8 +216,12 @@ class _Evaluator:
         t = scope.find(name)
         if t is not None:
             return t.get()
+        if self.resolve is not None and name in getattr(self, "members", ()):
+            return ticks.of_py(self.resolve(name))     # the section's own export binds before the library (#378)
         if name in LIBRARY:
             value = LIBRARY[name]
+            if isinstance(value, EngineValue):        # a value read from the evaluation itself (Culture.Current)
+                return value.of(self)
             if callable(value) and not isinstance(value, (Function, MType)):
                 # a host-bound function is built once per host (Library.cs 1217, 1239), so it equals itself however
                 # it's reached (FunctionValue.cs 149-156: equality is the function's identity)
@@ -242,9 +249,54 @@ class _Evaluator:
         return n.value
 
     def _Identifier(self, n: ast.Identifier, scope: _Scope) -> Any:
-        if n.predefined and n.name in ("#shared", "#sections"):     # their own expressions in Desktop
-            raise Refusal("Expression.Error", f"{n.name} isn't supported yet.")
+        if n.predefined and n.name in ("#shared", "#sections"):     # ExportsExpression: the environment's record
+            return self._exports(n.name)
         return self.lookup(n.name, _Scope({}, None) if n.predefined else scope)
+
+    def _exports(self, name: str) -> Record:
+        """#shared and #sections (#378), as Linker.Link makes them: lazy records, one object per evaluation.
+        #sections is [Section1 = the section's members]; #shared is the section's members, then the library in
+        Desktop's order (measured: ``_desktop_names.DESKTOP_ORDER``). A library name the evaluator lacks is refused
+        when read, never guessed. A member named like a library export keeps the member's place, and reading it from
+        #shared is "The export … was exported multiple times." (measured z378_members); the query's own free name
+        still reaches the member."""
+        made = self.__dict__.setdefault("_exports_made", {})
+        if name in made:
+            return made[name]
+
+        def member(m: str) -> Thunk:
+            def read() -> Any:
+                if self.resolve is None:
+                    raise MError("Expression.Error", f"The name '{m}' wasn't recognized.")
+                return ticks.of_py(self.resolve(m))
+            return Thunk(read)
+
+        def library(lib: str) -> Thunk:
+            def read() -> Any:
+                if lib not in LIBRARY:
+                    raise Refusal("Expression.Error", f"{lib} isn't supported yet.")
+                return self.lookup(lib, _Scope({}, None))
+            return Thunk(read)
+
+        section = {m: member(m) for m in getattr(self, "members", ())}
+        if name == "#sections":
+            out = Record({"Section1": Thunk.of(Record(section))})
+        else:
+            from ._desktop_names import DESKTOP_ORDER
+
+            def twice(name: str) -> Thunk:          # SharedRecordValue: a name exported twice (index -1)
+                def read() -> Any:
+                    raise MError("Expression.Error", f"The export {name} was exported multiple times.", None)
+                return Thunk(read)
+            fields = dict(section)
+            for lib in DESKTOP_ORDER:
+                if lib in fields:                   # a member named like a library export keeps its place
+                    fields[lib] = twice(lib)
+                else:
+                    fields[lib] = library(lib)
+            out = Record(fields)
+        made[name] = out
+        return out
 
     def _SectionAccess(self, n: ast.SectionAccess, scope: _Scope) -> Any:
         if self.resolve is None:

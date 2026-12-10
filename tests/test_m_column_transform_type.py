@@ -89,9 +89,11 @@ def test_the_items_are_unchanged():
     assert ev("x = LT(c, each _) in x") == [1, 2]
 
 
-def test_a_library_function_without_a_declared_return_is_refused():
-    with pytest.raises(Refusal):                       # the one library function DECLARED_RETURNS lacks
-        ev("x = LT(c, Python.Execute) in Value.Type(x)")
+def test_a_library_function_without_a_declared_return_is_refused(monkeypatch):
+    from pbix_mcp.m import covid_lists              # neither measured (#368) nor declared (#389)
+    monkeypatch.delitem(covid_lists.DECLARED_RETURNS, "Table.Buffer")
+    with pytest.raises(Refusal):
+        ev("x = LT(c, Table.Buffer) in Value.Type(x)")
     assert ev("x = I(LT(c, Text.Upper)) in x = type text") is False      # its declared type, a new object (NZ15)
 
 

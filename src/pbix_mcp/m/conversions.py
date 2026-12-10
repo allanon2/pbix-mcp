@@ -26,7 +26,7 @@ from typing import Any, Callable, Optional
 
 from . import dtexact, dtparse
 from . import ticks as T
-from .dates import cast_error, value_source
+from .dates import cast_error
 from .values import (
     ANY,
     CellError,
@@ -1376,12 +1376,8 @@ def _options(options: Record) -> tuple[Any, Any]:
         ok = (key == "Culture" and (value is None or isinstance(value, str))
               or key == "MissingField" and (value is None or kind_of(value) == "number"))
         if not ok:
-            src = value_source(value)
-            if isinstance(value, str) and all(" " <= ch != "\x7f" for ch in value):
-                src = '"' + value.replace('"', '""') + '"'                  # a text literal's source
-            if src is None:
-                raise Refusal("Expression.Error", f"Table.TransformColumnTypes: a {kind_of(value)} value for the "
-                                                 f"option '{key}' isn't supported yet.")
+            from .dates import source_text
+            src = source_text(value)                                         # value.ToSource()
             raise MError("Expression.Error", f"This function doesn't support the query option '{key}' with value "
                                              f"'{src}'.")
         if key == "Culture":

@@ -15,7 +15,7 @@ refused before 2008 and wherever its offset isn't whole minutes (a tz database L
 
 Known differences: no type carries facets or metadata (HL8, HL20-HL22: all null, exact for every type the fork
 builds); text without an offset parses only in the cultures ``dtparse`` holds, and text naming a zone past the ISO
-and sortable forms is refused; DateTimeZone.ToText's standard formats needing the short time pattern are refused;
+and sortable forms is refused;
 DateTimeZone.FromFileTime isn't ported.
 """
 from __future__ import annotations
@@ -72,9 +72,10 @@ def type_name(t: MType) -> str:
 
 def non_nullable(t: MType) -> MType:
     """Type.NonNullable: any is anynonnull; null stays null (it is Null.Type, HL17). A carrier's is its inner
-    type's: the metadata dropped (TypeValue.NonNullable)."""
+    type's: the metadata dropped (TypeValue.NonNullable), an enum type's too (IntEnumTypeValue.NonNullable is its
+    number type; measured z368_enum_params)."""
     inner = t.__dict__.get("_identity")
-    if inner is not None and not t.__dict__.get("_enum_doc"):
+    if inner is not None:
         return non_nullable(inner)
     if not t.nullable or t.kind == "null":
         return t
@@ -127,11 +128,13 @@ def value_type(value: Any) -> MType:
         if own is None:
             if kind == "table":
                 own = MType("table", fields=tuple(zip(value.columns, value.types)))
-            else:                                       # a library function's ReturnType, the declared object (#389)
-                from .covid_lists import DECLARED_RETURNS
-                own = MType("function", fields=(), returns=DECLARED_RETURNS.get(getattr(value, "name", None)))
-            if kind == "function":                      # a library function: its signature isn't kept (#368)
-                object.__setattr__(own, "_unknown_signature", True)
+            else:                                       # a library function: Desktop's signature (#368, measured)
+                from .signatures import library_function_type
+                own = library_function_type(getattr(value, "name", None))
+                if own is None:                         # not measured: its ReturnType, the declared object (#389)
+                    from .covid_lists import DECLARED_RETURNS
+                    own = MType("function", fields=(), returns=DECLARED_RETURNS.get(getattr(value, "name", None)))
+                    object.__setattr__(own, "_unknown_signature", True)
             object.__setattr__(value, "_own_type", own)
         return own
     return MType(kind)
@@ -980,11 +983,11 @@ def format_dtz(v: "T.MDateTimeZone", fmt: Optional[str], c: dtparse.DateCulture)
             return _custom(_STANDARD[fmt], v, invariant)
         if fmt in _UTC_STANDARD:
             return _custom(_UTC_STANDARD[fmt], T.MDateTimeZone(v.utc_ticks, 0), invariant)
-        pattern = {"d": c.short_date, "D": c.long_date, "m": c.month_day, "M": c.month_day, "y": c.year_month,
-                   "Y": c.year_month, "T": c.long_time, "G": f"{c.short_date} {c.long_time}"}.get(fmt)
+        pattern = {"d": c.short_date, "D": c.long_date, "f": f"{c.long_date} {c.short_time}", "F": c.full_date_time,
+                   "g": f"{c.short_date} {c.short_time}", "G": f"{c.short_date} {c.long_time}", "m": c.month_day,
+                   "M": c.month_day, "t": c.short_time, "T": c.long_time, "y": c.year_month,
+                   "Y": c.year_month}.get(fmt)              # ExpandPredefinedFormat; U: DateTimeOffset has none
         if pattern is None:
-            if fmt in "fFgt":                           # U: DateTimeOffset has none (FormatException)
-                raise _Unsupported(f"DateTimeZone.ToText: the standard format '{fmt}' isn't supported yet.")
             raise _BadFormat
         return _custom(pattern, v, c)
     return _custom(fmt, v, c)

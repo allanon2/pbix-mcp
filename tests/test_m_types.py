@@ -378,11 +378,22 @@ def test_ty19_ty20_a_stripped_nullable_form_is_its_own_type():
 
 # a refusal, never an M error: no try absorbs it (#399)
 REFUSALS = [
-    # TY10 over a column list with a library function: its ReturnType isn't held (#389, #368)
-    ("TY10-transform-library-refused", lets('Value.Type(List.Transform(c, Python.Execute)) = type list'),
-     "The type of a List.Transform over a table column's list with Python.Execute isn't supported yet (its return "
-     "type isn't held)."),
 ]
+
+
+def test_ty10_transform_library_unheld_return_is_refused(monkeypatch):
+    # TY10 over a column list with a library function neither measured (#368: Table.Buffer's shape is unmeasured) nor
+    # declared (#389): its ReturnType isn't held
+    from pbix_mcp.m import covid_lists
+    monkeypatch.delitem(covid_lists.DECLARED_RETURNS, "Table.Buffer")
+    e = refusal(lets('Value.Type(List.Transform(c, Table.Buffer)) = type list'))
+    assert (e.reason, e.message) == ("Expression.Error", "The type of a List.Transform over a table column's list "
+                                     "with Table.Buffer isn't supported yet (its return type isn't held).")
+
+
+def test_ty10_transform_library_measured_return():
+    # #368: Python.Execute's measured signature returns table (y368_signatures), so TY10's list is of tables
+    assert ev(lets('Type.Is(Type.ListItem(Value.Type(List.Transform(c, Python.Execute))), type table)')) is True
 
 
 @pytest.mark.parametrize("expr,message", [c[1:] for c in REFUSALS], ids=[c[0] for c in REFUSALS])

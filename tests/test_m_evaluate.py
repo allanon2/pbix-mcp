@@ -33,12 +33,10 @@ class TestLanguage:
     @pytest.mark.parametrize("word", ["#shared", "#sections"])
     def test_shared_and_sections_are_keywords_no_binding_shadows(self, word):
         # TextTokens.cs reads them as TokenType.HashShared / HashSections, and DocumentReader.cs builds their own
-        # expressions (ReadSharedExpression, ReadSectionsExpression), never an identifier lookup. Not supported here:
-        # an explicit error, also where a #"#shared" binding is in scope.
+        # expressions (ReadSharedExpression, ReadSectionsExpression), never an identifier lookup: a #"#shared"
+        # binding in scope doesn't shadow the record (#378)
         for expr in (word, f'let #"{word}" = 1 in {word}', f'[#"{word}" = 1, x = {word}][x]'):
-            with pytest.raises(Refusal) as e:
-                evaluate(expr)
-            assert (e.value.reason, e.value.message) == ("Expression.Error", f"{word} isn't supported yet.")
+            assert evaluate(f"({expr}) is record") is True
         assert evaluate(f'let #"{word}" = 1 in #"{word}"') == 1
 
     def test_a_hex_literal_wraps_at_64_bits(self):
@@ -330,6 +328,8 @@ class TestTables:
             "List.Range", "List.RemoveLastN", "List.Alternate", "List.Split", "List.Combine",
             # #390 (pbix_mcp.m.records_types, audit RT)
             "Record.FieldValues", "Record.ToList", "Record.HasFields", "Text.Split", "Type.RecordFields",
+            # #105y: probe support (Record.Field, FieldCount, FieldOrDefault, Type.NonNullable) and Culture.Current
+            "Record.Field", "Record.FieldCount", "Record.FieldOrDefault", "Type.NonNullable", "Culture.Current",
             "Type.IsOpenRecord", "Type.FunctionParameters", "Type.FunctionRequiredParameters", "Type.FunctionReturn", "Type.IsNullable",
             "Value.Is", "Value.As", "Value.RemoveMetadata", "Guid.Type",
             "Value.Metadata", "Value.ReplaceMetadata"}

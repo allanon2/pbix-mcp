@@ -122,8 +122,16 @@ def test_an_m_functions_own_type():
 
 
 def test_a_library_functions_parameters_are_refused():
-    assert refusal_message("Type.FunctionParameters(Value.Type(Text.Split))") == \
+    # #368: an unmeasured shape (Table.Buffer's has a ~ type) is still refused
+    assert refusal_message("Type.FunctionParameters(Value.Type(Table.Buffer))") == \
         "A library function's parameters aren't known yet (#368)."
+
+
+def test_a_library_functions_measured_signature():
+    # #368: Desktop's signature (y368_signatures): Text.Split(text as text, separator as text) as list
+    assert evaluate("Record.FieldNames(Type.FunctionParameters(Value.Type(Text.Split)))") == ["text", "separator"]
+    assert evaluate("Type.FunctionRequiredParameters(Value.Type(Text.Split))") == 2
+    assert evaluate("Type.Is(Type.FunctionReturn(Value.Type(Text.Split)), type list)") is True
 
 
 def test_union_of_function_types():

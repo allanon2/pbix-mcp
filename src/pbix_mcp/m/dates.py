@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from . import dtparse
 from . import ticks as T
@@ -25,6 +25,7 @@ from .values import (
     Record,
     bare,
     decimal_text,
+    force,
     kind_of,
     refused,  # noqa: E402  (#399: refusals aren't M errors)
 )
@@ -113,6 +114,52 @@ def value_source(v: Any) -> Optional[str]:
     if isinstance(v, T.MDuration):
         return _duration_source(v)
     return None
+
+
+def _quoted_source(text: str) -> str:
+    """Escape.AsQuotedString (NewLineFormatting.None): per UTF-16 unit, LF #(lf), CR #(cr), tab #(tab), "#(" as
+    #(#)(, a quote doubled, U+0085/2028/2029 and every other control or non-character unit (char.IsControl:
+    U+0000-001F, U+007F-009F; IsNonCharacter: U+FDD0-FDEF, U+FFFE-FFFF) as #(XXXX); everything else as it is."""
+    from .text import join_units, units
+    u = units(text)
+    out = []
+    for i, c in enumerate(u):
+        n = ord(c)
+        if c == "\n":
+            out.append("#(lf)")
+        elif c == "\r":
+            out.append("#(cr)")
+        elif c == "\t":
+            out.append("#(tab)")
+        elif c == "#":
+            out.append("#(#)" if i + 1 < len(u) and u[i + 1] == "(" else "#")
+        elif c == '"':
+            out.append('""')
+        elif n in (0x85, 0x2028, 0x2029) or n <= 0x1F or 0x7F <= n <= 0x9F or 0xFDD0 <= n <= 0xFDEF or n >= 0xFFFE:
+            out.append(f"#({n:04X})")
+        else:
+            out.append(c)
+    return '"' + join_units("".join(out)) + '"'
+
+
+def source_text(v: Any) -> str:
+    """Value.ToSource (Desktop's per-kind overrides): a scalar's M source (``value_source``), text quoted as
+    Escape.AsQuotedString writes it, and the fixed texts of the rest: ``{...}``, ``[...]``,
+    ``Table.FromRecords({})``, ``(...) => ...``, ``Binary.FromText(...)``; a type its kind word (TypeValue.ToSource:
+    ``any``/``anynonnull``, ``nullable `` before a nullable kind's but null's)."""
+    v = bare(v)
+    if isinstance(v, str):
+        return _quoted_source(v)
+    src = value_source(v)
+    if src is not None:
+        return src
+    kind = kind_of(v)
+    if kind == "type":
+        if v.kind in ("any", "anynonnull"):
+            return "any" if v.nullable else "anynonnull"
+        return f"nullable {v.kind}" if v.nullable and v.kind != "null" else v.kind
+    return {"list": "{...}", "record": "[...]", "table": "Table.FromRecords({})", "function": "(...) => ...",
+            "binary": "Binary.FromText(...)"}[kind]
 
 
 def cast_error(v: Any, type_name: str) -> MError:
@@ -295,7 +342,34 @@ _INVARIANT_STANDARD = {      # culture-free patterns, written with the invariant
     "r": "ddd, dd MMM yyyy HH':'mm':'ss 'GMT'", "R": "ddd, dd MMM yyyy HH':'mm':'ss 'GMT'",
     "s": "yyyy'-'MM'-'dd'T'HH':'mm':'ss", "u": "yyyy'-'MM'-'dd HH':'mm':'ss'Z'",
 }
-_TIME_STANDARD = "fFgtU"     # the short time pattern isn't measured here; U needs the machine's zone
+
+
+def net_format(v: "T.MDateTime", fmt: str, c: dtparse.DateCulture, zone: Optional[Callable[[], Any]] = None) -> str:
+    """.NET's DateTime.ToString(fmt, culture) for a DateTime of unspecified kind (DateTimeFormat.Format): a one-letter
+    format is a standard one (ExpandPredefinedFormat: d D f F g G m M t T y Y from the culture, o O r R s u
+    invariant; U is F of the time made universal as a local one, ToUniversalTime through the engine's zone, which
+    ``zone`` gives); any other letter fails (_BadFormat); a longer format is custom."""
+    if fmt == "":
+        fmt = "G"                                 # .NET reads "" as "G"
+    if len(fmt) != 1:
+        return _custom(fmt, v, c)
+    if fmt in _INVARIANT_STANDARD:
+        return _custom(_INVARIANT_STANDARD[fmt], v, dtparse.CULTURE_DATA[""])
+    if fmt == "U":
+        if zone is None:
+            raise _Unsupported("the standard format 'U' needs the engine's time zone.")
+        from .helpers import wall_offset
+        off = wall_offset(v.to_py(), zone())
+        ticks = v.ticks - off // dt.timedelta(microseconds=1) * 10
+        if not 0 <= ticks <= T.MAX_DATETIME_TICKS:
+            raise _Unsupported("the standard format 'U' of a time past DateTime's range isn't supported yet.")
+        return _custom(c.full_date_time, T.MDateTime(ticks), c)
+    pattern = {"d": c.short_date, "D": c.long_date, "f": f"{c.long_date} {c.short_time}", "F": c.full_date_time,
+               "g": f"{c.short_date} {c.short_time}", "G": f"{c.short_date} {c.long_time}", "m": c.month_day,
+               "M": c.month_day, "t": c.short_time, "T": c.long_time, "y": c.year_month, "Y": c.year_month}.get(fmt)
+    if pattern is None:
+        raise _BadFormat
+    return _custom(pattern, v, c)
 
 
 class _BadFormat(Exception):
@@ -423,23 +497,40 @@ class _Unsupported(Exception):
         self.message = message
 
 
-def format_date(d: dt.date, fmt: str, c: dtparse.DateCulture) -> str:
+def format_date(d: dt.date, fmt: str, c: dtparse.DateCulture, zone: Optional[Callable[[], Any]] = None) -> str:
     """``DateTime.ToString(fmt, culture)`` for a date at midnight, after Power Query's ISO aliases."""
     fmt = _ISO_ALIASES.get(fmt, fmt)
-    v = T.MDateTime.of(d)
-    if len(fmt) == 1:
-        if fmt in _INVARIANT_STANDARD:
-            return _custom(_INVARIANT_STANDARD[fmt], v, dtparse.CULTURE_DATA[""])
-        pattern = {"d": c.short_date, "D": c.long_date, "m": c.month_day, "M": c.month_day, "y": c.year_month,
-                   "Y": c.year_month, "T": c.long_time, "G": f"{c.short_date} {c.long_time}"}.get(fmt)
-        if pattern is None:
-            if fmt in _TIME_STANDARD:
-                raise _Unsupported(f"Date.ToText: the standard format '{fmt}' isn't supported yet.")
-            raise _BadFormat
-        return _custom(pattern, v, c)
-    if fmt == "":
-        return _custom(f"{c.short_date} {c.long_time}", v, c)          # .NET reads "" as "G"
-    return _custom(fmt, v, c)
+    return net_format(T.MDateTime.of(d), fmt, c, zone)
+
+
+def format_options(kind: str, options: Record, culture: Optional[str]) -> tuple[Optional[str], Optional[str], bool]:
+    """FormatOptionsFunctionValue.ProcessOptions for a ``*.ToText`` of an M ``kind``: DateTimeFormat.
+    UnpackFormatOptions (only Format and Culture, each read AsText; another key is Parameter.Error "We don't support
+    the option '…'." with the record as detail), a Culture beside the culture argument is Parameter.Error
+    CultureConflict, then (format, culture, given): no Format is the plain call with the record's culture, else
+    DateTimeFormat.ValidateFormat (a Parameter.Error with [Format]) and the record's culture alone (null: the
+    engine's; the argument isn't read)."""
+    from .dtexact import format_problem
+    fmt = rec_culture = None
+    for key in options.fields:
+        if key not in ("Format", "Culture"):
+            raise MError("Parameter.Error", f"We don't support the option '{key}'.", options)
+        value = force(options[key])
+        if value is not None and not isinstance(value, str):
+            raise cast_error(value, "Text")
+        if key == "Format":
+            fmt = value
+        else:
+            rec_culture = value
+    if rec_culture is not None and culture is not None:
+        raise MError("Parameter.Error", "Two cultures were passed to a function that only expects one. Please provide "
+                     "a single culture value.", Record.of({"Culture1": rec_culture, "Culture2": culture}))
+    if fmt is None:
+        return None, rec_culture if rec_culture is not None else culture, False
+    problem = format_problem(kind, fmt)
+    if problem is not None:
+        raise MError("Parameter.Error", problem, Record.of({"Format": fmt}))
+    return fmt, rec_culture, True
 
 
 def _date_to_text(evaluator: Any) -> Function:
@@ -451,18 +542,23 @@ def _date_to_text(evaluator: Any) -> Function:
         if date is None:
             return None
         if isinstance(options, Record):
-            raise refused(_error("Date.ToText: an options record isn't supported yet."))
-        if options is not None and not isinstance(options, str):
+            options, culture, _ = format_options("date", options, culture)
+        elif options is not None and not isinstance(options, str):
             raise cast_error(options, "Text")
         c = _culture_data(culture, evaluator.culture)
         fmt = c.short_date if options is None else options
         try:
-            return format_date(date, fmt, c)
+            return format_date(date, fmt, c, lambda: _engine_zone(evaluator))
         except _BadFormat:
             raise MError("Expression.Error", "The output DateTime format specified isn't supported.", fmt) from None
         except _Unsupported as e:
             raise refused(_error(e.message)) from None
     return Function("Date.ToText", call, 1, 3)
+
+
+def _engine_zone(evaluator: Any) -> Any:
+    from .helpers import engine_zone
+    return engine_zone(evaluator)
 
 
 # --- Duration.TotalDays, List.Dates -------------------------------------------------------------------------------
@@ -532,16 +628,16 @@ def _clock_to_text(name: str, kind: str, type_name: str) -> Any:
             if v is None:
                 return None
             if isinstance(options, Record):
-                raise refused(_error(f"{name}: an options record isn't supported yet."))
-            if options is not None and not isinstance(options, str):
+                options, culture, _ = format_options(kind, options, culture)
+            elif options is not None and not isinstance(options, str):
                 raise cast_error(options, "Text")
             if options is not None:            # IsoFormats' aliases (DateTimeValue, TimeValue .ToString)
                 options = (_DATETIME_ISO if kind == "datetime" else _TIME_ISO).get(options, options)
-            if options is None or len(options) <= 1:
-                raise refused(_error(f"{name}: only a custom format is supported yet."))
             c = _culture_data(culture, evaluator.culture)
+            if options is None:                # ConvertToText: DateTime.ToString(culture), a time's ShortTimePattern
+                options = "G" if kind == "datetime" else c.short_time
             try:
-                return _custom(options, T.MDateTime(v.ticks), c)
+                return net_format(T.MDateTime(v.ticks), options, c, lambda: _engine_zone(evaluator))
             except _BadFormat:
                 raise MError("Expression.Error", "The output DateTime format specified isn't supported.", options) \
                     from None

@@ -1,0 +1,856 @@
+{
+ "y371_fromlist_comma": {
+  "m": "Table.AddColumn(Table.FromList({\"plain\", \"quoted\", \"spaces\", \"cols_null\", \"cols_null_names\", \"pad_default\", \"given_default\", \"too_many\", \"non_text\", \"null_item\", \"empty_item\", \"schema\", \"extra_list\", \"extra_list_cols\", \"extra_list_schema\", \"extra_list_nothing\", \"extra_list_zero\", \"extra_list_short\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"plain\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b\", \"c\", \"d,e\"}, null, 2, null, ExtraValues.Ignore)) else if [k] = \"quoted\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,\"\"b,c\"\",d\"}, null, 3)) else if [k] = \"spaces\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\" a , b \"}, null, 2)) else if [k] = \"cols_null\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b\", \"c\"})) else if [k] = \"cols_null_names\" then Text.Combine(Table.ColumnNames(Table.FromList({\"a,b,c\", \"d\"})), \",\") else if [k] = \"pad_default\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b\", \"c\"}, null, 3)) else if [k] = \"given_default\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b\", \"c\"}, null, 3, \"x\")) else if [k] = \"too_many\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b,c\"}, null, 2)) else if [k] = \"non_text\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({1, \"a\"}, null, 1)) else if [k] = \"null_item\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({null, \"a\"}, null, 1)) else if [k] = \"empty_item\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"\", \"a\"}, null, 2)) else if [k] = \"schema\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.FromList({\"a,b\"}, null, 2)), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})) else if [k] = \"extra_list\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a,b,c\", \"d\"}, null, 2, null, ExtraValues.List)) else if [k] = \"extra_list_cols\" then Text.Combine(Table.ColumnNames(Table.FromList({\"a,b,c\"}, null, null, null, ExtraValues.List)), \",\") else if [k] = \"extra_list_schema\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.FromList({\"a,b,c\"}, null, 2, null, ExtraValues.List)), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})) else if [k] = \"extra_list_nothing\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({1, 2}, Splitter.SplitByNothing(), 1, null, ExtraValues.List)) else if [k] = \"extra_list_zero\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a\"}, null, {}, null, ExtraValues.List)) else ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"a\"}, null, 3, null, ExtraValues.List)))",
+  "cells": {
+   "plain": [
+    "text",
+    "a|b/c|/d|e"
+   ],
+   "quoted": [
+    "text",
+    "a|b,c|d"
+   ],
+   "spaces": [
+    "text",
+    " a | b "
+   ],
+   "cols_null": [
+    "text",
+    "a|b/c|"
+   ],
+   "cols_null_names": [
+    "text",
+    "Column1,Column2,Column3"
+   ],
+   "pad_default": [
+    "text",
+    "a|b|/c||"
+   ],
+   "given_default": [
+    "text",
+    "a|b|/c||"
+   ],
+   "too_many": [
+    "error",
+    "DataFormat.Error: There were more columns in the result than expected."
+   ],
+   "non_text": [
+    "error",
+    "Expression.Error: We cannot convert the value 1 to type Text."
+   ],
+   "null_item": [
+    "text",
+    "/a"
+   ],
+   "empty_item": [
+    "text",
+    "|/a|"
+   ],
+   "schema": [
+    "text",
+    "Column1|Any.Type|any|true/Column2|Any.Type|any|true"
+   ],
+   "extra_list": [
+    "text",
+    "a|{b;c}/d|{}"
+   ],
+   "extra_list_cols": [
+    "text",
+    "Column1,Column2,Column3,Column4"
+   ],
+   "extra_list_schema": [
+    "text",
+    "Column1|Any.Type|any|true/Column2|List.Type|list|false"
+   ],
+   "extra_list_nothing": [
+    "text",
+    "{1}/{2}"
+   ],
+   "extra_list_zero": [
+    "error",
+    "Expression.Error: ExtraValues.List requires at least one column."
+   ],
+   "extra_list_short": [
+    "text",
+    "a||{}"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105y)"
+ },
+ "y371_standard_formats": {
+  "m": "Table.AddColumn(Table.FromList({\"Date_en-US_d\", \"Date_en-US_D\", \"Date_en-US_f\", \"Date_en-US_F\", \"Date_en-US_g\", \"Date_en-US_G\", \"Date_en-US_m\", \"Date_en-US_M\", \"Date_en-US_o\", \"Date_en-US_O\", \"Date_en-US_r\", \"Date_en-US_R\", \"Date_en-US_s\", \"Date_en-US_t\", \"Date_en-US_T\", \"Date_en-US_u\", \"Date_en-US_U\", \"Date_en-US_y\", \"Date_en-US_Y\", \"Date_en-AU_d\", \"Date_en-AU_D\", \"Date_en-AU_f\", \"Date_en-AU_F\", \"Date_en-AU_g\", \"Date_en-AU_G\", \"Date_en-AU_m\", \"Date_en-AU_M\", \"Date_en-AU_o\", \"Date_en-AU_O\", \"Date_en-AU_r\", \"Date_en-AU_R\", \"Date_en-AU_s\", \"Date_en-AU_t\", \"Date_en-AU_T\", \"Date_en-AU_u\", \"Date_en-AU_U\", \"Date_en-AU_y\", \"Date_en-AU_Y\", \"DateTime_en-US_d\", \"DateTime_en-US_D\", \"DateTime_en-US_f\", \"DateTime_en-US_F\", \"DateTime_en-US_g\", \"DateTime_en-US_G\", \"DateTime_en-US_m\", \"DateTime_en-US_M\", \"DateTime_en-US_o\", \"DateTime_en-US_O\", \"DateTime_en-US_r\", \"DateTime_en-US_R\", \"DateTime_en-US_s\", \"DateTime_en-US_t\", \"DateTime_en-US_T\", \"DateTime_en-US_u\", \"DateTime_en-US_U\", \"DateTime_en-US_y\", \"DateTime_en-US_Y\", \"DateTime_en-AU_d\", \"DateTime_en-AU_D\", \"DateTime_en-AU_f\", \"DateTime_en-AU_F\", \"DateTime_en-AU_g\", \"DateTime_en-AU_G\", \"DateTime_en-AU_m\", \"DateTime_en-AU_M\", \"DateTime_en-AU_o\", \"DateTime_en-AU_O\", \"DateTime_en-AU_r\", \"DateTime_en-AU_R\", \"DateTime_en-AU_s\", \"DateTime_en-AU_t\", \"DateTime_en-AU_T\", \"DateTime_en-AU_u\", \"DateTime_en-AU_U\", \"DateTime_en-AU_y\", \"DateTime_en-AU_Y\", \"Time_en-US_d\", \"Time_en-US_D\", \"Time_en-US_f\", \"Time_en-US_F\", \"Time_en-US_g\", \"Time_en-US_G\", \"Time_en-US_m\", \"Time_en-US_M\", \"Time_en-US_o\", \"Time_en-US_O\", \"Time_en-US_r\", \"Time_en-US_R\", \"Time_en-US_s\", \"Time_en-US_t\", \"Time_en-US_T\", \"Time_en-US_u\", \"Time_en-US_U\", \"Time_en-US_y\", \"Time_en-US_Y\", \"Time_en-AU_d\", \"Time_en-AU_D\", \"Time_en-AU_f\", \"Time_en-AU_F\", \"Time_en-AU_g\", \"Time_en-AU_G\", \"Time_en-AU_m\", \"Time_en-AU_M\", \"Time_en-AU_o\", \"Time_en-AU_O\", \"Time_en-AU_r\", \"Time_en-AU_R\", \"Time_en-AU_s\", \"Time_en-AU_t\", \"Time_en-AU_T\", \"Time_en-AU_u\", \"Time_en-AU_U\", \"Time_en-AU_y\", \"Time_en-AU_Y\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"Date_en-US_d\" then Date.ToText(#date(2024, 1, 7), \"d\", \"en-US\") else if [k] = \"Date_en-US_D\" then Date.ToText(#date(2024, 1, 7), \"D\", \"en-US\") else if [k] = \"Date_en-US_f\" then Date.ToText(#date(2024, 1, 7), \"f\", \"en-US\") else if [k] = \"Date_en-US_F\" then Date.ToText(#date(2024, 1, 7), \"F\", \"en-US\") else if [k] = \"Date_en-US_g\" then Date.ToText(#date(2024, 1, 7), \"g\", \"en-US\") else if [k] = \"Date_en-US_G\" then Date.ToText(#date(2024, 1, 7), \"G\", \"en-US\") else if [k] = \"Date_en-US_m\" then Date.ToText(#date(2024, 1, 7), \"m\", \"en-US\") else if [k] = \"Date_en-US_M\" then Date.ToText(#date(2024, 1, 7), \"M\", \"en-US\") else if [k] = \"Date_en-US_o\" then Date.ToText(#date(2024, 1, 7), \"o\", \"en-US\") else if [k] = \"Date_en-US_O\" then Date.ToText(#date(2024, 1, 7), \"O\", \"en-US\") else if [k] = \"Date_en-US_r\" then Date.ToText(#date(2024, 1, 7), \"r\", \"en-US\") else if [k] = \"Date_en-US_R\" then Date.ToText(#date(2024, 1, 7), \"R\", \"en-US\") else if [k] = \"Date_en-US_s\" then Date.ToText(#date(2024, 1, 7), \"s\", \"en-US\") else if [k] = \"Date_en-US_t\" then Date.ToText(#date(2024, 1, 7), \"t\", \"en-US\") else if [k] = \"Date_en-US_T\" then Date.ToText(#date(2024, 1, 7), \"T\", \"en-US\") else if [k] = \"Date_en-US_u\" then Date.ToText(#date(2024, 1, 7), \"u\", \"en-US\") else if [k] = \"Date_en-US_U\" then Date.ToText(#date(2024, 1, 7), \"U\", \"en-US\") else if [k] = \"Date_en-US_y\" then Date.ToText(#date(2024, 1, 7), \"y\", \"en-US\") else if [k] = \"Date_en-US_Y\" then Date.ToText(#date(2024, 1, 7), \"Y\", \"en-US\") else if [k] = \"Date_en-AU_d\" then Date.ToText(#date(2024, 1, 7), \"d\", \"en-AU\") else if [k] = \"Date_en-AU_D\" then Date.ToText(#date(2024, 1, 7), \"D\", \"en-AU\") else if [k] = \"Date_en-AU_f\" then Date.ToText(#date(2024, 1, 7), \"f\", \"en-AU\") else if [k] = \"Date_en-AU_F\" then Date.ToText(#date(2024, 1, 7), \"F\", \"en-AU\") else if [k] = \"Date_en-AU_g\" then Date.ToText(#date(2024, 1, 7), \"g\", \"en-AU\") else if [k] = \"Date_en-AU_G\" then Date.ToText(#date(2024, 1, 7), \"G\", \"en-AU\") else if [k] = \"Date_en-AU_m\" then Date.ToText(#date(2024, 1, 7), \"m\", \"en-AU\") else if [k] = \"Date_en-AU_M\" then Date.ToText(#date(2024, 1, 7), \"M\", \"en-AU\") else if [k] = \"Date_en-AU_o\" then Date.ToText(#date(2024, 1, 7), \"o\", \"en-AU\") else if [k] = \"Date_en-AU_O\" then Date.ToText(#date(2024, 1, 7), \"O\", \"en-AU\") else if [k] = \"Date_en-AU_r\" then Date.ToText(#date(2024, 1, 7), \"r\", \"en-AU\") else if [k] = \"Date_en-AU_R\" then Date.ToText(#date(2024, 1, 7), \"R\", \"en-AU\") else if [k] = \"Date_en-AU_s\" then Date.ToText(#date(2024, 1, 7), \"s\", \"en-AU\") else if [k] = \"Date_en-AU_t\" then Date.ToText(#date(2024, 1, 7), \"t\", \"en-AU\") else if [k] = \"Date_en-AU_T\" then Date.ToText(#date(2024, 1, 7), \"T\", \"en-AU\") else if [k] = \"Date_en-AU_u\" then Date.ToText(#date(2024, 1, 7), \"u\", \"en-AU\") else if [k] = \"Date_en-AU_U\" then Date.ToText(#date(2024, 1, 7), \"U\", \"en-AU\") else if [k] = \"Date_en-AU_y\" then Date.ToText(#date(2024, 1, 7), \"y\", \"en-AU\") else if [k] = \"Date_en-AU_Y\" then Date.ToText(#date(2024, 1, 7), \"Y\", \"en-AU\") else if [k] = \"DateTime_en-US_d\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"d\", \"en-US\") else if [k] = \"DateTime_en-US_D\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"D\", \"en-US\") else if [k] = \"DateTime_en-US_f\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"f\", \"en-US\") else if [k] = \"DateTime_en-US_F\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"F\", \"en-US\") else if [k] = \"DateTime_en-US_g\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"g\", \"en-US\") else if [k] = \"DateTime_en-US_G\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"G\", \"en-US\") else if [k] = \"DateTime_en-US_m\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"m\", \"en-US\") else if [k] = \"DateTime_en-US_M\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"M\", \"en-US\") else if [k] = \"DateTime_en-US_o\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"o\", \"en-US\") else if [k] = \"DateTime_en-US_O\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"O\", \"en-US\") else if [k] = \"DateTime_en-US_r\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"r\", \"en-US\") else if [k] = \"DateTime_en-US_R\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"R\", \"en-US\") else if [k] = \"DateTime_en-US_s\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"s\", \"en-US\") else if [k] = \"DateTime_en-US_t\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"t\", \"en-US\") else if [k] = \"DateTime_en-US_T\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"T\", \"en-US\") else if [k] = \"DateTime_en-US_u\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"u\", \"en-US\") else if [k] = \"DateTime_en-US_U\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"U\", \"en-US\") else if [k] = \"DateTime_en-US_y\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"y\", \"en-US\") else if [k] = \"DateTime_en-US_Y\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"Y\", \"en-US\") else if [k] = \"DateTime_en-AU_d\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"d\", \"en-AU\") else if [k] = \"DateTime_en-AU_D\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"D\", \"en-AU\") else if [k] = \"DateTime_en-AU_f\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"f\", \"en-AU\") else if [k] = \"DateTime_en-AU_F\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"F\", \"en-AU\") else if [k] = \"DateTime_en-AU_g\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"g\", \"en-AU\") else if [k] = \"DateTime_en-AU_G\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"G\", \"en-AU\") else if [k] = \"DateTime_en-AU_m\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"m\", \"en-AU\") else if [k] = \"DateTime_en-AU_M\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"M\", \"en-AU\") else if [k] = \"DateTime_en-AU_o\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"o\", \"en-AU\") else if [k] = \"DateTime_en-AU_O\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"O\", \"en-AU\") else if [k] = \"DateTime_en-AU_r\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"r\", \"en-AU\") else if [k] = \"DateTime_en-AU_R\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"R\", \"en-AU\") else if [k] = \"DateTime_en-AU_s\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"s\", \"en-AU\") else if [k] = \"DateTime_en-AU_t\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"t\", \"en-AU\") else if [k] = \"DateTime_en-AU_T\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"T\", \"en-AU\") else if [k] = \"DateTime_en-AU_u\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"u\", \"en-AU\") else if [k] = \"DateTime_en-AU_U\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"U\", \"en-AU\") else if [k] = \"DateTime_en-AU_y\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"y\", \"en-AU\") else if [k] = \"DateTime_en-AU_Y\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9.25), \"Y\", \"en-AU\") else if [k] = \"Time_en-US_d\" then Time.ToText(#time(13, 5, 9.25), \"d\", \"en-US\") else if [k] = \"Time_en-US_D\" then Time.ToText(#time(13, 5, 9.25), \"D\", \"en-US\") else if [k] = \"Time_en-US_f\" then Time.ToText(#time(13, 5, 9.25), \"f\", \"en-US\") else if [k] = \"Time_en-US_F\" then Time.ToText(#time(13, 5, 9.25), \"F\", \"en-US\") else if [k] = \"Time_en-US_g\" then Time.ToText(#time(13, 5, 9.25), \"g\", \"en-US\") else if [k] = \"Time_en-US_G\" then Time.ToText(#time(13, 5, 9.25), \"G\", \"en-US\") else if [k] = \"Time_en-US_m\" then Time.ToText(#time(13, 5, 9.25), \"m\", \"en-US\") else if [k] = \"Time_en-US_M\" then Time.ToText(#time(13, 5, 9.25), \"M\", \"en-US\") else if [k] = \"Time_en-US_o\" then Time.ToText(#time(13, 5, 9.25), \"o\", \"en-US\") else if [k] = \"Time_en-US_O\" then Time.ToText(#time(13, 5, 9.25), \"O\", \"en-US\") else if [k] = \"Time_en-US_r\" then Time.ToText(#time(13, 5, 9.25), \"r\", \"en-US\") else if [k] = \"Time_en-US_R\" then Time.ToText(#time(13, 5, 9.25), \"R\", \"en-US\") else if [k] = \"Time_en-US_s\" then Time.ToText(#time(13, 5, 9.25), \"s\", \"en-US\") else if [k] = \"Time_en-US_t\" then Time.ToText(#time(13, 5, 9.25), \"t\", \"en-US\") else if [k] = \"Time_en-US_T\" then Time.ToText(#time(13, 5, 9.25), \"T\", \"en-US\") else if [k] = \"Time_en-US_u\" then Time.ToText(#time(13, 5, 9.25), \"u\", \"en-US\") else if [k] = \"Time_en-US_U\" then Time.ToText(#time(13, 5, 9.25), \"U\", \"en-US\") else if [k] = \"Time_en-US_y\" then Time.ToText(#time(13, 5, 9.25), \"y\", \"en-US\") else if [k] = \"Time_en-US_Y\" then Time.ToText(#time(13, 5, 9.25), \"Y\", \"en-US\") else if [k] = \"Time_en-AU_d\" then Time.ToText(#time(13, 5, 9.25), \"d\", \"en-AU\") else if [k] = \"Time_en-AU_D\" then Time.ToText(#time(13, 5, 9.25), \"D\", \"en-AU\") else if [k] = \"Time_en-AU_f\" then Time.ToText(#time(13, 5, 9.25), \"f\", \"en-AU\") else if [k] = \"Time_en-AU_F\" then Time.ToText(#time(13, 5, 9.25), \"F\", \"en-AU\") else if [k] = \"Time_en-AU_g\" then Time.ToText(#time(13, 5, 9.25), \"g\", \"en-AU\") else if [k] = \"Time_en-AU_G\" then Time.ToText(#time(13, 5, 9.25), \"G\", \"en-AU\") else if [k] = \"Time_en-AU_m\" then Time.ToText(#time(13, 5, 9.25), \"m\", \"en-AU\") else if [k] = \"Time_en-AU_M\" then Time.ToText(#time(13, 5, 9.25), \"M\", \"en-AU\") else if [k] = \"Time_en-AU_o\" then Time.ToText(#time(13, 5, 9.25), \"o\", \"en-AU\") else if [k] = \"Time_en-AU_O\" then Time.ToText(#time(13, 5, 9.25), \"O\", \"en-AU\") else if [k] = \"Time_en-AU_r\" then Time.ToText(#time(13, 5, 9.25), \"r\", \"en-AU\") else if [k] = \"Time_en-AU_R\" then Time.ToText(#time(13, 5, 9.25), \"R\", \"en-AU\") else if [k] = \"Time_en-AU_s\" then Time.ToText(#time(13, 5, 9.25), \"s\", \"en-AU\") else if [k] = \"Time_en-AU_t\" then Time.ToText(#time(13, 5, 9.25), \"t\", \"en-AU\") else if [k] = \"Time_en-AU_T\" then Time.ToText(#time(13, 5, 9.25), \"T\", \"en-AU\") else if [k] = \"Time_en-AU_u\" then Time.ToText(#time(13, 5, 9.25), \"u\", \"en-AU\") else if [k] = \"Time_en-AU_U\" then Time.ToText(#time(13, 5, 9.25), \"U\", \"en-AU\") else if [k] = \"Time_en-AU_y\" then Time.ToText(#time(13, 5, 9.25), \"y\", \"en-AU\") else Time.ToText(#time(13, 5, 9.25), \"Y\", \"en-AU\"))",
+  "cells": {
+   "Date_en-US_d": [
+    "text",
+    "1/7/2024"
+   ],
+   "Date_en-US_D": [
+    "text",
+    "Sunday, January 7, 2024"
+   ],
+   "Date_en-US_f": [
+    "text",
+    "Sunday, January 7, 2024 12:00 AM"
+   ],
+   "Date_en-US_F": [
+    "text",
+    "Sunday, January 7, 2024 12:00:00 AM"
+   ],
+   "Date_en-US_g": [
+    "text",
+    "1/7/2024 12:00 AM"
+   ],
+   "Date_en-US_G": [
+    "text",
+    "1/7/2024 12:00:00 AM"
+   ],
+   "Date_en-US_m": [
+    "text",
+    "January 7"
+   ],
+   "Date_en-US_M": [
+    "text",
+    "January 7"
+   ],
+   "Date_en-US_o": [
+    "text",
+    "2024-01-07T00:00:00.0000000"
+   ],
+   "Date_en-US_O": [
+    "text",
+    "2024-01-07T00:00:00.0000000"
+   ],
+   "Date_en-US_r": [
+    "text",
+    "Sun, 07 Jan 2024 00:00:00 GMT"
+   ],
+   "Date_en-US_R": [
+    "text",
+    "Sun, 07 Jan 2024 00:00:00 GMT"
+   ],
+   "Date_en-US_s": [
+    "text",
+    "2024-01-07T00:00:00"
+   ],
+   "Date_en-US_t": [
+    "text",
+    "12:00 AM"
+   ],
+   "Date_en-US_T": [
+    "text",
+    "12:00:00 AM"
+   ],
+   "Date_en-US_u": [
+    "text",
+    "2024-01-07 00:00:00Z"
+   ],
+   "Date_en-US_U": [
+    "text",
+    "Saturday, January 6, 2024 1:00:00 PM"
+   ],
+   "Date_en-US_y": [
+    "text",
+    "January 2024"
+   ],
+   "Date_en-US_Y": [
+    "text",
+    "January 2024"
+   ],
+   "Date_en-AU_d": [
+    "text",
+    "7/01/2024"
+   ],
+   "Date_en-AU_D": [
+    "text",
+    "Sunday, 7 January 2024"
+   ],
+   "Date_en-AU_f": [
+    "text",
+    "Sunday, 7 January 2024 12:00 AM"
+   ],
+   "Date_en-AU_F": [
+    "text",
+    "Sunday, 7 January 2024 12:00:00 AM"
+   ],
+   "Date_en-AU_g": [
+    "text",
+    "7/01/2024 12:00 AM"
+   ],
+   "Date_en-AU_G": [
+    "text",
+    "7/01/2024 12:00:00 AM"
+   ],
+   "Date_en-AU_m": [
+    "text",
+    "7 January"
+   ],
+   "Date_en-AU_M": [
+    "text",
+    "7 January"
+   ],
+   "Date_en-AU_o": [
+    "text",
+    "2024-01-07T00:00:00.0000000"
+   ],
+   "Date_en-AU_O": [
+    "text",
+    "2024-01-07T00:00:00.0000000"
+   ],
+   "Date_en-AU_r": [
+    "text",
+    "Sun, 07 Jan 2024 00:00:00 GMT"
+   ],
+   "Date_en-AU_R": [
+    "text",
+    "Sun, 07 Jan 2024 00:00:00 GMT"
+   ],
+   "Date_en-AU_s": [
+    "text",
+    "2024-01-07T00:00:00"
+   ],
+   "Date_en-AU_t": [
+    "text",
+    "12:00 AM"
+   ],
+   "Date_en-AU_T": [
+    "text",
+    "12:00:00 AM"
+   ],
+   "Date_en-AU_u": [
+    "text",
+    "2024-01-07 00:00:00Z"
+   ],
+   "Date_en-AU_U": [
+    "text",
+    "Saturday, 6 January 2024 1:00:00 PM"
+   ],
+   "Date_en-AU_y": [
+    "text",
+    "January 2024"
+   ],
+   "Date_en-AU_Y": [
+    "text",
+    "January 2024"
+   ],
+   "DateTime_en-US_d": [
+    "text",
+    "1/7/2024"
+   ],
+   "DateTime_en-US_D": [
+    "text",
+    "Sunday, January 7, 2024"
+   ],
+   "DateTime_en-US_f": [
+    "text",
+    "Sunday, January 7, 2024 1:05 PM"
+   ],
+   "DateTime_en-US_F": [
+    "text",
+    "Sunday, January 7, 2024 1:05:09 PM"
+   ],
+   "DateTime_en-US_g": [
+    "text",
+    "1/7/2024 1:05 PM"
+   ],
+   "DateTime_en-US_G": [
+    "text",
+    "1/7/2024 1:05:09 PM"
+   ],
+   "DateTime_en-US_m": [
+    "text",
+    "January 7"
+   ],
+   "DateTime_en-US_M": [
+    "text",
+    "January 7"
+   ],
+   "DateTime_en-US_o": [
+    "text",
+    "2024-01-07T13:05:09.2500000"
+   ],
+   "DateTime_en-US_O": [
+    "text",
+    "2024-01-07T13:05:09.2500000"
+   ],
+   "DateTime_en-US_r": [
+    "text",
+    "Sun, 07 Jan 2024 13:05:09 GMT"
+   ],
+   "DateTime_en-US_R": [
+    "text",
+    "Sun, 07 Jan 2024 13:05:09 GMT"
+   ],
+   "DateTime_en-US_s": [
+    "text",
+    "2024-01-07T13:05:09"
+   ],
+   "DateTime_en-US_t": [
+    "text",
+    "1:05 PM"
+   ],
+   "DateTime_en-US_T": [
+    "text",
+    "1:05:09 PM"
+   ],
+   "DateTime_en-US_u": [
+    "text",
+    "2024-01-07 13:05:09Z"
+   ],
+   "DateTime_en-US_U": [
+    "text",
+    "Sunday, January 7, 2024 2:05:09 AM"
+   ],
+   "DateTime_en-US_y": [
+    "text",
+    "January 2024"
+   ],
+   "DateTime_en-US_Y": [
+    "text",
+    "January 2024"
+   ],
+   "DateTime_en-AU_d": [
+    "text",
+    "7/01/2024"
+   ],
+   "DateTime_en-AU_D": [
+    "text",
+    "Sunday, 7 January 2024"
+   ],
+   "DateTime_en-AU_f": [
+    "text",
+    "Sunday, 7 January 2024 1:05 PM"
+   ],
+   "DateTime_en-AU_F": [
+    "text",
+    "Sunday, 7 January 2024 1:05:09 PM"
+   ],
+   "DateTime_en-AU_g": [
+    "text",
+    "7/01/2024 1:05 PM"
+   ],
+   "DateTime_en-AU_G": [
+    "text",
+    "7/01/2024 1:05:09 PM"
+   ],
+   "DateTime_en-AU_m": [
+    "text",
+    "7 January"
+   ],
+   "DateTime_en-AU_M": [
+    "text",
+    "7 January"
+   ],
+   "DateTime_en-AU_o": [
+    "text",
+    "2024-01-07T13:05:09.2500000"
+   ],
+   "DateTime_en-AU_O": [
+    "text",
+    "2024-01-07T13:05:09.2500000"
+   ],
+   "DateTime_en-AU_r": [
+    "text",
+    "Sun, 07 Jan 2024 13:05:09 GMT"
+   ],
+   "DateTime_en-AU_R": [
+    "text",
+    "Sun, 07 Jan 2024 13:05:09 GMT"
+   ],
+   "DateTime_en-AU_s": [
+    "text",
+    "2024-01-07T13:05:09"
+   ],
+   "DateTime_en-AU_t": [
+    "text",
+    "1:05 PM"
+   ],
+   "DateTime_en-AU_T": [
+    "text",
+    "1:05:09 PM"
+   ],
+   "DateTime_en-AU_u": [
+    "text",
+    "2024-01-07 13:05:09Z"
+   ],
+   "DateTime_en-AU_U": [
+    "text",
+    "Sunday, 7 January 2024 2:05:09 AM"
+   ],
+   "DateTime_en-AU_y": [
+    "text",
+    "January 2024"
+   ],
+   "DateTime_en-AU_Y": [
+    "text",
+    "January 2024"
+   ],
+   "Time_en-US_d": [
+    "text",
+    "1/1/0001"
+   ],
+   "Time_en-US_D": [
+    "text",
+    "Monday, January 1, 0001"
+   ],
+   "Time_en-US_f": [
+    "text",
+    "Monday, January 1, 0001 1:05 PM"
+   ],
+   "Time_en-US_F": [
+    "text",
+    "Monday, January 1, 0001 1:05:09 PM"
+   ],
+   "Time_en-US_g": [
+    "text",
+    "1/1/0001 1:05 PM"
+   ],
+   "Time_en-US_G": [
+    "text",
+    "1/1/0001 1:05:09 PM"
+   ],
+   "Time_en-US_m": [
+    "text",
+    "January 1"
+   ],
+   "Time_en-US_M": [
+    "text",
+    "January 1"
+   ],
+   "Time_en-US_o": [
+    "text",
+    "0001-01-01T13:05:09.2500000"
+   ],
+   "Time_en-US_O": [
+    "text",
+    "0001-01-01T13:05:09.2500000"
+   ],
+   "Time_en-US_r": [
+    "text",
+    "Mon, 01 Jan 0001 13:05:09 GMT"
+   ],
+   "Time_en-US_R": [
+    "text",
+    "Mon, 01 Jan 0001 13:05:09 GMT"
+   ],
+   "Time_en-US_s": [
+    "text",
+    "0001-01-01T13:05:09"
+   ],
+   "Time_en-US_t": [
+    "text",
+    "1:05 PM"
+   ],
+   "Time_en-US_T": [
+    "text",
+    "1:05:09 PM"
+   ],
+   "Time_en-US_u": [
+    "text",
+    "0001-01-01 13:05:09Z"
+   ],
+   "Time_en-US_U": [
+    "text",
+    "Monday, January 1, 0001 2:05:09 AM"
+   ],
+   "Time_en-US_y": [
+    "text",
+    "January 0001"
+   ],
+   "Time_en-US_Y": [
+    "text",
+    "January 0001"
+   ],
+   "Time_en-AU_d": [
+    "text",
+    "1/01/0001"
+   ],
+   "Time_en-AU_D": [
+    "text",
+    "Monday, 1 January 0001"
+   ],
+   "Time_en-AU_f": [
+    "text",
+    "Monday, 1 January 0001 1:05 PM"
+   ],
+   "Time_en-AU_F": [
+    "text",
+    "Monday, 1 January 0001 1:05:09 PM"
+   ],
+   "Time_en-AU_g": [
+    "text",
+    "1/01/0001 1:05 PM"
+   ],
+   "Time_en-AU_G": [
+    "text",
+    "1/01/0001 1:05:09 PM"
+   ],
+   "Time_en-AU_m": [
+    "text",
+    "1 January"
+   ],
+   "Time_en-AU_M": [
+    "text",
+    "1 January"
+   ],
+   "Time_en-AU_o": [
+    "text",
+    "0001-01-01T13:05:09.2500000"
+   ],
+   "Time_en-AU_O": [
+    "text",
+    "0001-01-01T13:05:09.2500000"
+   ],
+   "Time_en-AU_r": [
+    "text",
+    "Mon, 01 Jan 0001 13:05:09 GMT"
+   ],
+   "Time_en-AU_R": [
+    "text",
+    "Mon, 01 Jan 0001 13:05:09 GMT"
+   ],
+   "Time_en-AU_s": [
+    "text",
+    "0001-01-01T13:05:09"
+   ],
+   "Time_en-AU_t": [
+    "text",
+    "1:05 PM"
+   ],
+   "Time_en-AU_T": [
+    "text",
+    "1:05:09 PM"
+   ],
+   "Time_en-AU_u": [
+    "text",
+    "0001-01-01 13:05:09Z"
+   ],
+   "Time_en-AU_U": [
+    "text",
+    "Monday, 1 January 0001 2:05:09 AM"
+   ],
+   "Time_en-AU_y": [
+    "text",
+    "January 0001"
+   ],
+   "Time_en-AU_Y": [
+    "text",
+    "January 0001"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105y)"
+ },
+ "y371_totext_options": {
+  "m": "Table.AddColumn(Table.FromList({\"fmt\", \"fmt_us\", \"cult_only_us\", \"cult_only_au\", \"empty\", \"null_fmt\", \"extra_field\", \"fmt_number\", \"fmt_and_arg\", \"bad_fmt\", \"dt\", \"time\", \"dtz\", \"culture_current\", \"week\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"fmt\" then Date.ToText(#date(2024, 1, 7), [Format = \"yyyy\"]) else if [k] = \"fmt_us\" then Date.ToText(#date(2024, 1, 7), [Format = \"dd MMMM yyyy\", Culture = \"en-US\"]) else if [k] = \"cult_only_us\" then Date.ToText(#date(2024, 1, 7), [Culture = \"en-US\"]) else if [k] = \"cult_only_au\" then Date.ToText(#date(2024, 1, 7), [Culture = \"en-AU\"]) else if [k] = \"empty\" then Date.ToText(#date(2024, 1, 7), []) else if [k] = \"null_fmt\" then Date.ToText(#date(2024, 1, 7), [Format = null, Culture = \"en-US\"]) else if [k] = \"extra_field\" then Date.ToText(#date(2024, 1, 7), [Foo = 1]) else if [k] = \"fmt_number\" then Date.ToText(#date(2024, 1, 7), [Format = 1]) else if [k] = \"fmt_and_arg\" then Date.ToText(#date(2024, 1, 7), [Format = \"yyyy\"], \"en-US\") else if [k] = \"bad_fmt\" then Date.ToText(#date(2024, 1, 7), [Format = \"yyyy\\\\\"]) else if [k] = \"dt\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9), [Format = \"yyyy HH:mm\", Culture = \"en-US\"]) else if [k] = \"time\" then Time.ToText(#time(13, 5, 9), [Format = \"hh:mm tt\", Culture = \"en-US\"]) else if [k] = \"dtz\" then DateTimeZone.ToText(#datetimezone(2024, 1, 7, 13, 5, 9, 2, 0), [Format = \"yyyy zzz\"]) else if [k] = \"culture_current\" then Culture.Current else Text.From(Date.WeekOfYear(#date(2024, 1, 7))))",
+  "cells": {
+   "fmt": [
+    "text",
+    "2024"
+   ],
+   "fmt_us": [
+    "text",
+    "07 January 2024"
+   ],
+   "cult_only_us": [
+    "text",
+    "1/7/2024"
+   ],
+   "cult_only_au": [
+    "text",
+    "7/01/2024"
+   ],
+   "empty": [
+    "text",
+    "1/7/2024"
+   ],
+   "null_fmt": [
+    "text",
+    "1/7/2024"
+   ],
+   "extra_field": [
+    "error",
+    "Parameter.Error: We don't support the option 'Foo'."
+   ],
+   "fmt_number": [
+    "error",
+    "Expression.Error: We cannot convert the value 1 to type Text."
+   ],
+   "fmt_and_arg": [
+    "text",
+    "2024"
+   ],
+   "bad_fmt": [
+    "error",
+    "Parameter.Error: We couldn't parse your format string as it appears to be truncated."
+   ],
+   "dt": [
+    "text",
+    "2024 13:05"
+   ],
+   "time": [
+    "text",
+    "01:05 PM"
+   ],
+   "dtz": [
+    "text",
+    "2024 +02:00"
+   ],
+   "culture_current": [
+    "text",
+    "en-US"
+   ],
+   "week": [
+    "text",
+    "2"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105y)"
+ },
+ "y372_buffer_option": {
+  "m": "Table.AddColumn(Table.FromList({\"number\", \"text\", \"list\", \"record\", \"table\", \"function\", \"null\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"number\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = 1]))[Error][Message] else if [k] = \"text\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = \"x\"]))[Error][Message] else if [k] = \"list\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = {1, 2}]))[Error][Message] else if [k] = \"record\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = [a = 1]]))[Error][Message] else if [k] = \"table\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = #table({\"a\"}, {{1}})]))[Error][Message] else if [k] = \"function\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = (x) => x]))[Error][Message] else (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = null]))[Error][Message])",
+  "cells": {
+   "number": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '1'."
+   ],
+   "text": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '\"x\"'."
+   ],
+   "list": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '{...}'."
+   ],
+   "record": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '[...]'."
+   ],
+   "table": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'Table.FromRecords({})'."
+   ],
+   "function": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '(...) => ...'."
+   ],
+   "null": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'null'."
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105y)"
+ },
+ "y372_optional_field": {
+  "m": "Table.AddColumn(Table.FromList({\"optional\", \"nullable_record\", \"open_unlisted\", \"optional_nullable\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"optional\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.ExpandRecordColumn(#table(type table [r = [x = number, optional y = text]], {{[x = 1, y = \"a\"]}}), \"r\", {\"x\", \"y\"})), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})) else if [k] = \"nullable_record\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.ExpandRecordColumn(#table(type table [r = nullable [x = number]], {{[x = 1]}}), \"r\", {\"x\"})), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})) else if [k] = \"open_unlisted\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.ExpandRecordColumn(#table(type table [r = [x = number, ...]], {{[x = 1, z = 2]}}), \"r\", {\"x\", \"z\"})), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})) else ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.SelectColumns(Table.Schema(Table.ExpandRecordColumn(#table(type table [r = [optional y = nullable text]], {{[y = \"a\"]}}), \"r\", {\"y\"})), {\"Name\", \"TypeName\", \"Kind\", \"IsNullable\"})))",
+  "cells": {
+   "optional": [
+    "text",
+    "x|Number.Type|number|false/y|Text.Type|text|true"
+   ],
+   "nullable_record": [
+    "text",
+    "x|Number.Type|number|true"
+   ],
+   "open_unlisted": [
+    "text",
+    "x|Number.Type|number|false/z|Any.Type|any|true"
+   ],
+   "optional_nullable": [
+    "text",
+    "y|Text.Type|text|true"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105y)"
+ },
+ "z372_binary_sort": {
+  "m": "Table.AddColumn(Table.FromList({\"asc\", \"desc\", \"list_sort\", \"mixed\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"asc\" then Text.Combine(Table.Column(Table.Sort(#table({\"id\", \"b\"}, {{\"two\", #binary({2})}, {\"one_five\", #binary({1, 5})}, {\"one\", #binary({1})}, {\"empty\", #binary({})}, {\"ff\", #binary({255})}, {\"null\", null}, {\"one_zero\", #binary({1, 0})}}), {\"b\"}), \"id\"), \",\") else if [k] = \"desc\" then Text.Combine(Table.Column(Table.Sort(#table({\"id\", \"b\"}, {{\"two\", #binary({2})}, {\"one_five\", #binary({1, 5})}, {\"one\", #binary({1})}, {\"empty\", #binary({})}, {\"ff\", #binary({255})}, {\"null\", null}, {\"one_zero\", #binary({1, 0})}}), {{\"b\", Order.Descending}}), \"id\"), \",\") else if [k] = \"list_sort\" then List.Sort({#binary({2}), #binary({1, 5})}){0} = #binary({1, 5}) else Text.Combine(List.Transform(Table.Column(Table.Sort(#table({\"b\"}, {{#binary({1})}, {\"a\"}, {1}, {null}}), {\"b\"}), \"b\"), each if _ = null then \"null\" else if _ is binary then \"binary\" else Text.From(_)), \",\"))",
+  "cells": {
+   "asc": [
+    "text",
+    "null,empty,one,one_zero,one_five,two,ff"
+   ],
+   "desc": [
+    "text",
+    "ff,two,one_five,one_zero,one,empty,null"
+   ],
+   "list_sort": [
+    "logical",
+    "true"
+   ],
+   "mixed": [
+    "text",
+    "null,1,a,binary"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105z)"
+ },
+ "z372_distinct_comparers": {
+  "m": "Table.AddColumn(Table.FromList({\"ordinal\", \"oic\", \"culture_ic\", \"culture\", \"pair\", \"pairs\", \"pairs2\", \"selector_fn\", \"custom\", \"pair_custom\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"ordinal\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), Comparer.Ordinal), \"k\"), \",\") else if [k] = \"oic\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), Comparer.OrdinalIgnoreCase), \"k\"), \",\") else if [k] = \"culture_ic\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), Comparer.FromCulture(\"en-US\", true)), \"k\"), \",\") else if [k] = \"culture\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), Comparer.FromCulture(\"en-US\", false)), \"k\"), \",\") else if [k] = \"pair\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), {\"k\", Comparer.OrdinalIgnoreCase}), \"k\"), \",\") else if [k] = \"pairs\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), {{\"k\", Comparer.OrdinalIgnoreCase}}), \"k\"), \",\") else if [k] = \"pairs2\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), {{\"k\", Comparer.FromCulture(\"en-US\", true)}, {\"v\", Comparer.Ordinal}}), \"k\"), \",\") else if [k] = \"selector_fn\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), {each [v], Comparer.Ordinal}), \"k\"), \",\") else if [k] = \"custom\" then Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), (x, y) => 0), \"k\"), \",\") else Text.Combine(Table.Column(Table.Distinct(#table({\"k\", \"v\"}, {{\"a\", 1}, {\"A\", 1}, {\"ß\", 2}, {\"SS\", 2}, {\"ss\", 2}, {\"é\", 3}, {\"É\", 3}, {\"e#(0301)\", 3}, {\"i\", 4}, {\"I\", 4}, {\"ı\", 4}}), {\"k\", (x, y) => 0}), \"k\"), \",\"))",
+  "cells": {
+   "ordinal": [
+    "text",
+    "a,A,ß,SS,ss,é,É,é,i,I,ı"
+   ],
+   "oic": [
+    "text",
+    "a,ß,SS,é,é,i,ı"
+   ],
+   "culture_ic": [
+    "text",
+    "a,ß,é,i,ı"
+   ],
+   "culture": [
+    "text",
+    "a,A,ß,SS,é,É,i,I,ı"
+   ],
+   "pair": [
+    "text",
+    "a,ß,SS,é,é,i,ı"
+   ],
+   "pairs": [
+    "text",
+    "a,ß,SS,é,é,i,ı"
+   ],
+   "pairs2": [
+    "text",
+    "a,ß,é,i,ı"
+   ],
+   "selector_fn": [
+    "text",
+    "a,ß,é,i"
+   ],
+   "custom": [
+    "error",
+    "Expression.Error: The specified distinct criteria is invalid."
+   ],
+   "pair_custom": [
+    "error",
+    "Expression.Error: The specified distinct criteria is invalid."
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105z)"
+ },
+ "za371_comma_quotes": {
+  "m": "Table.AddColumn(Table.FromList({\"doubled\", \"runs\", \"open_tail\", \"unclosed\", \"quote_only\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"doubled\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"\"\"a\"\"\"\"b\"\",c\"}, null, 2)) else if [k] = \"runs\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"x\"\"y\"\"z,w\"}, null, 2)) else if [k] = \"open_tail\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"\"\"p\"\"q,r\"}, null, 2)) else if [k] = \"unclosed\" then ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"\"\"a,b\"}, null, 2)) else ((t) => Text.Combine(List.Transform(Table.ToRecords(t), each Text.Combine(List.Transform(Record.FieldValues(_), (v) => if v = null then \"null\" else if v is list then \"{\" & Text.Combine(List.Transform(v, Text.From), \";\") & \"}\" else Text.From(v)), \"|\")), \"/\"))(Table.FromList({\"\"\"\"\"\"\"\"}, null, 1)))",
+  "cells": {
+   "doubled": [
+    "text",
+    "a\"b|c"
+   ],
+   "runs": [
+    "text",
+    "xyz|w"
+   ],
+   "open_tail": [
+    "text",
+    "pq|r"
+   ],
+   "unclosed": [
+    "text",
+    "a,b|"
+   ],
+   "quote_only": [
+    "text",
+    "\""
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105za)"
+ },
+ "za371_option_cultures": {
+  "m": "Table.AddColumn(Table.FromList({\"arg_ignored\", \"rec_wins\", \"two\", \"two_no_format\", \"dt_default\", \"dt_default_au\", \"dt_rec_culture\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"arg_ignored\" then Date.ToText(#date(2024, 1, 7), [Format = \"d\"], \"en-AU\") else if [k] = \"rec_wins\" then Date.ToText(#date(2024, 1, 7), [Format = \"d\", Culture = \"en-AU\"]) else if [k] = \"two\" then Date.ToText(#date(2024, 1, 7), [Format = \"d\", Culture = \"en-US\"], \"en-AU\") else if [k] = \"two_no_format\" then Date.ToText(#date(2024, 1, 7), [Culture = \"en-US\"], \"en-AU\") else if [k] = \"dt_default\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9)) else if [k] = \"dt_default_au\" then DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9), null, \"en-AU\") else DateTime.ToText(#datetime(2024, 1, 7, 13, 5, 9), [Culture = \"en-AU\"]))",
+  "cells": {
+   "arg_ignored": [
+    "text",
+    "1/7/2024"
+   ],
+   "rec_wins": [
+    "text",
+    "7/01/2024"
+   ],
+   "two": [
+    "error",
+    "Parameter.Error: Two cultures were passed to a function that only expects one. Please provide a single culture value."
+   ],
+   "two_no_format": [
+    "error",
+    "Parameter.Error: Two cultures were passed to a function that only expects one. Please provide a single culture value."
+   ],
+   "dt_default": [
+    "text",
+    "1/7/2024 1:05:09 PM"
+   ],
+   "dt_default_au": [
+    "text",
+    "7/01/2024 1:05:09 PM"
+   ],
+   "dt_rec_culture": [
+    "text",
+    "7/01/2024 1:05:09 PM"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105za)"
+ },
+ "za372_comparer_binary": {
+  "m": "Table.AddColumn(Table.FromList({\"prefix\", \"first_byte\", \"equal\", \"oic\", \"equals\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"prefix\" then Comparer.Ordinal(#binary({1}), #binary({1, 0})) else if [k] = \"first_byte\" then Comparer.Ordinal(#binary({2}), #binary({1, 5})) else if [k] = \"equal\" then Comparer.Ordinal(#binary({1, 2}), #binary({1, 2})) else if [k] = \"oic\" then Comparer.OrdinalIgnoreCase(#binary({255}), #binary({1})) else Comparer.Equals(Comparer.Ordinal, #binary({1}), #binary({1})))",
+  "cells": {
+   "prefix": [
+    "number",
+    "-1"
+   ],
+   "first_byte": [
+    "number",
+    "1"
+   ],
+   "equal": [
+    "number",
+    "0"
+   ],
+   "oic": [
+    "number",
+    "1"
+   ],
+   "equals": [
+    "logical",
+    "true"
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105za)"
+ },
+ "za372_option_source": {
+  "m": "Table.AddColumn(Table.FromList({\"nullable_text\", \"number_type\", \"any_type\", \"anynonnull\", \"null_type\", \"list_type\", \"text_quote\", \"date\"}, Splitter.SplitByNothing(), {\"k\"}), \"v\", each if [k] = \"nullable_text\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type nullable text]))[Error][Message] else if [k] = \"number_type\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type number]))[Error][Message] else if [k] = \"any_type\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type any]))[Error][Message] else if [k] = \"anynonnull\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type anynonnull]))[Error][Message] else if [k] = \"null_type\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type null]))[Error][Message] else if [k] = \"list_type\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = type {number}]))[Error][Message] else if [k] = \"text_quote\" then (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = \"a\"\"b\"]))[Error][Message] else (try Table.Buffer(#table({\"a\"}, {{1}}), [Foo = #date(2024, 1, 7)]))[Error][Message])",
+  "cells": {
+   "nullable_text": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'nullable text'."
+   ],
+   "number_type": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'number'."
+   ],
+   "any_type": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'any'."
+   ],
+   "anynonnull": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'anynonnull'."
+   ],
+   "null_type": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'null'."
+   ],
+   "list_type": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value 'list'."
+   ],
+   "text_quote": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '\"a\"\"b\"'."
+   ],
+   "date": [
+    "text",
+    "This function doesn't support the query option 'Foo' with value '#date(2024, 1, 7)'."
+   ]
+  },
+  "provenance": "Desktop 2.157.1354.0 on the NUC, XMLA refresh of a synthetic model (#105za)"
+ }
+}

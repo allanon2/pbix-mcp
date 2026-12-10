@@ -363,7 +363,75 @@ def _split_by_nothing() -> Function:
     return Function("Splitter.SplitByNothing", lambda value: [value], 1, 1, keeps=True)   # the value as given (MD37)
 
 
-def _from_list_columns(columns: Any, splitter: Function, items: list[Any]) -> tuple[list[str], list[MType]]:
+def _read_quoted_text(text: str, end: int, line_end: int) -> int:
+    """DelimitedFieldReader.ReadQuotedText: past a quoted run from the quote at ``end``; "" stays inside it."""
+    end += 1
+    while end < line_end:
+        if text[end] == '"':
+            end += 1
+            if end >= line_end or text[end] != '"':
+                break
+        end += 1
+    return end
+
+
+def _decode_quoted(text: str, start: int, end: int) -> str:
+    """DelimitedFieldReader's Current for a field with quotes: TryDecode (one quoted run with no quote inside: its
+    inside), else GetQuotedField (each quoted run Decode'd, "" as a quote, the text around it kept)."""
+    if start + 1 < end and text[start] == '"' and text[end - 1] == '"' and '"' not in text[start + 1:end - 1]:
+        return text[start + 1:end - 1]
+    out, i = [], start
+    while i < end:
+        if text[i] != '"':
+            out.append(text[i])
+            i += 1
+            continue
+        i += 1                                    # Decode
+        while i < end:
+            c = text[i]
+            i += 1
+            if c == '"':
+                if i == end or text[i] != '"':
+                    break
+                i += 1
+            out.append(c)
+    return "".join(out)
+
+
+def _split_by_comma(line: Any) -> list:
+    """Splitter.SplitByComma, Table.FromList's default splitter: DelimitedSplitFunctionValue over
+    SingleCharacterDelimitedFieldReader(quoting: true, ','), its text one line (StringLineReader: a line break is
+    text). null is an empty list; any other value fails as text (line.AsString). The delimiter and quote are single
+    ASCII units, so indexing the string reads as .NET's char[] does."""
+    if line is None:
+        return []
+    if not isinstance(line, str):
+        raise _cast(line, "Text")
+    text, line_end, has_quotes = line, len(line), '"' in line
+    fields, start = [], 0
+    while start != -1:                            # MoveNextField
+        i, quoted = start, False
+        if has_quotes:                            # ReadQuotedField
+            while i < line_end and text[i] != ",":
+                if text[i] == '"':
+                    quoted = True
+                    i = _read_quoted_text(text, i, line_end)
+                else:
+                    i += 1
+        else:                                     # ReadField
+            while i < line_end and text[i] != ",":
+                i += 1
+        nxt = i + 1 if i < line_end else -1
+        fields.append(_decode_quoted(text, start, i) if quoted else text[start:i])
+        start = nxt
+    return fields
+
+
+_SPLIT_BY_COMMA = Function("Splitter.SplitByComma", _split_by_comma, 1, 1)
+
+
+def _from_list_columns(columns: Any, splitter: Function, items: list[Any],
+                       extra_list: bool = False) -> tuple[list[str], list[MType]]:
     """Table.FromList's columns: a table type as it is (its names and types), a count n (Column1..Columnn), a list of
     names, or null (as many as the splitter gives the first item). A splitter that
     isn't a text splitter gives columns of type any."""
@@ -380,7 +448,7 @@ def _from_list_columns(columns: Any, splitter: Function, items: list[Any]) -> tu
             if not isinstance(first, list):
                 raise _cast(first, "List")
             width = len(first)
-        names = [f"Column{i + 1}" for i in range(width)]
+        names = [f"Column{i + 1}" for i in range(width + (1 if extra_list else 0))]   # GetColumns: one more
     elif isinstance(columns, (int, float)) and not isinstance(columns, bool):
         from .dates import _int32
         n = _int32(columns)                       # 2.5: "out of range of a 32 bit integer value"
@@ -409,12 +477,15 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
     if extra is not None and extra not in (EXTRA_LIST, EXTRA_ERROR, EXTRA_IGNORE):
         raise MError("Expression.Error", "The value for a 'ExtraValues.Type' enumeration was not one of the allowed "
                      "values: 'ExtraValues.List, ExtraValues.Error, ExtraValues.Ignore'.", extra)
-    if splitter is None:
-        raise refused(_error("Table.FromList: the default splitter (Splitter.SplitByComma) isn't supported yet."))
+    if splitter is None:                          # D23: the comma splitter, and "" in place of the default given
+        splitter, default = _SPLIT_BY_COMMA, ""
     extra = EXTRA_ERROR if extra is None else extra
-    if extra == EXTRA_LIST:
-        raise refused(_error("Table.FromList: ExtraValues.List isn't supported yet."))
-    names, types = _from_list_columns(columns, splitter, items)
+    names, types = _from_list_columns(columns, splitter, items, extra == EXTRA_LIST)
+    if extra == EXTRA_LIST:                       # D26: the last column collects the rest as a list (an optional field)
+        if not names:
+            raise _error("ExtraValues.List requires at least one column.")
+        from .list_types import LIST              # ListTypeValue.Any: not a text-to-text splitter
+        types = types[:-1] + [LIST]
     given = columns if isinstance(columns, MType) and columns.kind == "table" and extra != EXTRA_LIST else None
     if len(set(names)) != len(names):
         raise _error(f"The field '{next(n for n in names if names.count(n) > 1)}' already exists in the record.")
@@ -428,7 +499,11 @@ def _from_list(items: Any, splitter: Any = None, columns: Any = None, default: A
             values = splitter.invoke([force_keep(item)])
             if not isinstance(values, list):
                 raise _cast(values, "List")
-            row = list(values[:width]) + [default] * (width - len(values))
+            if extra == EXTRA_LIST:                 # ExtraFieldsFieldReader: values[width-1:], {} when none is left
+                head = list(values[:width - 1])
+                row = head + [default] * (width - 1 - len(head)) + [list(values[width - 1:])]
+            else:
+                row = list(values[:width]) + [default] * (width - len(values))
             if len(values) > width and extra == EXTRA_ERROR:
                 # #370, #105d: the extra-values check sits past the last column, so only a whole-row read meets it
                 row = ExtraValuesRow(MError("DataFormat.Error", "There were more columns in the result than expected.",

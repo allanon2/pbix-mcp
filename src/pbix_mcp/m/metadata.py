@@ -350,8 +350,8 @@ def document_exports(library: dict) -> None:
     members: dict[str, list] = {t: [] for t in ENUM_TYPES}
     for name, v in list(library.items()):
         if isinstance(v, Function):
-            library[name] = document_function(v, name)
-        elif isinstance(v, MType):
+            continue                                      # after the types: a function's type reads them (#368)
+        if isinstance(v, MType):
             if name in ENUM_TYPES:
                 continue
             library[name] = new_meta(v, doc_record(name))
@@ -375,6 +375,9 @@ def document_exports(library: dict) -> None:
             object.__setattr__(t, "_enum_doc", True)
             object.__setattr__(t, "_enum_meta", t.meta)
             library[enum] = t
+    for name, v in list(library.items()):
+        if isinstance(v, Function):
+            library[name] = document_function(v, name)
 
 
 def _typed_number(value: Any, t: MType) -> Any:

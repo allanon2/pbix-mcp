@@ -13,7 +13,7 @@ from __future__ import annotations
 from array import array
 from typing import Any, Optional
 
-from .values import ANY, CellError, Function, MError, MType, Record, force
+from .values import ANY, CellError, EngineValue, Function, MError, MType, Record, force
 from .values import refused  # noqa: E402  (#399: refusals aren't M errors)
 
 GUID_TYPE = MType("text", facet="Guid.Type")             # RT23: TypeValue.Guid, its own text type
@@ -151,6 +151,32 @@ def _field_values(record: Any) -> list:
     return out
 
 
+def _non_nullable(t: MType) -> MType:
+    from .helpers import non_nullable
+    return non_nullable(t)
+
+
+def _field(record: Any, field: Any) -> Any:
+    """Record.Field (Library.cs FieldFunctionValue): ``record[field]``, the field's object (metadata kept, MD24); a
+    missing field fails as the access does."""
+    return _record_arg(record).get_keep(_text_arg(field))
+
+
+def _field_or_default(record: Any, field: Any, default: Any = None) -> Any:
+    """Record.FieldOrDefault (FieldOrDefaultFunctionValue): a null record, or one without the field, gives the
+    default (null when omitted); else the field's object."""
+    name = _text_arg(field)
+    if force(record) is None:
+        return default
+    r = _record_arg(record)
+    return r.get_keep(name) if name in r else default
+
+
+def _field_count(record: Any) -> int:
+    """Record.FieldCount (FieldCountFunctionValue): the record's key count, declared Int32.Type."""
+    return len(_record_arg(record).fields)
+
+
 # --- Record.HasFields (RT6) -----------------------------------------------------------------------------------------
 
 def fields_selector(value: Any) -> list[str]:
@@ -285,6 +311,9 @@ RECORDS_TYPES: dict[str, Any] = {
     "Record.FieldValues": Function("Record.FieldValues", _field_values, 1, 1),
     "Record.ToList": Function("Record.ToList", _field_values, 1, 1),
     "Record.HasFields": Function("Record.HasFields", _has_fields, 2, 2),
+    "Record.Field": Function("Record.Field", _field, 2, 2, keeps=True),
+    "Record.FieldCount": Function("Record.FieldCount", _field_count, 1, 1),
+    "Record.FieldOrDefault": Function("Record.FieldOrDefault", _field_or_default, 2, 3, keeps=True),
     "Text.Split": Function("Text.Split", _text_split, 2, 2),
     "Type.RecordFields": Function("Type.RecordFields", _record_fields, 1, 1),
     "Type.IsOpenRecord": Function("Type.IsOpenRecord", _is_open_record, 1, 1),
@@ -292,13 +321,17 @@ RECORDS_TYPES: dict[str, Any] = {
     "Type.FunctionRequiredParameters": Function("Type.FunctionRequiredParameters", _function_required_parameters, 1, 1),
     "Type.FunctionReturn": Function("Type.FunctionReturn", _function_return, 1, 1),
     "Type.IsNullable": Function("Type.IsNullable", _is_nullable, 1, 1),
+    "Type.NonNullable": Function("Type.NonNullable", lambda t: _non_nullable(_need_type(t)), 1, 1),   # type.NonNullable
     "Value.Is": Function("Value.Is", _value_is, 2, 2),
     "Value.As": Function("Value.As", _value_as, 2, 2, keeps=True),
     "Guid.Type": GUID_TYPE,
+    "Culture.Current": EngineValue(lambda evaluator: evaluator.culture),   # Culture.GetDefaultCultureName(host)
 }
 
 DECLARED_RECORDS_TYPES: dict[str, MType] = {
     "Record.FieldValues": MType("list"), "Record.ToList": MType("list"), "Record.HasFields": MType("logical"),
+    "Type.NonNullable": MType("type"), "Record.Field": ANY, "Record.FieldCount": MType("number", facet="Int32.Type"),
+    "Record.FieldOrDefault": ANY,
     "Text.Split": MType("list"), "Type.RecordFields": MType("record"), "Type.IsOpenRecord": MType("logical"),
     "Type.FunctionParameters": MType("record"), "Type.FunctionReturn": MType("type"), "Type.FunctionRequiredParameters": MType("number", facet="Int32.Type"),
     "Type.IsNullable": MType("logical"), "Value.Is": MType("logical"),

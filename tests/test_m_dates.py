@@ -147,8 +147,10 @@ class TestDateToText:
         assert err('Date.ToText("2024-03-05")').message == 'We cannot convert the value "2024-03-05" to type Date.'
 
     def test_refusals_name_what_is_missing(self):
-        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), [Format = "yyyy"])').message
-        assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "t")').message
+        # #371: an options record and the standard formats are ported (y371_totext_options, y371_standard_formats:
+        # Desktop gives a date's "t" as its midnight, "12:00 AM")
+        assert evaluate('Date.ToText(#date(2024, 3, 5), [Format = "yyyy"])') == "2024"
+        assert evaluate('Date.ToText(#date(2024, 3, 5), "t")') == "12:00 AM"
         assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "zzz")').message
         assert "isn't supported yet" in refusal('Date.ToText(#date(2024, 3, 5), "MMMM", "fr-FR")').message
 

@@ -299,6 +299,14 @@ def force_keep(v: Any) -> Any:
     return v
 
 
+class EngineValue:
+    """A library value that is the evaluation's own (Culture.Current: the engine's default culture name,
+    Culture.GetDefaultCultureName(host)), read at each lookup."""
+
+    def __init__(self, of: Callable[[Any], Any]):
+        self.of = of
+
+
 class Thunk:
     """A value computed on first use and kept, error included (let variables, record fields, cells)."""
 

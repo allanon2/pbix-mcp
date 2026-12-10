@@ -498,7 +498,8 @@ def test_a_previewed_step_reading_its_own_query_at_run_time_is_the_cyclic_refere
     assert (lambda p: (p.kind, p.value))(preview_step(model, "let a = 1, b = Sales(), c = a in c", "b")) == ("value", 2)
 
 
-def test_shared_is_refused_not_a_way_around_the_cycle(model):
-    # #412: #shared (Desktop's route to Q at run time) isn't ported; it refuses rather than read a stored copy
+def test_shared_is_not_a_way_around_the_cycle(model):
+    # #412, #378: #shared is Desktop's route to Q at run time: its member Q is Q in progress, so the read is the cycle,
+    # never a stored copy
     p = preview_step(model, "let a = 1, b = #shared[Other], c = a in c", "b", query="Other")
-    assert (p.kind, p.message) == ("refused", "#shared isn't supported yet.")
+    assert (p.kind, p.reason, p.message) == ("error", "Expression.Error", CYCLIC)

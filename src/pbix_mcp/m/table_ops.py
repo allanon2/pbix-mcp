@@ -20,7 +20,7 @@ The sort is .NET's introsort (Array.Sort's ArraySortHelper, which Power Query's 
 rows with equal keys come out in its order: it isn't stable (three rows already: {2 x, 2 y, 1 z} sorts z, y, x), and
 which of two values is the left operand of a comparison, which decides whether a list key fails, is its choice too.
 
-Known differences: a binary key is refused rather than ordered; a library comparer (Comparer.*) in Table.Group isn't
+Known differences: a library comparer (Comparer.*) in Table.Group isn't
 supported yet (a custom two-parameter comparer is: the rows are sorted by it, then runs
 grouped); an aggregation by a library function with no given type is refused (its return type isn't kept); an
 optional field of a record type doesn't make its expanded column nullable (the evaluator's record
@@ -92,8 +92,10 @@ def lax_compare(a: Any, b: Any) -> int:
     if ka == "text":
         x16, y16 = a.encode("utf-16-be"), b.encode("utf-16-be")
         return (x16 > y16) - (x16 < y16)
-    if ka == "binary":
-        raise refused(_error("Table.Sort: ordering binary values isn't supported yet."))
+    if ka == "binary":                             # BinaryValue.CompareTo: byte by byte, the shorter first on a tie
+        from .values import binary_bytes
+        x, y = binary_bytes(a), binary_bytes(b)
+        return (x > y) - (x < y)
     return (a > b) - (a < b)                       # dates, datetimes, datetimezones (by instant), times, durations, logicals
 
 
@@ -600,7 +602,6 @@ def _distinct_key(t: Table, chosen: list[tuple]) -> list[tuple[list[int], bool]]
 def _buffer(table: Any, options: Any = None) -> Table:
     """The table's rows read now (BufferMode.Eager, the default) or when first read (BufferMode.Delayed), once: an
     error reading them is this step's. The cells are kept as they are (a failed cell stays a failed cell)."""
-    from .dates import value_source
     t = _need_table(table, "Table.Buffer")
     mode = BUFFER_EAGER
     options = force(options)
@@ -611,9 +612,9 @@ def _buffer(table: Any, options: Any = None) -> Table:
         for name in options.fields:                # in the record's order: an unknown option, or one of the wrong kind
             value = options[name]
             if name != "BufferMode" or not (value is None or _is_number(value)):
-                shown = '"' + value.replace('"', '""') + '"' if isinstance(value, str) else value_source(value)
+                from .dates import source_text      # OptionRecordDefinition: the value's ToSource()
                 raise _error(f"This function doesn't support the query option '{name}' with value "
-                             f"'{shown or kind_of(value)}'.")
+                             f"'{source_text(value)}'.")
         if "BufferMode" in options:
             if value is None:                      # a Desktop refresh: an explicit null isn't the default
                 raise _cast(value, "Number")
@@ -693,9 +694,17 @@ def _texts(items: list[Any]) -> list[str]:
 
 
 def _field_types(column_type: MType, fields: list[str]) -> list[MType]:
-    """A record type listing the field gives its type (nullable when the record type is); else type any."""
+    """ExpandRecordColumnQuery.GetProjectedColumnType (E6): a record type listing the field gives its type, made
+    nullable when the field is optional or the record type is nullable; else type any."""
     known = dict(column_type.fields or ()) if column_type.kind == "record" else {}
-    return [(known[f].with_nullable() if column_type.nullable else known[f]) if f in known else ANY for f in fields]
+    optional = set(column_type.optional) if column_type.kind == "record" else set()
+    from .metadata import is_empty, meta_of, new_meta
+
+    def made_nullable(t: MType) -> MType:         # typeValue.Nullable.NewMeta(typeValue.MetaValue)
+        meta = meta_of(t)
+        return t.with_nullable() if is_empty(meta) else new_meta(t.with_nullable(), meta)
+    return [(made_nullable(known[f]) if f in optional or column_type.nullable else known[f]) if f in known else ANY
+            for f in fields]
 
 
 def _expand_cell(cell: Any, fields: list[str]) -> list[Any]:
