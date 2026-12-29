@@ -427,11 +427,35 @@ def _cur_percentile(counts: list, pos) -> '_Currency':
     +infinity (build_b254.py r_median: (0, 1) gives 1, (1, 2) 2, (0, 5) 3,
     (-1, 0) 0; build_b254b.py f_median: MEDIANX over (-1, 0) 0 and (-3, 0)
     -1, PERCENTILEX.INC(TR, TR[v], 0.25) over -7..7 counts -3)."""
-    c = sorted(counts)
-    p = Fraction(pos)
-    lo = math.floor(p)
-    hi = min(lo + 1, len(c) - 1)
-    return _cur_make(_cur_half_up(c[lo] + (c[hi] - c[lo]) * (p - lo)))
+    v = _interpolated(counts, Fraction(pos))
+    return None if v is None else _cur_make(_cur_half_up(v))
+
+
+def _interpolated(values: list, pos):
+    """The sorted ``values`` interpolated at ``pos`` (0-based). A BLANK row of
+    MEDIANX / PERCENTILEX (None here) sorts as a 0, among the real zeros in the
+    table's order; the answer is BLANK where the position falls on one or
+    between two, else it counts as 0. Power BI Desktop 2.157 (2026-12-29):
+    MEDIANX over 4, BLANK, 10, 20, 31 is 10, over -5, BLANK, 10 BLANK, over
+    -5, 0, BLANK, 10, -7 (the 0 first) 0, over 7, BLANK 3.5."""
+    v = sorted(values, key=lambda x: 0 if x is None else x)
+    lo = math.floor(pos)
+    a, b = v[lo], v[min(lo + 1, len(v) - 1)]
+    if pos == lo or (a is None and b is None):
+        return a          # the row's own value: an Int64 stays exact, beside an infinity too
+    a, b = a or 0, b or 0
+    return a + (b - a) * (pos - lo)
+
+
+def _ranked(values: list, rank: float):
+    """PERCENTILE(X)'s answer at ``rank`` (1-based), which is a whole number
+    when less than 1e-6 from one. Power BI Desktop 2.157 (2026-12-29): over 11
+    rows with a BLANK in the middle, INC's k 0.5 + 1E-7 is BLANK, 0.5 - 1E-7,
+    a hair over 1e-6 away, is not; the same at 101 and 1001 rows; EXC's steps
+    agree. INC's 0.28 over 26 rows (7.000000000000001 from the first) is the
+    8th row's own value."""
+    whole = round(rank)
+    return _interpolated(values, (whole if abs(rank - whole) < 1e-6 else rank) - 1)
 
 
 def _cur_text(v) -> str:
@@ -21883,10 +21907,10 @@ class DAXEngine:
                 # type string/Boolean/date." (it was a BLANK)
                 raise _DAXEvaluationError(
                     "MEDIANX does not support expressions of type string/Boolean/date.")
-            if isinstance(result, (int, float)) and not isinstance(result, bool):
-                values.append(result)
+            if result is None or isinstance(result, (int, float)):
+                values.append(result)      # a BLANK row counts (_interpolated)
         # MEDIANX over no rows is BLANK, so ISBLANK fires.
-        if not values:
+        if all(v is None for v in values):
             return None
         cur = self._cur_numbers(values, row_expr, table_ref, ctx)
         if cur is not None:
@@ -21894,6 +21918,8 @@ class DAXEngine:
             # 2.152, build_b254b.py f_median: MEDIANX over -1 and 0 counts is
             # 0, over -3 and 0 -1; build_b254.py a_iter)
             return _cur_percentile(cur, Fraction(len(cur) - 1, 2))
+        if None in values:
+            return _interpolated(values, (len(values) - 1) / 2)
         return statistics.median(sorted(values))
 
     def _scalar_table_arg(self, text: str, ctx: DAXContext) -> bool:
@@ -21921,12 +21947,13 @@ class DAXEngine:
     def _cur_numbers(self, values: list, row_expr: str, table_ref, ctx: DAXContext):
         """An iterator's numbers as Currency counts when they are Currency
         values -- a Fixed Decimal column's (_currency_ref) or computed ones,
-        an Int64 beside them as its count -- else None."""
+        an Int64 beside them as its count, a BLANK (None) as itself --
+        else None."""
         if self._currency_ref(row_expr, table_ref, ctx):
-            return [_cur_count(v) for v in values]
-        kinds = set(map(type, values))
+            return [None if v is None else _cur_count(v) for v in values]
+        kinds = {type(v) for v in values if v is not None}
         if _Currency in kinds and kinds <= {_Currency, int}:
-            return [_cur_count_any(v) for v in values]
+            return [None if v is None else _cur_count_any(v) for v in values]
         return None
 
     def _fn_mround(self, args_str: str, ctx: DAXContext) -> Any:
@@ -26718,12 +26745,13 @@ class DAXEngine:
         return None
 
     def _iter_numbers(self, args_str: str, ctx: DAXContext, keep_currency: bool = False,
-                      scan_empty: bool = False):
+                      scan_empty: bool = False, keep_blank: bool = False):
         """An iterator's numbers, as floats; with ``keep_currency``, the
         Currency counts instead when they are Currency values (a tuple
         ('currency', counts); _cur_numbers). With ``scan_empty``, an empty
         table still refuses the window functions of the expression
-        (_win_empty_scan)."""
+        (_win_empty_scan). With ``keep_blank``, a BLANK row is a None among
+        them (PERCENTILEX; the other iterators skip it)."""
         args = self._split_args(args_str)
         if len(args) < 2:
             return None
@@ -26743,40 +26771,53 @@ class DAXEngine:
                 result = self._eval_expr(row_expr, ctx)
             if isinstance(result, (int, float)) and not isinstance(result, bool):
                 values.append(result if keep_currency else float(result))
+            elif result is None and keep_blank:
+                values.append(None)
         if keep_currency:
             cur = self._cur_numbers(values, row_expr, table_ref, ctx) if values else None
             if cur is not None:
                 return ('currency', cur)
-            return [float(v) for v in values]
+            return [None if v is None else float(v) for v in values]
         return values
 
     @staticmethod
     def _percentile_inc(values, k):
-        if not values or not (0.0 <= k <= 1.0):
+        # no rows: BLANK whatever k is; else a k outside the range is an error
+        # IFERROR doesn't catch (Power BI Desktop 2.157, 2026-12-29; it was BLANK)
+        if not values:
             return None
-        v = sorted(values)
-        pos = k * (len(v) - 1)
-        lo = int(math.floor(pos))
-        hi = min(lo + 1, len(v) - 1)
-        return v[lo] + (v[hi] - v[lo]) * (pos - lo)
+        if not 0.0 <= k <= 1.0:
+            raise _uncatchable(_DAXEvaluationError(
+                "The percentile value should be in the range 0..1, inclusive."))
+        return _ranked(values, k * (len(values) - 1) + 1)
 
     @staticmethod
     def _percentile_exc(values, k):
         n = len(values)
-        if not values or not (1.0 / (n + 1) <= k <= n / (n + 1.0)):
+        if not values:
             return None
-        v = sorted(values)
-        pos = k * (n + 1) - 1
-        lo = int(math.floor(pos))
-        hi = min(lo + 1, n - 1)
-        return v[lo] + (v[hi] - v[lo]) * (pos - lo)
+        if not 1.0 / (n + 1) <= k <= n / (n + 1.0):
+            raise _uncatchable(_DAXEvaluationError(
+                "The percentile value should be in the range 1/(N+1)..N/(N+1) inclusive, where N is the number of "
+                "data values."))
+        return _ranked(values, k * (n + 1))
+
+    def _percentile_k(self, text: str, ctx: DAXContext):
+        """PERCENTILE(X)'s k; a BLANK is 0 (Desktop 2.157, 2026-12-29)."""
+        raw = _scalarize(self._eval_expr(text.strip(), ctx))
+        if isinstance(raw, list) and raw:
+            _table_as_scalar(raw)      # raises
+        k = self._num_operand(raw, ctx)
+        if k is None:
+            return 0.0
+        return float(k) if isinstance(k, (int, float)) else None
 
     def _fn_percentile(self, name: str, args_str: str, ctx: DAXContext):
         parts = self._split_args(args_str)
         if len(parts) != 2:
             return None
         vals = self._column_numbers(parts[0], ctx)
-        k = self._num1(parts[1], ctx)
+        k = self._percentile_k(parts[1], ctx)
         if vals is None or k is None:
             return None
         f = self._percentile_inc if name.endswith("INC") else self._percentile_exc
@@ -26802,11 +26843,11 @@ class DAXEngine:
         parts = self._split_args(args_str)
         if len(parts) != 3:
             return None
-        vals = self._iter_numbers(",".join(parts[:2]), ctx, keep_currency=True)
+        vals = self._iter_numbers(",".join(parts[:2]), ctx, keep_currency=True, keep_blank=True)
         # k is evaluated once: IFERROR catches its error (#267;
         # Power BI Desktop 2.152, build_b255d.py r30)
         try:
-            k = self._num1(parts[2], ctx)
+            k = self._percentile_k(parts[2], ctx)
         except Exception as exc:
             self._tag_once_arg(exc)
             raise
